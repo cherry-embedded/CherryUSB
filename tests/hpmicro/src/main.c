@@ -38,7 +38,7 @@ SDK_DECLARE_EXT_ISR_M(BOARD_CONSOLE_UART_IRQ, shell_uart_isr)
 static void task_start(void *param);
 
 #ifdef CONFIG_USB_EHCI_ISO
-#define AUDIP_MIC_POOL_SIZE (10)
+#define AUDIP_MIC_POOL_SIZE (16)
 static USB_MEM_ALIGNX uint8_t frame_mic_buffer[AUDIO_MIC_EP_MAX_MPS * AUDIO_MIC_ISO_PACKETS * AUDIP_MIC_POOL_SIZE];
 static struct usbh_audioframe frame_mic_pool[AUDIP_MIC_POOL_SIZE];
 

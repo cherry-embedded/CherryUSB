@@ -21,7 +21,7 @@ static ATTR_NOINIT_PSRAM_SECTION USB_MEM_ALIGNX uint8_t frame_buffer1[640 * 480 
 static ATTR_NOINIT_PSRAM_SECTION USB_MEM_ALIGNX uint8_t frame_buffer2[640 * 480 * 2];
 static struct usbh_videoframe frame_pool[2];
 
-#define AUDIP_MIC_POOL_SIZE (10)
+#define AUDIP_MIC_POOL_SIZE (16)
 static ATTR_NOINIT_PSRAM_SECTION USB_MEM_ALIGNX uint8_t frame_mic_buffer[AUDIO_MIC_EP_MAX_MPS * AUDIO_MIC_ISO_PACKETS * AUDIP_MIC_POOL_SIZE];
 static struct usbh_audioframe frame_mic_pool[AUDIP_MIC_POOL_SIZE];
 
