@@ -71,6 +71,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#config-usb-dcache-enable">什么时候需要开启 CONFIG_USB_DCACHE_ENABLE</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#ip">哪些 IP 对数据有对齐要求</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id3">主机优先级相关注意事项</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#urb">主机 urb 的生命周期</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#class">主机 class 变量生命周期的处理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id4">主机 class 驱动编写注意事项</a></li>
 </ul>
@@ -316,6 +317,10 @@ DWC2 scatter/gather dma 模式下全部由硬件处理，但是不支持 split �
 <section id="id3">
 <h2>主机优先级相关注意事项<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>
 <p>枚举线程优先级需要比所有用到 submit 地方的 USB APP 优先级低。</p>
+</section>
+<section id="urb">
+<h2>主机 urb 的生命周期<a class="headerlink" href="#urb" title="Link to this heading"></a></h2>
+<p>从枚举开始到断开结束，中途不可以随意清除 urb。</p>
 </section>
 <section id="class">
 <h2>主机 class 变量生命周期的处理<a class="headerlink" href="#class" title="Link to this heading"></a></h2>

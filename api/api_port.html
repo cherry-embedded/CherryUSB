@@ -357,7 +357,7 @@
 </section>
 <section id="usbh-submit-urb">
 <h3>usbh_submit_urb<a class="headerlink" href="#usbh-submit-urb" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_submit_urb</span></code> 向 <code class="docutils literal notranslate"><span class="pre">urb-&gt;hport</span></code> 对应设备的 <code class="docutils literal notranslate"><span class="pre">urb-&gt;ep</span></code> 端点提交传输。 <strong>此函数对用户开放</strong>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_submit_urb</span></code> 向 <code class="docutils literal notranslate"><span class="pre">urb-&gt;hport</span></code> 对应设备的 <code class="docutils literal notranslate"><span class="pre">urb-&gt;ep</span></code> 端点提交传输。不允许向一个 ep 连续提交多个不同的urb。 <strong>此函数对用户开放</strong>。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_submit_urb</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_urb</span><span class="w"> </span><span class="o">*</span><span class="n">urb</span><span class="p">);</span>
 </pre></div>
 </div>
