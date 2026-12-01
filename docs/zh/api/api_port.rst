@@ -185,7 +185,7 @@ usbh_roothub_control
 usbh_submit_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_submit_urb`` 向 ``urb->hport`` 对应设备的 ``urb->ep`` 端点提交传输。 **此函数对用户开放**。
+``usbh_submit_urb`` 向 ``urb->hport`` 对应设备的 ``urb->ep`` 端点提交传输。不允许向一个 ep 连续提交多个不同的urb。 **此函数对用户开放**。
 
 .. code-block:: C
 

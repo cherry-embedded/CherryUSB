@@ -365,7 +365,23 @@ Not opensource， 请联系 Nuvoton 官方
 
 Not opensource， 请联系 AllwinnerTech 官方
 
+docs 参考：
+
+- f101-freertos： https://docs.allwinnertech.com/docs/soc/f101-freertos/software/usb/cherryusb-getting-started
+- f102-melis： https://docs.allwinnertech.com/docs/soc/f102-melis/software/usb/cherryusb-getting-started
+
 基于 ListenAI 系列芯片（官方 SDK 支持）
 ------------------------------------------------------
 
-Not opensource， 请联系 ListenAI 官方
+.. list-table::
+    :widths: 10 10 10
+    :header-rows: 1
+
+    * - Repo url
+      - USB IP
+      - Version
+    * - https://cloud.listenai.com/CSKG836746/arcs-sdk/public/arcs_mini
+      - MUSB
+      - less than latest
+
+
