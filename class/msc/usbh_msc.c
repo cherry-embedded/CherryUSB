@@ -421,14 +421,9 @@ int usbh_msc_scsi_read10(struct usbh_msc *msc_class, uint32_t start_sector, cons
 
 void usbh_msc_modeswitch(struct usbh_msc *msc_class, const uint8_t *message)
 {
-    struct CBW *cbw;
-
-    /* Construct the CBW */
-    cbw = (struct CBW *)g_msc_cbw_csw[msc_class->sdchar - 'a'];
-
     memcpy(g_msc_cbw_csw[msc_class->sdchar - 'a'], message, 31);
 
-    usbh_bulk_cbw_csw_xfer(msc_class, cbw, (struct CSW *)g_msc_cbw_csw[msc_class->sdchar - 'a'], NULL, CONFIG_USBHOST_MSC_TIMEOUT);
+    usbh_msc_bulk_out_transfer(msc_class, g_msc_cbw_csw[msc_class->sdchar - 'a'], 31, CONFIG_USBHOST_MSC_TIMEOUT);
 }
 
 __WEAK void usbh_msc_run(struct usbh_msc *msc_class)
