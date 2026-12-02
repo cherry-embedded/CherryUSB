@@ -118,8 +118,9 @@ Failed to enable port
 USB_ERR_NAK 说明
 ----------------------------------------------------------------
 
-USB_ERR_NAK 只存在于 DWC2 buffer dma/slave 模式(我们不使用 slave 模式)，DWC2 在 buffer dma模式下对于中断传输不支持硬件处理 NAK 中断，因此需要软件处理，导致 NAK 中断非常多，建议搭配定时器使用。
-DWC2 scatter/gather dma 模式下全部由硬件处理，但是不支持 split 传输。总结， **食之无味，弃之可惜**。
+USB_ERR_NAK 只存在于 DWC2 buffer dma/slave 模式(我们不使用 slave 模式)，DWC2 在 buffer dma模式下对于中断传输不支持硬件处理 NAK 中断，因此需要软件处理，导致 NAK 中断非常多。
+**从 1.7.0 开始驱动内部会根据 SOF 中断 + 端点 binterval 间隔调度，不再需要用户使用软件定时器， 旧版本仅支持 1ms or  125us 的调度**。
+DWC2 scatter/gather dma 模式下则全部由硬件处理，但是不支持 split 传输。总结， **食之无味，弃之可惜**。
 
 USB host 连接 USB 网卡无法联网问题
 ----------------------------------------------------------------

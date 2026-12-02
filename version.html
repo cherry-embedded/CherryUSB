@@ -455,6 +455,7 @@
 <li><p>port: <strong>fix usbd_ep_close for out ep, set global nak first then can disable ep</strong></p></li>
 <li><p>port: <strong>musb 增加 sifli 自定义 pipe 申请规则，修复 usbh_kill_urb 时错误关闭 ep0 中断和 flush 错误问题</strong></p></li>
 <li><p>port: low level api from weak to extern, 防止用户没有实现而使用 weak api</p></li>
+<li><p>port: <a href="#id2"><span class="problematic" id="id3">**</span></a>支持 dwc2/ehci 超过 1ms 以上的 binterval，最大可达 1024 ms，之前只支持 1ms 以内 **</p></li>
 <li><p>platform: <strong>zmk 支持</strong></p></li>
 <li><p>platform: <strong>zephyr 主机多 msc 设备支持</strong></p></li>
 <li><p>platform: fix idf fatfs 旧版本兼容</p></li>
