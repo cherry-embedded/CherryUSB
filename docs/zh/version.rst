@@ -253,6 +253,7 @@ v1.7.0
 - port: **fix usbd_ep_close for out ep, set global nak first then can disable ep**
 - port: **musb 增加 sifli 自定义 pipe 申请规则，修复 usbh_kill_urb 时错误关闭 ep0 中断和 flush 错误问题**
 - port: low level api from weak to extern, 防止用户没有实现而使用 weak api
+- port: **支持 dwc2/ehci 超过 1ms 以上的 binterval，最大可达 1024 ms，之前只支持 1ms 以内，dwc2 调度方式使用 SOF 中断，不再需要借助外部定时器**
 - platform: **zmk 支持**
 - platform: **zephyr 主机多 msc 设备支持**
 - platform: fix idf fatfs 旧版本兼容

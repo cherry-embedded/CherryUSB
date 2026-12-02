@@ -36,7 +36,6 @@ struct usbh_cdc_ncm {
     uint8_t link_state;
     uint32_t link_speed;
     usb_osal_sem_t link_sem;
-    struct usb_osal_timer *link_timer;
     usb_osal_sem_t rx_sem;
     usb_osal_thread_t thread;
 

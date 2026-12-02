@@ -29,3 +29,4 @@ API 声明以当前 `core/usbd_core.h`、`core/usbh_core.h`、`common/usb_dc.h`�
 - CherryUSB 线程优先级数值越小，优先级越高。
 - 主机枚举线程优先级需要小于其他 USB 应用线程，保持最低优先级，负责枚举和断连处理。
 - 主机在断开时，USB 应用线程必须保证退出和不再使用 class 资源，否则用户需要在释放 class 前的 `usbh_xxx_stop` 中增加一些处理
+- 主机描述符在枚举时已经检查，class 或者 port 无需检查描述符正确性

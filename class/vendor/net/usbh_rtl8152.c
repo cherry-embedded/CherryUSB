@@ -1986,34 +1986,22 @@ static void usbh_rtl8152_intr_complete(void *arg, int nbytes)
     struct usbh_rtl8152 *rtl8152_class = (struct usbh_rtl8152 *)arg;
     struct rtl8152_notification *notification = (struct rtl8152_notification *)g_rtl8152_intr_buffer;
 
-    if (nbytes < 0 || !rtl8152_class->hport->connected) {
+    if (nbytes < 0) {
+        USB_LOG_ERR("int transfer error: %d\r\n", nbytes);
         return;
     }
 
-    if (nbytes < sizeof(struct rtl8152_notification)) {
-        return;
-    }
-    if (notification->status & INTR_LINK) {
-        if (rtl8152_class->link_state == USBH_RTL8152_LINK_STATE_DOWN) {
-            rtl8152_class->link_state = USBH_RTL8152_LINK_STATE_PENDING_UP;
+    if (nbytes >= (int)sizeof(struct rtl8152_notification)) {
+        if (notification->status & INTR_LINK) {
+            if (rtl8152_class->link_state == USBH_RTL8152_LINK_STATE_DOWN) {
+                rtl8152_class->link_state = USBH_RTL8152_LINK_STATE_PENDING_UP;
+                usb_osal_sem_give(rtl8152_class->link_sem);
+            }
+        } else if (rtl8152_class->link_state == USBH_RTL8152_LINK_STATE_UP) {
+            rtl8152_class->link_state = USBH_RTL8152_LINK_STATE_PENDING_DOWN;
+            usb_osal_sem_give(rtl8152_class->rx_sem);
             usb_osal_sem_give(rtl8152_class->link_sem);
         }
-    } else if (rtl8152_class->link_state == USBH_RTL8152_LINK_STATE_UP) {
-        rtl8152_class->link_state = USBH_RTL8152_LINK_STATE_PENDING_DOWN;
-        usb_osal_sem_give(rtl8152_class->rx_sem);
-        usb_osal_sem_give(rtl8152_class->link_sem);
-    }
-}
-
-static void usbh_rtl8152_intr_timeout(void *arg)
-{
-    struct usbh_rtl8152 *rtl8152_class = (struct usbh_rtl8152 *)arg;
-
-    /* Do not receive another link change until the worker handles this one. */
-    if ((rtl8152_class->link_state != USBH_RTL8152_LINK_STATE_DOWN &&
-         rtl8152_class->link_state != USBH_RTL8152_LINK_STATE_UP) ||
-        rtl8152_class->intin_urb.errorcode == -USB_ERR_BUSY) {
-        return;
     }
 
     usbh_int_urb_fill(&rtl8152_class->intin_urb, rtl8152_class->hport, rtl8152_class->intin,
@@ -2147,13 +2135,9 @@ static int usbh_rtl8152_connect(struct usbh_hubport *hport, uint8_t intf)
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
+
     rtl8152_class->rx_sem = usb_osal_sem_create(0);
     if (rtl8152_class->rx_sem == NULL) {
-        ret = -USB_ERR_NOMEM;
-        goto errout;
-    }
-    rtl8152_class->link_timer = usb_osal_timer_create("rtl8152_intr", 100, usbh_rtl8152_intr_timeout, rtl8152_class, true);
-    if (rtl8152_class->link_timer == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
@@ -2166,12 +2150,11 @@ static int usbh_rtl8152_connect(struct usbh_hubport *hport, uint8_t intf)
     }
 
     usbh_rtl8152_run(rtl8152_class);
-    usb_osal_timer_start(rtl8152_class->link_timer);
+    usbh_int_urb_fill(&rtl8152_class->intin_urb, rtl8152_class->hport, rtl8152_class->intin,
+                      g_rtl8152_intr_buffer, sizeof(struct rtl8152_notification), 0, usbh_rtl8152_intr_complete, rtl8152_class);
+    usbh_submit_urb(&rtl8152_class->intin_urb);
     return 0;
 errout:
-    if (rtl8152_class->link_timer) {
-        usb_osal_timer_delete(rtl8152_class->link_timer);
-    }
     if (rtl8152_class->rx_sem) {
         usb_osal_sem_delete(rtl8152_class->rx_sem);
     }
@@ -2190,8 +2173,6 @@ static int usbh_rtl8152_disconnect(struct usbh_hubport *hport, uint8_t intf)
     struct usbh_rtl8152 *rtl8152_class = (struct usbh_rtl8152 *)usbh_get_intf_data(hport, intf);
 
     rtl8152_class->link_state = USBH_RTL8152_LINK_STATE_DOWN;
-    usb_osal_timer_stop(rtl8152_class->link_timer);
-    usb_osal_timer_delete(rtl8152_class->link_timer);
 
     usbh_kill_urb(&rtl8152_class->intin_urb);
     usbh_kill_urb(&rtl8152_class->bulkin_urb);

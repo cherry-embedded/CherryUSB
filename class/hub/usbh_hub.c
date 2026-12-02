@@ -61,7 +61,6 @@ static int _usbh_hub_get_hub_descriptor(struct usbh_hub *hub, uint8_t *buffer)
     struct usb_setup_packet setup;
     int ret;
 
-
     setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
     setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
     setup.wValue = HUB_DESCRIPTOR_TYPE_HUB << 8;
@@ -81,7 +80,6 @@ static int _usbh_hub_get_hub_ss_descriptor(struct usbh_hub *hub, uint8_t *buffer
 {
     struct usb_setup_packet setup;
     int ret;
-
 
     setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
     setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
@@ -104,7 +102,6 @@ static int _usbh_hub_get_portstatus(struct usbh_hub *hub, uint8_t port, struct h
     struct usb_setup_packet setup;
     int ret;
 
-
     setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_OTHER;
     setup.bRequest = HUB_REQUEST_GET_STATUS;
     setup.wValue = 0;
@@ -123,7 +120,6 @@ static int _usbh_hub_set_feature(struct usbh_hub *hub, uint8_t port, uint8_t fea
 {
     struct usb_setup_packet setup;
 
-
     setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_OTHER;
     setup.bRequest = HUB_REQUEST_SET_FEATURE;
     setup.wValue = feature;
@@ -136,7 +132,6 @@ static int _usbh_hub_set_feature(struct usbh_hub *hub, uint8_t port, uint8_t fea
 static int _usbh_hub_clear_feature(struct usbh_hub *hub, uint8_t port, uint8_t feature)
 {
     struct usb_setup_packet setup;
-
 
     setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_OTHER;
     setup.bRequest = HUB_REQUEST_CLEAR_FEATURE;
@@ -151,7 +146,6 @@ static int _usbh_hub_clear_feature(struct usbh_hub *hub, uint8_t port, uint8_t f
 static int _usbh_hub_set_depth(struct usbh_hub *hub, uint16_t depth)
 {
     struct usb_setup_packet setup;
-
 
     setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
     setup.bRequest = HUB_REQUEST_SET_HUB_DEPTH;
@@ -297,26 +291,23 @@ static int usbh_hub_set_depth(struct usbh_hub *hub, uint16_t depth)
     }
 }
 
-static void hub_int_complete_callback(void *arg, int nbytes)
+static void usbh_hub_int_complete_callback(void *arg, int nbytes);
+
+static void usbh_hub_int_restart(struct usbh_hub *hub)
+{
+    usbh_int_urb_fill(&hub->intin_urb, hub->parent, hub->intin, hub->int_buffer, hub->intin->wMaxPacketSize, 0, usbh_hub_int_complete_callback, hub);
+    usbh_submit_urb(&hub->intin_urb);
+}
+
+static void usbh_hub_int_complete_callback(void *arg, int nbytes)
 {
     struct usbh_hub *hub = (struct usbh_hub *)arg;
 
     if (nbytes > 0) {
         usbh_hub_thread_wakeup(hub);
-    } else if (nbytes == -USB_ERR_NAK) {
-        /* Restart timer to submit urb again */
-        USB_LOG_DBG("Restart timer\r\n");
-        usb_osal_timer_start(hub->int_timer);
     } else {
+        usbh_hub_int_restart(hub);
     }
-}
-
-static void hub_int_timeout(void *arg)
-{
-    struct usbh_hub *hub = (struct usbh_hub *)arg;
-
-    usbh_int_urb_fill(&hub->intin_urb, hub->parent, hub->intin, hub->int_buffer, 1, 0, hub_int_complete_callback, hub);
-    usbh_submit_urb(&hub->intin_urb);
 }
 
 static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
@@ -429,6 +420,8 @@ static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
         }
     }
 
+    /* Allow power to stabilize even when the hub reports a shorter delay. */
+    hub->powerdelay = MAX(hub->powerdelay, 100U);
     usb_osal_msleep(hub->powerdelay);
 
     for (uint8_t port = 0; port < hub->nports; port++) {
@@ -446,13 +439,7 @@ static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
 
     hub->int_buffer = g_hub_intbuf[hub->bus->busid][hub->index - 1];
 
-    hub->int_timer = usb_osal_timer_create("hubint_tim", USBH_GET_URB_INTERVAL(hub->intin->bInterval, hport->speed) / 1000, hub_int_timeout, hub, 0);
-    if (hub->int_timer == NULL) {
-        USB_LOG_ERR("No memory to alloc int_timer\r\n");
-        ret = -USB_ERR_NOMEM;
-        goto errout;
-    }
-    usb_osal_timer_start(hub->int_timer);
+    usbh_hub_int_restart(hub);
     return 0;
 errout:
     usbh_set_intf_data(hport, intf, NULL);
@@ -470,10 +457,6 @@ static int usbh_hub_disconnect(struct usbh_hubport *hport, uint8_t intf)
 
     if (hub->intin) {
         usbh_kill_urb(&hub->intin_urb);
-    }
-
-    if (hub->int_timer) {
-        usb_osal_timer_delete(hub->int_timer);
     }
 
     for (uint8_t port = 0; port < hub->nports; port++) {
@@ -676,11 +659,12 @@ static void usbh_hub_events(struct usbh_hub *hub)
             }
         }
     }
-
+#if CONFIG_USBHOST_MAX_EXTHUBS > 0
     /* Start next hub int transfer */
     if (!hub->is_roothub && hub->connected) {
-        usb_osal_timer_start(hub->int_timer);
+        usbh_hub_int_restart(hub);
     }
+#endif
 }
 
 static void usbh_hub_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)

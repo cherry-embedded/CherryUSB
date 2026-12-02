@@ -535,34 +535,22 @@ static void usbh_asix_intr_complete(void *arg, int nbytes)
     struct usbh_asix *asix_class = (struct usbh_asix *)arg;
     struct asix_notification *notification = (struct asix_notification *)g_asix_intr_buffer;
 
-    if (nbytes < 0 || !asix_class->hport->connected) {
+    if (nbytes < 0) {
+        USB_LOG_ERR("int transfer error: %d\r\n", nbytes);
         return;
     }
 
-    if (nbytes < sizeof(struct asix_notification) || notification->status != 0) {
-        return;
-    }
-    if (notification->link & 0x01) {
-        if (asix_class->link_state == USBH_ASIX_LINK_STATE_DOWN) {
-            asix_class->link_state = USBH_ASIX_LINK_STATE_PENDING_UP;
+    if (nbytes >= (int)sizeof(struct asix_notification) && notification->status == 0) {
+        if (notification->link & 0x01) {
+            if (asix_class->link_state == USBH_ASIX_LINK_STATE_DOWN) {
+                asix_class->link_state = USBH_ASIX_LINK_STATE_PENDING_UP;
+                usb_osal_sem_give(asix_class->link_sem);
+            }
+        } else if (asix_class->link_state == USBH_ASIX_LINK_STATE_UP) {
+            asix_class->link_state = USBH_ASIX_LINK_STATE_PENDING_DOWN;
+            usb_osal_sem_give(asix_class->rx_sem);
             usb_osal_sem_give(asix_class->link_sem);
         }
-    } else if (asix_class->link_state == USBH_ASIX_LINK_STATE_UP) {
-        asix_class->link_state = USBH_ASIX_LINK_STATE_PENDING_DOWN;
-        usb_osal_sem_give(asix_class->rx_sem);
-        usb_osal_sem_give(asix_class->link_sem);
-    }
-}
-
-static void usbh_asix_intr_timeout(void *arg)
-{
-    struct usbh_asix *asix_class = (struct usbh_asix *)arg;
-
-    /* Do not receive another link change until the worker handles this one. */
-    if ((asix_class->link_state != USBH_ASIX_LINK_STATE_DOWN &&
-         asix_class->link_state != USBH_ASIX_LINK_STATE_UP) ||
-        asix_class->intin_urb.errorcode == -USB_ERR_BUSY) {
-        return;
     }
 
     usbh_int_urb_fill(&asix_class->intin_urb, asix_class->hport, asix_class->intin,
@@ -674,18 +662,15 @@ static int usbh_asix_connect(struct usbh_hubport *hport, uint8_t intf)
     strncpy(hport->config.intf[intf].devname, DEV_FORMAT, CONFIG_USBHOST_DEV_NAMELEN);
 
     USB_LOG_INFO("Register ASIX Class:%s\r\n", hport->config.intf[intf].devname);
+
     asix_class->link_sem = usb_osal_sem_create(0);
     if (asix_class->link_sem == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
+
     asix_class->rx_sem = usb_osal_sem_create(0);
     if (asix_class->rx_sem == NULL) {
-        ret = -USB_ERR_NOMEM;
-        goto errout;
-    }
-    asix_class->link_timer = usb_osal_timer_create("asix_intr", 100, usbh_asix_intr_timeout, asix_class, true);
-    if (asix_class->link_timer == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
@@ -698,12 +683,11 @@ static int usbh_asix_connect(struct usbh_hubport *hport, uint8_t intf)
     }
 
     usbh_asix_run(asix_class);
-    usb_osal_timer_start(asix_class->link_timer);
+    usbh_int_urb_fill(&asix_class->intin_urb, asix_class->hport, asix_class->intin,
+                      g_asix_intr_buffer, sizeof(struct asix_notification), 0, usbh_asix_intr_complete, asix_class);
+    usbh_submit_urb(&asix_class->intin_urb);
     return 0;
 errout:
-    if (asix_class->link_timer) {
-        usb_osal_timer_delete(asix_class->link_timer);
-    }
     if (asix_class->rx_sem) {
         usb_osal_sem_delete(asix_class->rx_sem);
     }
@@ -722,8 +706,6 @@ static int usbh_asix_disconnect(struct usbh_hubport *hport, uint8_t intf)
     struct usbh_asix *asix_class = (struct usbh_asix *)usbh_get_intf_data(hport, intf);
 
     asix_class->link_state = USBH_ASIX_LINK_STATE_DOWN;
-    usb_osal_timer_stop(asix_class->link_timer);
-    usb_osal_timer_delete(asix_class->link_timer);
 
     usbh_kill_urb(&asix_class->intin_urb);
     usbh_kill_urb(&asix_class->bulkin_urb);

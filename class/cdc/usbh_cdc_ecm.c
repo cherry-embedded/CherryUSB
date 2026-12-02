@@ -62,11 +62,12 @@ static void usbh_cdc_ecm_intr_complete(void *arg, int nbytes)
     struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)arg;
     struct cdc_eth_notification *notification = (struct cdc_eth_notification *)g_cdc_ecm_intr_buffer;
 
-    if (nbytes < 0 || !cdc_ecm_class->hport->connected) {
+    if (nbytes < 0) {
+        USB_LOG_ERR("int transfer error: %d\r\n", nbytes);
         return;
     }
 
-    if (nbytes >= offsetof(struct cdc_eth_notification, data)) {
+    if (nbytes >= (int)offsetof(struct cdc_eth_notification, data)) {
         if (notification->bNotificationType == CDC_ECM_NOTIFY_CODE_NETWORK_CONNECTION) {
             if (notification->wValue == CDC_ECM_NET_CONNECTED) {
                 if (cdc_ecm_class->link_state == USBH_CDC_ECM_LINK_STATE_DOWN) {
@@ -82,18 +83,6 @@ static void usbh_cdc_ecm_intr_complete(void *arg, int nbytes)
                    nbytes >= sizeof(struct cdc_eth_notification)) {
             memcpy(&cdc_ecm_class->link_speed, notification->data, sizeof(cdc_ecm_class->link_speed));
         }
-    }
-}
-
-static void usbh_cdc_ecm_intr_timeout(void *arg)
-{
-    struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)arg;
-
-    /* Do not receive another link change until the worker handles this one. */
-    if ((cdc_ecm_class->link_state != USBH_CDC_ECM_LINK_STATE_DOWN &&
-         cdc_ecm_class->link_state != USBH_CDC_ECM_LINK_STATE_UP) ||
-        cdc_ecm_class->intin_urb.errorcode == -USB_ERR_BUSY) {
-        return;
     }
 
     usbh_int_urb_fill(&cdc_ecm_class->intin_urb, cdc_ecm_class->hport, cdc_ecm_class->intin,
@@ -241,13 +230,9 @@ get_mac:
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
+
     cdc_ecm_class->rx_sem = usb_osal_sem_create(0);
     if (cdc_ecm_class->rx_sem == NULL) {
-        ret = -USB_ERR_NOMEM;
-        goto errout;
-    }
-    cdc_ecm_class->link_timer = usb_osal_timer_create("cdc_ecm_intr", 100, usbh_cdc_ecm_intr_timeout, cdc_ecm_class, true);
-    if (cdc_ecm_class->link_timer == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
@@ -262,12 +247,11 @@ get_mac:
     USB_LOG_INFO("Register CDC ECM Class:%s\r\n", hport->config.intf[intf].devname);
 
     usbh_cdc_ecm_run(cdc_ecm_class);
-    usb_osal_timer_start(cdc_ecm_class->link_timer);
+    usbh_int_urb_fill(&cdc_ecm_class->intin_urb, cdc_ecm_class->hport, cdc_ecm_class->intin,
+                      g_cdc_ecm_intr_buffer, sizeof(struct cdc_eth_notification), 0, usbh_cdc_ecm_intr_complete, cdc_ecm_class);
+    usbh_submit_urb(&cdc_ecm_class->intin_urb);
     return 0;
 errout:
-    if (cdc_ecm_class->link_timer) {
-        usb_osal_timer_delete(cdc_ecm_class->link_timer);
-    }
     if (cdc_ecm_class->rx_sem) {
         usb_osal_sem_delete(cdc_ecm_class->rx_sem);
     }
@@ -286,8 +270,6 @@ static int usbh_cdc_ecm_disconnect(struct usbh_hubport *hport, uint8_t intf)
     struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)usbh_get_intf_data(hport, intf);
 
     cdc_ecm_class->link_state = USBH_CDC_ECM_LINK_STATE_DOWN;
-    usb_osal_timer_stop(cdc_ecm_class->link_timer);
-    usb_osal_timer_delete(cdc_ecm_class->link_timer);
 
     usbh_kill_urb(&cdc_ecm_class->intin_urb);
     usbh_kill_urb(&cdc_ecm_class->bulkin_urb);

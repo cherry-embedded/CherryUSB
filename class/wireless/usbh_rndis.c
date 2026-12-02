@@ -89,19 +89,17 @@ static void usbh_rndis_intr_complete(void *arg, int nbytes)
     struct usbh_rndis *rndis_class = (struct usbh_rndis *)arg;
     struct rndis_notification *notification = (struct rndis_notification *)g_rndis_intr_buffer;
 
-    if (!rndis_class->hport->connected) {
+    if (nbytes < 0) {
+        USB_LOG_ERR("int transfer error: %d\r\n", nbytes);
         return;
     }
 
-    if (nbytes < 0 && nbytes != -USB_ERR_NAK) {
+    if (nbytes >= (int)sizeof(struct rndis_notification) && notification->notification == CDC_RESPONSE_AVAILABLE) {
         usb_osal_sem_give(rndis_class->notify_sem);
-        return;
     }
 
-    if (nbytes >= sizeof(struct rndis_notification) &&
-        notification->notification == CDC_RESPONSE_AVAILABLE && notification->reserved == 0) {
-        usb_osal_sem_give(rndis_class->notify_sem);
-    }
+    usbh_int_urb_fill(&rndis_class->intin_urb, rndis_class->hport, rndis_class->intin,
+                      g_rndis_intr_buffer, sizeof(struct rndis_notification), 0, usbh_rndis_intr_complete, rndis_class);
     usbh_submit_urb(&rndis_class->intin_urb);
 }
 
@@ -589,16 +587,19 @@ static int usbh_rndis_connect(struct usbh_hubport *hport, uint8_t intf)
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
+
     rndis_class->rx_sem = usb_osal_sem_create(0);
     if (rndis_class->rx_sem == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
+
     rndis_class->link_timer = usb_osal_timer_create("rndis_link", 100, usbh_rndis_link_timeout, rndis_class, true);
     if (rndis_class->link_timer == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;
     }
+
     rndis_class->thread = usb_osal_thread_create("usbh_rndis", CONFIG_USBHOST_NET_THREAD_STACKSIZE,
                                                  CONFIG_USBHOST_NET_THREAD_PRIO, usbh_rndis_thread, NULL);
     if (rndis_class->thread == NULL) {
