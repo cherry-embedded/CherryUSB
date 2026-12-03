@@ -234,7 +234,7 @@ usbh_submit_urb
 - **hport** 当前 urb 使用的 hport
 - **ep** 当前 urb 使用的 ep
 - **data_toggle** 当前 data toggle
-- **interval** urb 传输间隔，单位 us，如果 interval 大于 1000us，则需要使用软件定时器来维护
+- **interval** urb 传输间隔，单位 us，根据 ep 中的 bInterval 字段计算(bInterval 从 v1.7.0 开始最大支持全速 255，高速 10，旧版本则全速1，高速1，2，3，4)
 - **setup** setup 请求缓冲区，端点0使用
 - **transfer_buffer** 传输的数据缓冲区
 - **transfer_buffer_length** 传输长度
