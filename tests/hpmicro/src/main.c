@@ -84,7 +84,7 @@ int main(void)
     }
 
     usbh_audio_mic_stream_create(frame_mic_pool, AUDIP_MIC_POOL_SIZE);
-    usb_osal_thread_create("uac_mic", 3072, 5, usbh_audio_mic_frame_thread, NULL);
+    usb_osal_thread_create("uac_mic", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_audio_mic_frame_thread, NULL);
 #endif
 
 #ifndef CONFIG_USB_OTG_ENABLE

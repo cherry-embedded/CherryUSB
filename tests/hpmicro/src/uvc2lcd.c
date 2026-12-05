@@ -163,7 +163,7 @@ void uvc2lcd_init(void)
 
     usbh_video_stream_create(frame_pool, 2);
 
-    usb_osal_thread_create("uvc_frame", 3072, 5, usbh_video_frame_thread, NULL);
+    usb_osal_thread_create("uvc_frame", 2048, CONFIG_USBHOST_PSC_PRIO - 2, usbh_video_frame_thread, NULL);
     extern void usbh_video_fps_init(void);
     usbh_video_fps_init();
 }
