@@ -31,7 +31,7 @@ This section mainly introduces the use of Host HID class.
         /* test with only one buffer, if you have more hid class, modify by yourself */
 
         /* Suggest you to use timer for int transfer and use ep interval */
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_buffer, hid_class->intin->wMaxPacketSize, 0, usbh_hid_callback, hid_class);
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0, usbh_hid_callback, hid_class);
         ret = usbh_submit_urb(&hid_class->intin_urb);
         if (ret < 0) {
             goto delete;
@@ -48,7 +48,7 @@ This section mainly introduces the use of Host HID class.
 
 .. code-block:: C
 
-    hub->int_timer = usb_osal_timer_create("hubint_tim", USBH_GET_URB_INTERVAL(hub->intin->bInterval, hport->speed) / 1000, hub_int_timeout, hub, 0);
+    hub->int_timer = usb_osal_timer_create("hubint_tim", USBH_GET_URB_INTERVAL(hub->intin->ep_desc.bInterval, hport->speed) / 1000, hub_int_timeout, hub, 0);
 
 .. note::
 

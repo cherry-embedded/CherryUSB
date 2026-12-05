@@ -364,16 +364,16 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         speed = USB_TXTYPE1_SPEED_LOW;
     }
 
-    if (urb->ep->bEndpointAddress & 0x80) {
+    if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
         HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
+        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
         HWREGB(USB_RXINTERVAL_BASE(chidx)) = 0;
 #else
         HWREGB(USB_RXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
+        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
         HWREGB(USB_RXINTERVAL_BASE(chidx)) = 0;
         HWREGB(USB_RXHUBADDR_BASE(chidx)) = 0;
         HWREGB(USB_RXHUBPORT_BASE(chidx)) = 0;
@@ -385,20 +385,20 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
     } else {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
         HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
+        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
         HWREGB(USB_TXINTERVAL_BASE(chidx)) = 0;
 #else
         HWREGB(USB_TXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
+        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
         HWREGB(USB_TXINTERVAL_BASE(chidx)) = 0;
         HWREGB(USB_TXHUBADDR_BASE(chidx)) = 0;
         HWREGB(USB_TXHUBPORT_BASE(chidx)) = 0;
 #endif
 
-        if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
-            buflen = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+        if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+            buflen = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
         }
 
         musb_write_packet(bus, chidx, buffer, buflen);
@@ -423,17 +423,17 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         speed = USB_TXTYPE1_SPEED_LOW;
     }
 
-    if (urb->ep->bEndpointAddress & 0x80) {
+    if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
         HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
-        HWREGB(USB_RXINTERVAL_BASE(chidx)) = urb->ep->bInterval;
+        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
+        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        HWREGB(USB_RXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
 #else
         HWREGB(USB_RXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
-        HWREGB(USB_RXINTERVAL_BASE(chidx)) = urb->ep->bInterval;
+        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
+        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        HWREGB(USB_RXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
         HWREGB(USB_RXHUBADDR_BASE(chidx)) = 0;
         HWREGB(USB_RXHUBPORT_BASE(chidx)) = 0;
 #endif
@@ -444,20 +444,20 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
     } else {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
         HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
-        HWREGB(USB_TXINTERVAL_BASE(chidx)) = urb->ep->bInterval;
+        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
+        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        HWREGB(USB_TXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
 #else
         HWREGB(USB_TXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
-        HWREGB(USB_TXINTERVAL_BASE(chidx)) = urb->ep->bInterval;
+        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
+        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        HWREGB(USB_TXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
         HWREGB(USB_TXHUBADDR_BASE(chidx)) = 0;
         HWREGB(USB_TXHUBPORT_BASE(chidx)) = 0;
 #endif
 
-        if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
-            buflen = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+        if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+            buflen = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
         }
 
         musb_write_packet(bus, chidx, buffer, buflen);
@@ -574,7 +574,7 @@ static void musb_pipe_free(struct musb_pipe *pipe)
     flags = usb_osal_enter_critical_section();
 #ifdef MUSB_SIFLI_EP_MAP
     if (pipe->urb && pipe->urb->ep && pipe->urb->hport && pipe->urb->hport->bus &&
-        (USB_GET_ENDPOINT_TYPE(pipe->urb->ep->bmAttributes) != USB_ENDPOINT_TYPE_CONTROL)) {
+        (USB_GET_ENDPOINT_TYPE(pipe->urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_CONTROL)) {
         sifli_ep_map_free(pipe->urb->hport->bus, pipe->chidx);
     }
 #endif
@@ -827,12 +827,12 @@ int usbh_submit_urb(struct usbh_urb *urb)
         return -USB_ERR_BUSY;
     }
 
-    if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_CONTROL) {
+    if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_CONTROL) {
         chidx = 0;
     } else {
 #ifdef MUSB_SIFLI_EP_MAP
-        bool in = (urb->ep->bEndpointAddress & 0x80) ? true : false;
-        uint8_t ep_num = (urb->ep->bEndpointAddress & 0x0f);
+        bool in = (urb->ep->ep_desc.bEndpointAddress & 0x80) ? true : false;
+        uint8_t ep_num = (urb->ep->ep_desc.bEndpointAddress & 0x0f);
 
         chidx = sifli_ep_map_alloc(bus, ep_num, in);
         USB_LOG_DBG("sifli_ep_map_alloc: ep_num=%d, in=%d, chidx=%d\r\n", ep_num, in, chidx);
@@ -841,18 +841,18 @@ int usbh_submit_urb(struct usbh_urb *urb)
                 struct usbh_urb *owner = g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx].urb;
 
                 USB_LOG_ERR("MUSB busy req=0x%02x %s ch=%d owner=0x%02x %s\r\n",
-                            urb->ep->bEndpointAddress,
+                            urb->ep->ep_desc.bEndpointAddress,
                             in ? "IN" : "OUT",
                             chidx,
-                            owner && owner->ep ? owner->ep->bEndpointAddress : 0,
-                            owner && owner->ep && (owner->ep->bEndpointAddress & 0x80) ? "IN" : "OUT");
+                            owner && owner->ep ? owner->ep->ep_desc.bEndpointAddress : 0,
+                            owner && owner->ep && (owner->ep->ep_desc.bEndpointAddress & 0x80) ? "IN" : "OUT");
                 chidx = -USB_ERR_BUSY;
             } else {
                 g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx].inuse = true;
             }
         } else {
             USB_LOG_ERR("MUSB map fail ep=0x%02x %s ret=%d\r\n",
-                        urb->ep->bEndpointAddress,
+                        urb->ep->ep_desc.bEndpointAddress,
                         in ? "IN" : "OUT",
                         chidx);
         }
@@ -869,20 +869,20 @@ int usbh_submit_urb(struct usbh_urb *urb)
 
         musb_set_active_ep(bus, chidx);
 
-        if (urb->ep->bEndpointAddress & 0x80) {
-            if ((8 << HWREGB(USB_BASE + MUSB_RXFIFOSZ_OFFSET)) < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
+        if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
+            if ((8 << HWREGB(USB_BASE + MUSB_RXFIFOSZ_OFFSET)) < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
                 pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
                 musb_pipe_free(pipe);
                 usb_osal_leave_critical_section(flags);
-                USB_LOG_ERR("Ep %02x fifo is overflow\r\n", urb->ep->bEndpointAddress);
+                USB_LOG_ERR("Ep %02x fifo is overflow\r\n", urb->ep->ep_desc.bEndpointAddress);
                 return -USB_ERR_RANGE;
             }
         } else {
-            if ((8 << HWREGB(USB_BASE + MUSB_TXFIFOSZ_OFFSET)) < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
+            if ((8 << HWREGB(USB_BASE + MUSB_TXFIFOSZ_OFFSET)) < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
                 pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
                 musb_pipe_free(pipe);
                 usb_osal_leave_critical_section(flags);
-                USB_LOG_ERR("Ep %02x fifo is overflow\r\n", urb->ep->bEndpointAddress);
+                USB_LOG_ERR("Ep %02x fifo is overflow\r\n", urb->ep->ep_desc.bEndpointAddress);
                 return -USB_ERR_RANGE;
             }
         }
@@ -900,7 +900,7 @@ int usbh_submit_urb(struct usbh_urb *urb)
 
     timeout = urb->timeout;
 
-    switch (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes)) {
+    switch (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes)) {
         case USB_ENDPOINT_TYPE_CONTROL:
             pipe->ep0_state = USB_EP0_STATE_SETUP;
             musb_control_urb_init(bus, 0, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
@@ -958,7 +958,7 @@ int usbh_kill_urb(struct usbh_urb *urb)
     if (urb->errorcode == -USB_ERR_BUSY) {
         musb_set_active_ep(bus, pipe->chidx);
 
-        if (urb->ep->bEndpointAddress & 0x80) {
+        if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
             HWREGH(USB_BASE + MUSB_RXIE_OFFSET) &= ~(1 << pipe->chidx);
             HWREGH(USB_BASE + MUSB_RXIS_OFFSET) = (1 << pipe->chidx);
 
@@ -1030,8 +1030,8 @@ void handle_ep0(struct usbh_bus *bus)
                 } else {
                     pipe->ep0_state = USB_EP0_STATE_OUT_DATA;
                     size = urb->transfer_buffer_length;
-                    if (size > USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
-                        size = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+                    if (size > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+                        size = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
                     }
 
                     musb_write_packet(bus, 0, urb->transfer_buffer, size);
@@ -1055,7 +1055,7 @@ void handle_ep0(struct usbh_bus *bus)
                 urb->transfer_buffer_length -= size;
                 urb->actual_length += size;
 
-                if ((size < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
+                if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
                     pipe->ep0_state = USB_EP0_STATE_OUT_STATUS;
                     HWREGB(USB_TXCSRL_BASE(ep_idx)) = (USB_CSRL0_TXRDY | USB_CSRL0_STATUS);
                 } else {
@@ -1066,8 +1066,8 @@ void handle_ep0(struct usbh_bus *bus)
         case USB_EP0_STATE_OUT_DATA:
             if (urb->transfer_buffer_length > 0) {
                 size = urb->transfer_buffer_length;
-                if (size > USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
-                    size = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+                if (size > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+                    size = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
                 }
 
                 musb_write_packet(bus, 0, urb->transfer_buffer, size);
@@ -1191,11 +1191,11 @@ void USBH_IRQHandler(uint8_t busid)
                 urb->errorcode = -USB_ERR_STALL;
                 musb_urb_waitup(urb);
             } else {
-                if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+                if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
                     uint32_t size = urb->transfer_buffer_length;
 
-                    if (size > USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
-                        size = USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize);
+                    if (size > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+                        size = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
                     }
 
                     urb->transfer_buffer += size;
@@ -1207,7 +1207,7 @@ void USBH_IRQHandler(uint8_t busid)
                         urb->errorcode = 0;
                         musb_urb_waitup(urb);
                     } else {
-                        musb_write_packet(bus, ep_idx, urb->transfer_buffer, MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)));
+                        musb_write_packet(bus, ep_idx, urb->transfer_buffer, MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)));
                         HWREGB(USB_TXCSRL_BASE(ep_idx)) = USB_TXCSRL1_TXRDY;
                     }
                 }
@@ -1244,7 +1244,7 @@ void USBH_IRQHandler(uint8_t busid)
                 urb->errorcode = -USB_ERR_STALL;
                 musb_urb_waitup(urb);
             } else if (ep_csrl_status & USB_RXCSRL1_RXRDY) {
-                if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+                if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
                     size = HWREGH(USB_RXCOUNT_BASE(ep_idx));
 
                     musb_read_packet(bus, ep_idx, urb->transfer_buffer, size);
@@ -1255,7 +1255,7 @@ void USBH_IRQHandler(uint8_t busid)
                     urb->transfer_buffer_length -= size;
                     urb->actual_length += size;
 
-                    if ((size < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
+                    if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
                         //HWREGH(USB_BASE + MUSB_RXIE_OFFSET) &= ~(1 << ep_idx);
                         urb->errorcode = 0;
                         musb_urb_waitup(urb);

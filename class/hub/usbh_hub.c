@@ -295,7 +295,7 @@ static void usbh_hub_int_complete_callback(void *arg, int nbytes);
 
 static void usbh_hub_int_restart(struct usbh_hub *hub)
 {
-    usbh_int_urb_fill(&hub->intin_urb, hub->parent, hub->intin, hub->int_buffer, hub->intin->wMaxPacketSize, 0, usbh_hub_int_complete_callback, hub);
+    usbh_int_urb_fill(&hub->intin_urb, hub->parent, hub->intin, hub->int_buffer, hub->intin->ep_desc.wMaxPacketSize, 0, usbh_hub_int_complete_callback, hub);
     usbh_submit_urb(&hub->intin_urb);
 }
 
@@ -312,7 +312,7 @@ static void usbh_hub_int_complete_callback(void *arg, int nbytes)
 
 static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     struct hub_port_status port_status;
     uint8_t nports;
     int ret;
@@ -400,14 +400,14 @@ static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
         hub->ismtt = 0;
     }
 
-    ep_desc = &hport->config.intf[intf].altsetting[0].ep[0].ep_desc;
-    if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) != USB_ENDPOINT_TYPE_INTERRUPT) {
+    ep = &hport->config.intf[intf].altsetting[0].ep[0];
+    if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_INTERRUPT) {
         ret = -USB_ERR_INVAL;
         goto errout;
     }
 
-    if (ep_desc->bEndpointAddress & 0x80) {
-        USBH_EP_INIT(hub->intin, ep_desc);
+    if (ep->ep_desc.bEndpointAddress & 0x80) {
+        USBH_EP_INIT(hub->intin, ep);
     } else {
         ret = -1;
         goto errout;

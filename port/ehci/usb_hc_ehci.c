@@ -212,7 +212,7 @@ static int ehci_caculate_smask(int binterval)
 static struct ehci_qh_hw *ehci_periodic_qh_head(struct usbh_bus *bus, struct usbh_urb *urb)
 {
     unsigned int order = 0;
-    unsigned int interval = urb->ep->bInterval;
+    unsigned int interval = urb->ep->ep_desc.bInterval;
 
     if (urb->hport->speed == USB_SPEED_HIGH) {
         order = interval > 4 ? interval - 4 : 0;
@@ -385,9 +385,9 @@ static void ehci_control_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, st
 
     ehci_qh_fill(qh,
                  urb->hport->dev_addr,
-                 urb->ep->bEndpointAddress,
-                 USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes),
-                 USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize),
+                 urb->ep->ep_desc.bEndpointAddress,
+                 USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes),
+                 USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
                  0,
                  0,
                  urb->hport->speed,
@@ -477,9 +477,9 @@ static void ehci_bulk_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8
 
     ehci_qh_fill(qh,
                  urb->hport->dev_addr,
-                 urb->ep->bEndpointAddress,
-                 USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes),
-                 USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize),
+                 urb->ep->ep_desc.bEndpointAddress,
+                 USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes),
+                 USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
                  0,
                  0,
                  urb->hport->speed,
@@ -498,7 +498,7 @@ static void ehci_bulk_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8
             buflen = 0;
         }
 
-        if (urb->ep->bEndpointAddress & 0x80) {
+        if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
             token = QTD_TOKEN_PID_IN;
         } else {
             token = QTD_TOKEN_PID_OUT;
@@ -563,11 +563,11 @@ static void ehci_intr_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8
 
     ehci_qh_fill(qh,
                  urb->hport->dev_addr,
-                 urb->ep->bEndpointAddress,
-                 USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes),
-                 USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize),
-                 USB_GET_MULT(urb->ep->wMaxPacketSize) + 1,
-                 urb->ep->bInterval,
+                 urb->ep->ep_desc.bEndpointAddress,
+                 USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes),
+                 USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
+                 USB_GET_MULT(urb->ep->ep_desc.wMaxPacketSize) + 1,
+                 urb->ep->ep_desc.bInterval,
                  urb->hport->speed,
                  urb->hport->parent->hub_addr,
                  urb->hport->port);
@@ -584,7 +584,7 @@ static void ehci_intr_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8
             buflen = 0;
         }
 
-        if (urb->ep->bEndpointAddress & 0x80) {
+        if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
             token = QTD_TOKEN_PID_IN;
         } else {
             token = QTD_TOKEN_PID_OUT;
@@ -646,9 +646,9 @@ static void ehci_urb_waitup(struct usbh_bus *bus, struct usbh_urb *urb)
 #ifdef CONFIG_USB_DCACHE_ENABLE
     if (urb->transfer_buffer &&
         ((urb->setup && urb->setup->bmRequestType & 0x80) ||
-         (!urb->setup && urb->ep->bEndpointAddress & 0x80)) &&
+         (!urb->setup && urb->ep->ep_desc.bEndpointAddress & 0x80)) &&
         urb->errorcode == 0) {
-        switch (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes)) {
+        switch (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes)) {
             case USB_ENDPOINT_TYPE_CONTROL:
                 usb_dcache_invalidate((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->actual_length - 8, CONFIG_USB_ALIGN_SIZE));
                 break;
@@ -1273,13 +1273,13 @@ int usbh_submit_urb(struct usbh_urb *urb)
     }
 
     if (urb->errorcode == -USB_ERR_BUSY ||
-        (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_ISOCHRONOUS && urb->hcpriv)) {
+        (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_ISOCHRONOUS && urb->hcpriv)) {
         usb_osal_leave_critical_section(flags);
         return -USB_ERR_BUSY;
     }
 
     qh = (struct ehci_qh_hw *)urb->hcpriv;
-    if (!qh && USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+    if (!qh && USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
         qh = ehci_qh_alloc(bus);
         if (!qh) {
             urb->errorcode = -USB_ERR_NOMEM;
@@ -1306,14 +1306,14 @@ int usbh_submit_urb(struct usbh_urb *urb)
 
     if (urb->transfer_buffer) {
         if ((urb->setup && urb->setup->bmRequestType & 0x80) ||
-            (!urb->setup && urb->ep->bEndpointAddress & 0x80)) {
+            (!urb->setup && urb->ep->ep_desc.bEndpointAddress & 0x80)) {
             usb_dcache_invalidate((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
         } else {
             usb_dcache_clean((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
         }
     }
 
-    switch (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes)) {
+    switch (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes)) {
         case USB_ENDPOINT_TYPE_CONTROL:
             ehci_control_urb_init(bus, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
             break;
@@ -1371,7 +1371,7 @@ int usbh_kill_urb(struct usbh_urb *urb)
     }
 #endif
 
-    ep_type = USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes);
+    ep_type = USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes);
     need_iaad_lock = ep_type != USB_ENDPOINT_TYPE_ISOCHRONOUS;
     if (need_iaad_lock) {
         ret = usb_osal_mutex_take(g_ehci_hcd[bus->hcd.hcd_id].iaad_mutex);

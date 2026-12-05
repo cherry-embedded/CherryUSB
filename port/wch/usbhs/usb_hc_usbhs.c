@@ -272,7 +272,7 @@ static usbhs_xfer_t **usbhs_xfer_process(struct usbh_bus *bus, usbhs_xfer_t **la
                         xfer->token = urb->setup->bmRequestType & 0x80 ? USB_PID_IN : USB_PID_OUT;
                         xfer->toggle = urb->data_toggle;
                         xfer->length = MIN(urb->transfer_buffer_length - (urb->actual_length - sizeof(struct usb_setup_packet)),
-                                           USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize));
+                                           USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
                         xfer->buffer = urb->transfer_buffer + urb->actual_length - sizeof(struct usb_setup_packet);
                         break;
 
@@ -289,10 +289,10 @@ static usbhs_xfer_t **usbhs_xfer_process(struct usbh_bus *bus, usbhs_xfer_t **la
                 last_xfer = &xfer->next;
             } else if (pipe->interval == 0 || g_usbhs_hcd[bus->hcd.hcd_id].tick - pipe->tick >= pipe->interval) {
                 pipe->tick = g_usbhs_hcd[bus->hcd.hcd_id].tick;
-                xfer->endp = USB_EP_GET_IDX(urb->ep->bEndpointAddress);
-                xfer->token = USB_EP_GET_DIR(urb->ep->bEndpointAddress) ? USB_PID_IN : USB_PID_OUT;
+                xfer->endp = USB_EP_GET_IDX(urb->ep->ep_desc.bEndpointAddress);
+                xfer->token = USB_EP_GET_DIR(urb->ep->ep_desc.bEndpointAddress) ? USB_PID_IN : USB_PID_OUT;
                 xfer->toggle = urb->data_toggle;
-                xfer->length = MIN(urb->transfer_buffer_length - urb->actual_length, USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize));
+                xfer->length = MIN(urb->transfer_buffer_length - urb->actual_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
                 xfer->buffer = urb->transfer_buffer + urb->actual_length;
 
                 xfer->xfer_state = XFER_STATE_BUSY;
@@ -454,7 +454,7 @@ static void usbhs_transfer_complete(struct usbh_bus *bus, uint8_t recv_pid, size
 
         if (xfer->endp != 0) {
             urb->data_toggle ^= ENDP_TOG_DATA1;
-            if (len < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize) || urb->actual_length >= urb->transfer_buffer_length) {
+            if (len < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize) || urb->actual_length >= urb->transfer_buffer_length) {
                 urb->errorcode = 0;
                 goto end;
             }
@@ -462,7 +462,7 @@ static void usbhs_transfer_complete(struct usbh_bus *bus, uint8_t recv_pid, size
             urb->data_toggle = ENDP_TOG_DATA1;
             pipe->ep0_state = urb->transfer_buffer_length ? USB_EP0_STATE_DATA : USB_EP0_STATE_STATUS;
         } else if (pipe->ep0_state == USB_EP0_STATE_DATA) {
-            if (len < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize) ||
+            if (len < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize) ||
                 (urb->actual_length - sizeof(struct usb_setup_packet)) >= urb->transfer_buffer_length) {
                 urb->data_toggle = ENDP_TOG_DATA1;
                 pipe->ep0_state = USB_EP0_STATE_STATUS;
@@ -704,7 +704,7 @@ int usbh_submit_urb(struct usbh_urb *urb)
     }
 
     size_t flags = usb_osal_enter_critical_section();
-    struct usbhs_pipe *pipe = usbhs_pipe_alloc(bus, urb, urb->ep);
+    struct usbhs_pipe *pipe = usbhs_pipe_alloc(bus, urb, &urb->ep->ep_desc);
     if (!pipe) {
         usb_osal_leave_critical_section(flags);
         return -USB_ERR_NOMEM;
@@ -756,7 +756,7 @@ int usbh_kill_urb(struct usbh_urb *urb)
     if (urb->timeout) {
         usb_osal_sem_give(pipe->waitsem);
     } else {
-        usbhs_pipe_free(urb->hport->bus, pipe, USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes));
+        usbhs_pipe_free(urb->hport->bus, pipe, USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes));
     }
 
     if (urb->complete) {

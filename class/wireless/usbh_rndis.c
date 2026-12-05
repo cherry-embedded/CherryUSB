@@ -431,7 +431,7 @@ int usbh_rndis_keepalive(struct usbh_rndis *rndis_class)
 
 static int usbh_rndis_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
     uint32_t *oid_support_list;
     uint32_t oid = 0;
@@ -452,10 +452,10 @@ static int usbh_rndis_connect(struct usbh_hubport *hport, uint8_t intf)
     usbh_set_intf_data(hport, intf + 1, NULL);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT &&
-            (ep_desc->bEndpointAddress & USB_EP_DIR_IN)) {
-            USBH_EP_INIT(rndis_class->intin, ep_desc);
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT &&
+            (ep->ep_desc.bEndpointAddress & USB_EP_DIR_IN)) {
+            USBH_EP_INIT(rndis_class->intin, ep);
             break;
         }
     }
@@ -479,12 +479,12 @@ static int usbh_rndis_connect(struct usbh_hubport *hport, uint8_t intf)
     }
 
     for (uint8_t i = 0; i < hport->config.intf[intf + 1].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf + 1].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf + 1].altsetting[0].ep[i];
 
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(rndis_class->bulkin, ep_desc);
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(rndis_class->bulkin, ep);
         } else {
-            USBH_EP_INIT(rndis_class->bulkout, ep_desc);
+            USBH_EP_INIT(rndis_class->bulkout, ep);
         }
     }
 
@@ -786,7 +786,7 @@ int usbh_rndis_eth_output(uint32_t buflen)
 
     len = hdr->MessageLength;
     /* if message length is the multiple of wMaxPacketSize, we should add a short packet to tell device transfer is over. */
-    if (!(len % g_rndis_class.bulkout->wMaxPacketSize)) {
+    if (!(len % g_rndis_class.bulkout->ep_desc.wMaxPacketSize)) {
         len += 1;
     }
 

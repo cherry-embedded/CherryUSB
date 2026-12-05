@@ -139,8 +139,8 @@ struct usbh_serial {
     bool rtscts; /* hardware flow control */
     struct usbh_serial_async_icount iocount;
 
-    struct usb_endpoint_descriptor *bulkin;  /* Bulk IN endpoint */
-    struct usb_endpoint_descriptor *bulkout; /* Bulk OUT endpoint */
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
     struct usbh_urb bulkout_urb;
     struct usbh_urb bulkin_urb;
 

@@ -40,7 +40,7 @@ static void usbh_xbox_class_free(struct usbh_xbox *xbox_class)
 
 int usbh_xbox_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
 
     struct usbh_xbox *xbox_class = usbh_xbox_class_alloc();
     if (xbox_class == NULL) {
@@ -54,11 +54,11 @@ int usbh_xbox_connect(struct usbh_hubport *hport, uint8_t intf)
     usbh_set_intf_data(hport, intf, xbox_class);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(xbox_class->intin, ep_desc);
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(xbox_class->intin, ep);
         } else {
-            USBH_EP_INIT(xbox_class->intout, ep_desc);
+            USBH_EP_INIT(xbox_class->intout, ep);
         }
     }
 

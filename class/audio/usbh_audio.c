@@ -305,7 +305,7 @@ static struct audio_cs_if_ac_feature_unit_descriptor *usbh_audio_find_feature_un
 int usbh_audio_open(struct usbh_audio *audio_class, uint32_t samp_freq, uint8_t bitresolution, bool is_tx)
 {
     struct usb_setup_packet setup;
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     uint8_t mult;
     uint16_t mps;
     int ret;
@@ -355,13 +355,13 @@ freq_found:
         return ret;
     }
 
-    ep_desc = &audio_class->hport->config.intf[intf].altsetting[altsetting].ep[0].ep_desc;
+    ep = &audio_class->hport->config.intf[intf].altsetting[altsetting].ep[0];
 
     if (audio_class->as_msg_table[intf - audio_class->ctrl_intf - 1].ep_attr & AUDIO_EP_CONTROL_SAMPLING_FEQ) {
         setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_ENDPOINT;
         setup.bRequest = AUDIO_REQUEST_SET_CUR;
         setup.wValue = (AUDIO_EP_CONTROL_SAMPLING_FEQ << 8) | 0x00;
-        setup.wIndex = ep_desc->bEndpointAddress;
+        setup.wIndex = ep->ep_desc.bEndpointAddress;
         setup.wLength = 3;
 
         memcpy(g_audio_buf, &samp_freq, 3);
@@ -371,14 +371,14 @@ freq_found:
         }
     }
 
-    mult = (ep_desc->wMaxPacketSize & USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_MASK) >> USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_SHIFT;
-    mps = ep_desc->wMaxPacketSize & USB_MAXPACKETSIZE_MASK;
-    if (ep_desc->bEndpointAddress & 0x80) {
+    mult = (ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_MASK) >> USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_SHIFT;
+    mps = ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_MASK;
+    if (ep->ep_desc.bEndpointAddress & 0x80) {
         audio_class->isoin_mps = mps * (mult + 1);
-        USBH_EP_INIT(audio_class->isoin, ep_desc);
+        USBH_EP_INIT(audio_class->isoin, ep);
     } else {
         audio_class->isoout_mps = mps * (mult + 1);
-        USBH_EP_INIT(audio_class->isoout, ep_desc);
+        USBH_EP_INIT(audio_class->isoout, ep);
     }
 
     USB_LOG_INFO("Open audio %s stream, altsetting: %u\r\n", is_tx ? "tx" : "rx", altsetting);

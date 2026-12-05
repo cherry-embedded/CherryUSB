@@ -141,12 +141,12 @@ static ssize_t usbhost_read(FAR struct file *filep, FAR char *buffer,
     serial = cdc_acm_class->user_data;
 
     while (circbuf_used(&serial->circ) == 0) {
-        ret = usbh_cdc_acm_bulk_in_transfer(cdc_acm_class, cache_tempbuffer, cdc_acm_class->bulkin->wMaxPacketSize, 0xffffffff);
+        ret = usbh_cdc_acm_bulk_in_transfer(cdc_acm_class, cache_tempbuffer, cdc_acm_class->bulkin->ep_desc.wMaxPacketSize, 0xffffffff);
         if (ret < 0) {
             return nuttx_errorcode(ret);
         }
 #if defined(CONFIG_ARCH_DCACHE) && !defined(CONFIG_USB_DCACHE_ENABLE)
-        up_invalidate_dcache((uintptr_t)cache_tempbuffer, (uintptr_t)(cache_tempbuffer + cdc_acm_class->bulkin->wMaxPacketSize));
+        up_invalidate_dcache((uintptr_t)cache_tempbuffer, (uintptr_t)(cache_tempbuffer + cdc_acm_class->bulkin->ep_desc.wMaxPacketSize));
 #endif
         circbuf_overwrite(&serial->circ, cache_tempbuffer, USB_ALIGN_UP(ret, 64));
     }

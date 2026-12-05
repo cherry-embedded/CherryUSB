@@ -123,7 +123,7 @@ static void usbh_cdc_ncm_intr_complete(void *arg, int nbytes)
 
 static int usbh_cdc_ncm_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
     uint8_t altsetting = 0;
     char mac_buffer[12];
@@ -210,19 +210,19 @@ get_mac:
     print_ntb_parameters(&cdc_ncm_class->ntb_param);
 
     /* enable int ep */
-    ep_desc = &hport->config.intf[intf].altsetting[0].ep[0].ep_desc;
-    USBH_EP_INIT(cdc_ncm_class->intin, ep_desc);
+    ep = &hport->config.intf[intf].altsetting[0].ep[0];
+    USBH_EP_INIT(cdc_ncm_class->intin, ep);
 
     if (hport->config.intf[intf + 1].altsetting_num > 1) {
         altsetting = hport->config.intf[intf + 1].altsetting_num - 1;
 
         for (uint8_t i = 0; i < hport->config.intf[intf + 1].altsetting[altsetting].intf_desc.bNumEndpoints; i++) {
-            ep_desc = &hport->config.intf[intf + 1].altsetting[altsetting].ep[i].ep_desc;
+            ep = &hport->config.intf[intf + 1].altsetting[altsetting].ep[i];
 
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(cdc_ncm_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(cdc_ncm_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(cdc_ncm_class->bulkout, ep_desc);
+                USBH_EP_INIT(cdc_ncm_class->bulkout, ep);
             }
         }
 
@@ -230,12 +230,12 @@ get_mac:
         usbh_set_interface(cdc_ncm_class->hport, cdc_ncm_class->data_intf, altsetting);
     } else {
         for (uint8_t i = 0; i < hport->config.intf[intf + 1].altsetting[0].intf_desc.bNumEndpoints; i++) {
-            ep_desc = &hport->config.intf[intf + 1].altsetting[0].ep[i].ep_desc;
+            ep = &hport->config.intf[intf + 1].altsetting[0].ep[i];
 
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(cdc_ncm_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(cdc_ncm_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(cdc_ncm_class->bulkout, ep_desc);
+                USBH_EP_INIT(cdc_ncm_class->bulkout, ep);
             }
         }
     }

@@ -210,7 +210,7 @@ int usbh_aoa_send_hid_event(struct usbh_aoa *aoa_class, uint16_t id, uint8_t *ev
 
 static int usbh_aoa_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
 
     struct usbh_aoa *aoa_class = &g_aoa_class;
 
@@ -222,12 +222,12 @@ static int usbh_aoa_connect(struct usbh_hubport *hport, uint8_t intf)
     usbh_set_intf_data(hport, intf, aoa_class);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(aoa_class->bulkin, ep_desc);
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(aoa_class->bulkin, ep);
         } else {
-            USBH_EP_INIT(aoa_class->bulkout, ep_desc);
+            USBH_EP_INIT(aoa_class->bulkout, ep);
         }
     }
 

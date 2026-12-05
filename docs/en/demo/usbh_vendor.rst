@@ -31,8 +31,8 @@ This section mainly introduces how to write a vendor host driver.
 
     struct usbh_xxx {
         struct usbh_hubport *hport;
-        struct usb_endpoint_descriptor *xxxin;
-        struct usb_endpoint_descriptor *xxxout;
+        struct usbh_endpoint *xxxin;
+        struct usbh_endpoint *xxxout;
         struct usbh_urb xxxin_urb;
         struct usbh_urb xxxout_urb;
 
@@ -44,7 +44,7 @@ This section mainly introduces how to write a vendor host driver.
 
     static int usbh_xxx_connect(struct usbh_hubport *hport, uint8_t intf)
     {
-        struct usb_endpoint_descriptor *ep_desc;
+        struct usbh_endpoint *ep;
         int ret;
 
         struct usbh_xxx *xxx_class = usbh_xxx_class_alloc();
@@ -87,12 +87,12 @@ This section mainly introduces how to write a vendor host driver.
 
 .. code-block:: C
 
-        for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(xxx_class->intin, ep_desc);
+    for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(xxx_class->intin, ep);
         } else {
-            USBH_EP_INIT(xxx_class->intout, ep_desc);
+            USBH_EP_INIT(xxx_class->intout, ep);
         }
     }
 

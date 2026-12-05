@@ -30,8 +30,8 @@ struct usbh_audio_as_msg {
 
 struct usbh_audio {
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *isoin;  /* ISO IN endpoint */
-    struct usb_endpoint_descriptor *isoout; /* ISO OUT endpoint */
+    struct usbh_endpoint *isoin;  /* ISO IN endpoint */
+    struct usbh_endpoint *isoout; /* ISO OUT endpoint */
 
     uint8_t ctrl_intf; /* interface number */
     uint8_t minor;

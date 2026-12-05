@@ -560,7 +560,7 @@ static void usbh_asix_intr_complete(void *arg, int nbytes)
 
 static int usbh_asix_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
 
     struct usbh_asix *asix_class = &g_asix_class;
@@ -619,20 +619,20 @@ static int usbh_asix_connect(struct usbh_hubport *hport, uint8_t intf)
         usbh_ax88772a_hw_reset(asix_class);
     }
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(asix_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(asix_class->intin, ep);
             } else {
                 ret = -USB_ERR_NOTSUPP;
                 goto errout;
             }
         } else {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(asix_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(asix_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(asix_class->bulkout, ep_desc);
+                USBH_EP_INIT(asix_class->bulkout, ep);
             }
         }
     }
@@ -834,7 +834,7 @@ int usbh_asix_eth_output(uint32_t buflen)
     g_asix_tx_buffer[2] = ~g_asix_tx_buffer[0];
     g_asix_tx_buffer[3] = ~g_asix_tx_buffer[1];
 
-    if (((buflen + 4U) % USB_GET_MAXPACKETSIZE(g_asix_class.bulkout->wMaxPacketSize)) == 0U) {
+    if (((buflen + 4U) % USB_GET_MAXPACKETSIZE(g_asix_class.bulkout->ep_desc.wMaxPacketSize)) == 0U) {
         USB_LOG_DBG("txlen:%d\r\n", buflen + 8);
         g_asix_tx_buffer[buflen + 4] = 0x00;
         g_asix_tx_buffer[buflen + 5] = 0x00;

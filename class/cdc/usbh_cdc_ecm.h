@@ -15,9 +15,9 @@
 
 struct usbh_cdc_ecm {
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *bulkin;  /* Bulk IN endpoint */
-    struct usb_endpoint_descriptor *bulkout; /* Bulk OUT endpoint */
-    struct usb_endpoint_descriptor *intin;   /* Interrupt IN endpoint */
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
+    struct usbh_endpoint *intin;   /* Interrupt IN endpoint */
     struct usbh_urb bulkout_urb;             /* Bulk out endpoint */
     struct usbh_urb bulkin_urb;              /* Bulk IN endpoint */
     struct usbh_urb intin_urb;               /* Interrupt IN endpoint */

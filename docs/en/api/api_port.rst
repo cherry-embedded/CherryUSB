@@ -209,7 +209,7 @@ Among them, the `urb` structure information is as follows:
         usb_slist_t list;
         void *hcpriv;
         struct usbh_hubport *hport;
-        struct usb_endpoint_descriptor *ep;
+        struct usbh_endpoint *ep;
         uint8_t data_toggle;
         uint32_t interval;
         struct usb_setup_packet *setup;
@@ -232,7 +232,7 @@ Among them, the `urb` structure information is as follows:
 
 - **hcpriv** Host controller driver private member
 - **hport** The hport used by current URB
-- **ep** The endpoint used by current URB
+- **ep** A pointer to the endpoint used by the URB. Its descriptor is stored in ``ep_desc``.
 - **data_toggle** Current data toggle
 - **interval** URB transfer interval in microseconds. If interval is greater than 1000us, software timer needs to be used for maintenance
 - **setup** Setup request buffer, used by endpoint 0

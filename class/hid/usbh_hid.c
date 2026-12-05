@@ -183,7 +183,7 @@ int usbh_hid_get_report(struct usbh_hid *hid_class, uint8_t report_type, uint8_t
 
 int usbh_hid_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
     uint8_t cur_iface = 0xff;
     uint8_t *p;
@@ -238,17 +238,17 @@ int usbh_hid_connect(struct usbh_hubport *hport, uint8_t intf)
     }
 found:
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) != USB_ENDPOINT_TYPE_INTERRUPT) {
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_INTERRUPT) {
             ret = -USB_ERR_INVAL;
             goto errout;
         }
 
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(hid_class->intin, ep_desc);
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(hid_class->intin, ep);
         } else {
-            USBH_EP_INIT(hid_class->intout, ep_desc);
+            USBH_EP_INIT(hid_class->intout, ep);
         }
     }
 

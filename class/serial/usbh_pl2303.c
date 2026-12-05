@@ -46,7 +46,7 @@ enum pl2303_type {
 struct usbh_pl2303 {
     enum pl2303_type chip_type;
     uint32_t quirks;
-    struct usb_endpoint_descriptor *intin;
+    struct usbh_endpoint *intin;
     struct usbh_urb intin_urb;
     struct usb_osal_timer *modem_timer;
     uint16_t modem_status;
@@ -372,7 +372,7 @@ static int usbh_pl2303_get_chiptype(struct usbh_serial *serial)
 static int usbh_pl2303_attach(struct usbh_serial *serial)
 {
     struct usbh_pl2303 *pl2303_class;
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     uint8_t type;
     int ret;
 
@@ -390,11 +390,11 @@ static int usbh_pl2303_attach(struct usbh_serial *serial)
     serial->priv = pl2303_class;
 
     for (uint8_t i = 0; i < serial->hport->config.intf[serial->intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i].ep_desc;
+        ep = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(pl2303_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(pl2303_class->intin, ep);
                 break;
             } else {
             }
@@ -624,7 +624,7 @@ static int __usbh_pl2303_get_modem_status(struct usbh_serial *serial)
     }
     pl2303_class = (struct usbh_pl2303 *)serial->priv;
 
-    usbh_int_urb_fill(&pl2303_class->intin_urb, serial->hport, pl2303_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], pl2303_class->intin->wMaxPacketSize, 0xffffffff, NULL, NULL);
+    usbh_int_urb_fill(&pl2303_class->intin_urb, serial->hport, pl2303_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], pl2303_class->intin->ep_desc.wMaxPacketSize, 0xffffffff, NULL, NULL);
     ret = usbh_submit_urb(&pl2303_class->intin_urb);
     if (ret < 0) {
         return ret;

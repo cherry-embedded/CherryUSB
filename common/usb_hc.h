@@ -15,6 +15,7 @@ extern "C" {
 typedef void (*usbh_complete_callback_t)(void *arg, int nbytes);
 
 struct usbh_bus;
+struct usbh_endpoint;
 
 /**
  * @brief USB Iso Configuration.
@@ -37,7 +38,7 @@ struct usbh_urb {
     usb_slist_t list;
     void *hcpriv;
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *ep;
+    struct usbh_endpoint *ep;
     uint8_t data_toggle;
     uint32_t interval;
     struct usb_setup_packet *setup;

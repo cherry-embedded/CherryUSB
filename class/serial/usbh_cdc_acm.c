@@ -12,7 +12,7 @@
 #include "usb_log.h"
 
 struct usbh_cdc_acm {
-    struct usb_endpoint_descriptor *intin;
+    struct usbh_endpoint *intin;
     struct usbh_urb intin_urb;
     struct usb_osal_timer *modem_timer;
     uint16_t modem_status;
@@ -20,7 +20,7 @@ struct usbh_cdc_acm {
 
 static int usbh_cdc_acm_attach(struct usbh_serial *serial)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
 
     struct usbh_cdc_acm *cdc_acm_class = usb_osal_malloc(sizeof(struct usbh_cdc_acm));
@@ -32,11 +32,11 @@ static int usbh_cdc_acm_attach(struct usbh_serial *serial)
     serial->priv = cdc_acm_class;
 
     for (uint8_t i = 0; i < serial->hport->config.intf[serial->intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i].ep_desc;
+        ep = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(cdc_acm_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(cdc_acm_class->intin, ep);
                 break;
             } else {
             }
@@ -169,7 +169,7 @@ static int __usbh_cdc_acm_get_modem_status(struct usbh_serial *serial)
     }
     cdc_acm_class = (struct usbh_cdc_acm *)serial->priv;
 
-    usbh_int_urb_fill(&cdc_acm_class->intin_urb, serial->hport, cdc_acm_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], cdc_acm_class->intin->wMaxPacketSize, 0xffffffff, NULL, NULL);
+    usbh_int_urb_fill(&cdc_acm_class->intin_urb, serial->hport, cdc_acm_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], cdc_acm_class->intin->ep_desc.wMaxPacketSize, 0xffffffff, NULL, NULL);
     ret = usbh_submit_urb(&cdc_acm_class->intin_urb);
     if (ret < 0) {
         return ret;

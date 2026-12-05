@@ -1,0 +1,75 @@
+diff --git a/example/peripheral/usb/usb_host/src/usb_host_keyboard_input_example.c b/example/peripheral/usb/usb_host/src/usb_host_keyboard_input_example.c
+index 2f96c74..3835920 100644
+--- a/example/peripheral/usb/usb_host/src/usb_host_keyboard_input_example.c
++++ b/example/peripheral/usb/usb_host/src/usb_host_keyboard_input_example.c
+@@ -240,5 +240,5 @@ static void UsbKeyboardTimeout(void *arg)
+     struct usbh_hid *hid = (struct usbh_hid *)arg;
+
+-    usbh_int_urb_fill(&hid->intin_urb, hid->hport, hid->intin, kbd_buffer, hid->intin->wMaxPacketSize, 0, UsbKeyboardCallback, hid);
++    usbh_int_urb_fill(&hid->intin_urb, hid->hport, hid->intin, kbd_buffer, hid->intin->ep_desc.wMaxPacketSize, 0, UsbKeyboardCallback, hid);
+     usbh_submit_urb(&hid->intin_urb);
+ }
+@@ -259,5 +259,5 @@ static void XhciUsbKeyboardTask(void *args)
+
+     kbd_timer = usb_osal_timer_create("keyboard_timer",
+-                                      USBH_GET_URB_INTERVAL(kbd_class->intin->bInterval, kbd_class->hport->speed) / 1000,
++                                      USBH_GET_URB_INTERVAL(kbd_class->intin->ep_desc.bInterval, kbd_class->hport->speed) / 1000,
+                                       UsbKeyboardTimeout,
+                                       kbd_class,
+@@ -274,8 +274,8 @@ static void XhciUsbKeyboardTask(void *args)
+     printf("    Subclass: 0x%02x\r\n", kbd_class->hport->device_desc.bDeviceSubClass);
+     printf("    Protocol: 0x%02x\r\n", kbd_class->hport->device_desc.bDeviceProtocol);
+-    printf("    Intr in: %d(mps) %d(interval)\r\n", kbd_class->intin->wMaxPacketSize, 
+-                kbd_class->intin->bInterval);
+-    printf("    Intr out: %d(mps) %d(interval)\r\n", kbd_class->intout->wMaxPacketSize,
+-                kbd_class->intout->bInterval);
++    printf("    Intr in: %d(mps) %d(interval)\r\n", kbd_class->intin->ep_desc.wMaxPacketSize,
++                kbd_class->intin->ep_desc.bInterval);
++    printf("    Intr out: %d(mps) %d(interval)\r\n", kbd_class->intout->ep_desc.wMaxPacketSize,
++                kbd_class->intout->ep_desc.bInterval);
+
+     printf("Now you can type in some characters from keyboard \r\n");
+diff --git a/example/peripheral/usb/usb_host/src/usb_host_mass_storage_read_write_example.c b/example/peripheral/usb/usb_host/src/usb_host_mass_storage_read_write_example.c
+index fcf05c0..d7ac7d3 100644
+--- a/example/peripheral/usb/usb_host/src/usb_host_mass_storage_read_write_example.c
++++ b/example/peripheral/usb/usb_host/src/usb_host_mass_storage_read_write_example.c
+@@ -103,6 +103,6 @@ static void UsbMscReadWriteTask(void *args)
+     printf("    Block size: %d\r\n", msc_class->blocksize);
+     printf("    Total size: %ld GB\r\n", ((u64)msc_class->blocksize * msc_class->blocknum) / SZ_1G);
+-    printf("    Bulk in: %d(mps)\r\n", msc_class->bulkin->wMaxPacketSize);
+-    printf("    Bulk out: %d(mps)\r\n", msc_class->bulkout->wMaxPacketSize);
++    printf("    Bulk in: %d(mps)\r\n", msc_class->bulkin->ep_desc.wMaxPacketSize);
++    printf("    Bulk out: %d(mps)\r\n", msc_class->bulkout->ep_desc.wMaxPacketSize);
+
+     /* Use last block instead of block 0 (MBR) to avoid corrupting
+diff --git a/example/peripheral/usb/usb_host/src/usb_host_mouse_input_example.c b/example/peripheral/usb/usb_host/src/usb_host_mouse_input_example.c
+index 91be04d..8330430 100644
+--- a/example/peripheral/usb/usb_host/src/usb_host_mouse_input_example.c
++++ b/example/peripheral/usb/usb_host/src/usb_host_mouse_input_example.c
+@@ -125,5 +125,5 @@ static void UsbMouseTimeout(void *arg)
+     struct usbh_hid *hid = (struct usbh_hid *)arg;
+
+-    usbh_int_urb_fill(&hid->intin_urb, hid->hport, hid->intin, mouse_buffer, hid->intin->wMaxPacketSize, 0, UsbMouseCallback, hid);
++    usbh_int_urb_fill(&hid->intin_urb, hid->hport, hid->intin, mouse_buffer, hid->intin->ep_desc.wMaxPacketSize, 0, UsbMouseCallback, hid);
+     usbh_submit_urb(&hid->intin_urb);
+ }
+@@ -144,5 +144,5 @@ static void UsbMouseTask(void *args)
+
+     mouse_timer = usb_osal_timer_create("mouse_timer",
+-                                      USBH_GET_URB_INTERVAL(mouse_class->intin->bInterval, mouse_class->hport->speed) / 1000,
++                                      USBH_GET_URB_INTERVAL(mouse_class->intin->ep_desc.bInterval, mouse_class->hport->speed) / 1000,
+                                       UsbMouseTimeout,
+                                       mouse_class,
+@@ -159,8 +159,8 @@ static void UsbMouseTask(void *args)
+     printf("    Subclass: 0x%02x\r\n", mouse_class->hport->device_desc.bDeviceSubClass);
+     printf("    Protocol: 0x%02x\r\n", mouse_class->hport->device_desc.bDeviceProtocol);
+-    printf("    Intr in: %d(mps) %d(interval)\r\n", mouse_class->intin->wMaxPacketSize, 
+-                mouse_class->intin->bInterval);
+-    printf("    Intr out: %d(mps) %d(interval)\r\n", mouse_class->intout->wMaxPacketSize,
+-                mouse_class->intout->bInterval);
++    printf("    Intr in: %d(mps) %d(interval)\r\n", mouse_class->intin->ep_desc.wMaxPacketSize,
++                mouse_class->intin->ep_desc.bInterval);
++    printf("    Intr out: %d(mps) %d(interval)\r\n", mouse_class->intout->ep_desc.wMaxPacketSize,
++                mouse_class->intout->ep_desc.bInterval);
+
+     printf("Now you can move and click connected mouse \r\n");

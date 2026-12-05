@@ -266,7 +266,7 @@ static inline int usbh_msc_scsi_readcapacity10(struct usbh_msc *msc_class)
 
 static int usbh_msc_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
 
     struct usbh_msc *msc_class = usbh_msc_class_alloc();
@@ -294,11 +294,11 @@ static int usbh_msc_connect(struct usbh_hubport *hport, uint8_t intf)
     USB_LOG_INFO("Get max LUN:%u\r\n", g_msc_buf[msc_class->sdchar - 'a'][0] + 1);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(msc_class->bulkin, ep_desc);
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(msc_class->bulkin, ep);
         } else {
-            USBH_EP_INIT(msc_class->bulkout, ep_desc);
+            USBH_EP_INIT(msc_class->bulkout, ep);
         }
     }
 

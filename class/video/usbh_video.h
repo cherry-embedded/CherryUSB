@@ -48,8 +48,8 @@ struct usbh_videostreaming {
 
 struct usbh_video {
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *isoin;  /* ISO IN endpoint */
-    struct usb_endpoint_descriptor *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *isoin;  /* ISO IN endpoint */
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
 
     uint8_t ctrl_intf; /* interface number */
     uint8_t data_intf; /* interface number */

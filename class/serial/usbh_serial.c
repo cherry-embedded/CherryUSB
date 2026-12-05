@@ -173,7 +173,7 @@ static void usbh_serial_callback(void *arg, int nbytes)
 struct usbh_serial *usbh_serial_probe(struct usbh_hubport *hport, uint8_t intf,
                                       const struct usbh_serial_driver *driver)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     struct usbh_serial *serial;
     bool is_cdcacm = false;
     int ret;
@@ -206,13 +206,13 @@ struct usbh_serial *usbh_serial_probe(struct usbh_hubport *hport, uint8_t intf,
     }
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_BULK) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(serial->bulkin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_BULK) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(serial->bulkin, ep);
             } else {
-                USBH_EP_INIT(serial->bulkout, ep_desc);
+                USBH_EP_INIT(serial->bulkout, ep);
             }
         }
     }
@@ -636,13 +636,13 @@ int usbh_serial_cdc_read_async(struct usbh_serial *serial, uint8_t *buffer, uint
         return -USB_ERR_NODEV;
     }
 
-    if (buflen % serial->bulkin->wMaxPacketSize) {
+    if (buflen % serial->bulkin->ep_desc.wMaxPacketSize) {
         return -USB_ERR_INVAL;
     }
 
     urb = &serial->bulkin_urb;
 
-    usbh_bulk_urb_fill(urb, serial->hport, serial->bulkin, buffer, MIN(buflen, serial->bulkin->wMaxPacketSize),
+    usbh_bulk_urb_fill(urb, serial->hport, serial->bulkin, buffer, MIN(buflen, serial->bulkin->ep_desc.wMaxPacketSize),
                        0, complete, arg);
     return usbh_submit_urb(urb);
 }

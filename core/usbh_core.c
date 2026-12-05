@@ -357,7 +357,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
     int ret;
 
     hport->setup = (struct usb_setup_packet *)&g_setup_buffer[hport->bus->busid][hport->parent->index - 1][hport->port - 1];
-    ep = &hport->ep0;
+    ep = &hport->ep0.ep_desc;
 
     /* Config EP0 mps from speed */
     ep->bEndpointAddress = 0x00;

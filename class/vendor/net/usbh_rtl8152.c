@@ -2011,7 +2011,7 @@ static void usbh_rtl8152_intr_complete(void *arg, int nbytes)
 
 static int usbh_rtl8152_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     char mac_buffer[12];
     int ret;
 
@@ -2108,20 +2108,20 @@ static int usbh_rtl8152_connect(struct usbh_hubport *hport, uint8_t intf)
                  rtl8152_class->mac[5]);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(rtl8152_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(rtl8152_class->intin, ep);
             } else {
                 ret = -USB_ERR_NOTSUPP;
                 goto errout;
             }
         } else {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(rtl8152_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(rtl8152_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(rtl8152_class->bulkout, ep_desc);
+                USBH_EP_INIT(rtl8152_class->bulkout, ep);
             }
         }
     }

@@ -193,25 +193,16 @@ jobs:
           git checkout 1e6f4ca501d9cd92a99204193939e45df6b8502d
           ./install.py
 
+      - name: Patch Phytium USB host examples
+        run: git -C ~/phytium-free-rtos-sdk apply "${{ github.workspace }}/.github/patches/phytium-usb-host-endpoint.patch"
+
       - name: Download toolchain
         run: |
           cd ~
           git clone https://github.com/CherryUSB/phytium_env_ubuntu_x64
 
-      - name: Patch setup_dev.py
-        run: |
-          python3 <<'PY'
-          import pathlib
-          p = pathlib.Path('/home/runner/phytium_env_ubuntu_x64/setup_dev.py')
-          text = p.read_text()
-          text = text.replace('platform.processor()', 'platform.machine()')
-          text = text.replace(
-              "re.search('MSYS_NT', platform.system()).span() == (0, len('MSYS_NT'))",
-              "platform.system().startswith('MSYS_NT')"
-          )
-          text = text.replace('"sed -i ', 'r"sed -i ')
-          p.write_text(text)
-          PY
+      - name: Patch Phytium toolchain setup
+        run: git -C ~/phytium_env_ubuntu_x64 apply "${{ github.workspace }}/.github/patches/phytium-toolchain-setup-dev.patch"
 
       - name: Build phytium demo
         run: |

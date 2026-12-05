@@ -154,7 +154,7 @@ int usbh_video_open(struct usbh_video *video_class,
                     uint8_t altsetting)
 {
     struct usb_setup_packet setup;
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     uint8_t mult;
     uint16_t mps;
     int ret;
@@ -267,18 +267,18 @@ dev_found:
             goto errout;
         }
 
-        ep_desc = &video_class->hport->config.intf[video_class->data_intf].altsetting[altsetting].ep[0].ep_desc;
-        mult = (ep_desc->wMaxPacketSize & USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_MASK) >> USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_SHIFT;
-        mps = ep_desc->wMaxPacketSize & USB_MAXPACKETSIZE_MASK;
-        if (ep_desc->bEndpointAddress & 0x80) {
+        ep = &video_class->hport->config.intf[video_class->data_intf].altsetting[altsetting].ep[0];
+        mult = (ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_MASK) >> USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_SHIFT;
+        mps = ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_MASK;
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
             video_class->isoin_mps = mps * (mult + 1);
-            USBH_EP_INIT(video_class->isoin, ep_desc);
+            USBH_EP_INIT(video_class->isoin, ep);
         } else {
             return -USB_ERR_NODEV;
         }
     } else {
-        ep_desc = &video_class->hport->config.intf[video_class->data_intf].altsetting[0].ep[0].ep_desc;
-        USBH_EP_INIT(video_class->bulkin, ep_desc);
+        ep = &video_class->hport->config.intf[video_class->data_intf].altsetting[0].ep[0];
+        USBH_EP_INIT(video_class->bulkin, ep);
     }
 
     USB_LOG_INFO("Open video and select formatidx:%u, frameidx:%u, altsetting:%u\r\n", formatidx, frameidx, altsetting);
@@ -308,7 +308,7 @@ int usbh_video_close(struct usbh_video *video_class)
         setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT;
         setup.bRequest = USB_REQUEST_CLEAR_FEATURE;
         setup.wValue = USB_FEATURE_ENDPOINT_HALT;
-        setup.wIndex = video_class->bulkin->bEndpointAddress;
+        setup.wIndex = video_class->bulkin->ep_desc.bEndpointAddress;
         setup.wLength = 0;
     } else {
         setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_INTERFACE;

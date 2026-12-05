@@ -26,7 +26,7 @@ USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_bluetooth_rx_buf[USB_ALIGN_UP(C
 
 static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret = 0;
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
     uint8_t mult;
@@ -51,21 +51,21 @@ static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
     usbh_set_intf_data(hport, intf, bluetooth_class);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(bluetooth_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(bluetooth_class->intin, ep);
             } else {
                 ret = -USB_ERR_NOTSUPP;
                 goto errout;
             }
         } else {
 #endif
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(bluetooth_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(bluetooth_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(bluetooth_class->bulkout, ep_desc);
+                USBH_EP_INIT(bluetooth_class->bulkout, ep);
             }
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
         }
@@ -77,16 +77,16 @@ static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
     for (uint8_t i = 0; i < bluetooth_class->num_of_intf_altsettings; i++) {
         USB_LOG_INFO("Altsetting:%u\r\n", i);
         for (uint8_t j = 0; j < hport->config.intf[intf + 1].altsetting[i].intf_desc.bNumEndpoints; j++) {
-            ep_desc = &bluetooth_class->hport->config.intf[intf + 1].altsetting[i].ep[j].ep_desc;
+            ep = &bluetooth_class->hport->config.intf[intf + 1].altsetting[i].ep[j];
 
-            mult = USB_GET_MULT(ep_desc->wMaxPacketSize);
-            mps = USB_GET_MAXPACKETSIZE(ep_desc->wMaxPacketSize);
+            mult = USB_GET_MULT(ep->ep_desc.wMaxPacketSize);
+            mps = USB_GET_MAXPACKETSIZE(ep->ep_desc.wMaxPacketSize);
 
             USB_LOG_INFO("\tEp=%02x Attr=%02u Mps=%d Interval=%02u Mult=%02u\r\n",
-                         ep_desc->bEndpointAddress,
-                         ep_desc->bmAttributes,
+                         ep->ep_desc.bEndpointAddress,
+                         ep->ep_desc.bmAttributes,
                          mps,
-                         ep_desc->bInterval,
+                         ep->ep_desc.bInterval,
                          mult);
         }
     }
@@ -207,7 +207,7 @@ void usbh_bluetooth_hci_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint8_t retry = 0;
     uint16_t actual_len = 0;
 
-    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->wMaxPacketSize);
+    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->ep_desc.wMaxPacketSize);
 
     USB_LOG_INFO("Create hc rx thread\r\n");
     while (1) {
@@ -303,8 +303,8 @@ void usbh_bluetooth_hci_evt_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint8_t retry = 0;
     uint16_t actual_len = 0;
 
-    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.intin->wMaxPacketSize);
-    interval = g_bluetooth_class.intin->bInterval;
+    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.intin->ep_desc.wMaxPacketSize);
+    interval = g_bluetooth_class.intin->ep_desc.bInterval;
 
     USB_LOG_INFO("Create hc event rx thread\r\n");
     while (1) {
@@ -357,7 +357,7 @@ void usbh_bluetooth_hci_acl_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint8_t retry = 0;
     uint16_t actual_len = 0;
 
-    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->wMaxPacketSize);
+    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->ep_desc.wMaxPacketSize);
 
     USB_LOG_INFO("Create hc acl rx thread\r\n");
     while (1) {

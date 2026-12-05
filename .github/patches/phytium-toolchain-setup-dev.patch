@@ -1,0 +1,45 @@
+diff --git a/setup_dev.py b/setup_dev.py
+index 44f35ea..9b6c15e 100755
+--- a/setup_dev.py
++++ b/setup_dev.py
+@@ -63,9 +63,9 @@ if (curr_path != phytium_dev_path):
+ if ("microsoft-standard-WSL" in platform.uname().release) or ("microsoft-standard-WSL2" in platform.uname().release):
+     install_platform = linux_x86_wsl
+-elif (platform.system() == 'Linux' ) and (platform.processor() == 'x86_64'):
++elif (platform.system() == 'Linux' ) and (platform.machine() == 'x86_64'):
+     install_platform = linux_x86
+-elif (platform.system() == 'Linux' ) and (platform.processor() == 'aarch64'):
++elif (platform.system() == 'Linux' ) and (platform.machine() == 'aarch64'):
+     install_platform = linux_aarch64
+-elif (re.search('MSYS_NT', platform.system()).span() == (0, len('MSYS_NT'))):
++elif (platform.system().startswith('MSYS_NT')):
+     install_platform = windows_msys2
+ else:
+@@ -79,5 +79,5 @@ if (install_platform == windows_msys2):
+     print("[1]: Usr: {}, OS: {}, Type: {}".format(usr, platform.system(), install_platform))
+ else:
+-    print("[1]: Usr: {}, OS: {}, Arch: {}, Type: {}".format(usr, platform.system(), platform.processor(), install_platform))
++    print("[1]: Usr: {}, OS: {}, Arch: {}, Type: {}".format(usr, platform.system(), platform.machine(), install_platform))
+
+ print("[1]: Enviroment variables will set at {}".format(dev_profile_path))
+@@ -112,12 +112,12 @@ rm_line('PHYTIUM_DEV_PATH', dev_profile_path)
+ # remove environment from old profile for compatible
+ old_profile_path = os.environ.get('HOME') + '/.profile'
+-os.system("sed -i '/### PHYTIUM DEV SETTING START/d' "+ old_profile_path)
+-os.system("sed -i '/export AARCH32_CROSS_PATH=/d' " + old_profile_path)
+-os.system("sed -i '/export PATH=\$PATH:\$AARCH32_CROSS_PATH/d' " + old_profile_path)
+-os.system("sed -i '/export AARCH64_CROSS_PATH=/d' " + old_profile_path)
+-os.system("sed -i '/export PATH=\$PATH:\$AARCH64_CROSS_PATH/d' " + old_profile_path)
+-os.system("sed -i '/export PHYTIUM_OPENOCD_PATH=/d' " + old_profile_path)
+-os.system("sed -i '/export PATH=\$PATH:\$PHYTIUM_OPENOCD_PATH/d' " + old_profile_path)
+-os.system("sed -i '/### PHYTIUM DEV SETTING END/d' "+ old_profile_path)
++os.system(r"sed -i '/### PHYTIUM DEV SETTING START/d' "+ old_profile_path)
++os.system(r"sed -i '/export AARCH32_CROSS_PATH=/d' " + old_profile_path)
++os.system(r"sed -i '/export PATH=\$PATH:\$AARCH32_CROSS_PATH/d' " + old_profile_path)
++os.system(r"sed -i '/export AARCH64_CROSS_PATH=/d' " + old_profile_path)
++os.system(r"sed -i '/export PATH=\$PATH:\$AARCH64_CROSS_PATH/d' " + old_profile_path)
++os.system(r"sed -i '/export PHYTIUM_OPENOCD_PATH=/d' " + old_profile_path)
++os.system(r"sed -i '/export PATH=\$PATH:\$PHYTIUM_OPENOCD_PATH/d' " + old_profile_path)
++os.system(r"sed -i '/### PHYTIUM DEV SETTING END/d' "+ old_profile_path)
+
+ # remove environment variables

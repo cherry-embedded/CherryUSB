@@ -209,7 +209,7 @@ usbh_submit_urb
         usb_slist_t list;
         void *hcpriv;
         struct usbh_hubport *hport;
-        struct usb_endpoint_descriptor *ep;
+        struct usbh_endpoint *ep;
         uint8_t data_toggle;
         uint32_t interval;
         struct usb_setup_packet *setup;
@@ -232,9 +232,9 @@ usbh_submit_urb
 
 - **hcpriv** 主机控制器驱动私有成员
 - **hport** 当前 urb 使用的 hport
-- **ep** 当前 urb 使用的 ep
+- **ep** 指向当前 URB 使用的端点对象，描述符位于 ``ep_desc`` 成员
 - **data_toggle** 当前 data toggle
-- **interval** urb 传输间隔，单位 us，根据 ep 中的 bInterval 字段计算(bInterval 从 v1.7.0 开始最大支持全速 255，高速 10，旧版本则全速1，高速1，2，3，4)
+- **interval** urb 传输间隔，单位 us，根据 ``ep->ep_desc.bInterval`` 字段计算(bInterval 从 v1.7.0 开始最大支持全速 255，高速 10，旧版本则全速1，高速1，2，3，4)
 - **setup** setup 请求缓冲区，端点0使用
 - **transfer_buffer** 传输的数据缓冲区
 - **transfer_buffer_length** 传输长度

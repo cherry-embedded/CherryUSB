@@ -150,7 +150,7 @@ static inline uint32_t usb_buf_ctrl_fill(struct usbh_bus *bus, uint8_t chidx, ui
     pipe = &g_rp2040_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
     urb = pipe->urb;
 
-    len = MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize));
+    len = MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
     urb->transfer_buffer_length -= len;
 
     buf_ctrl = len | USB_BUF_CTRL_AVAIL;
@@ -166,7 +166,7 @@ static inline uint32_t usb_buf_ctrl_fill(struct usbh_bus *bus, uint8_t chidx, ui
         buf_ctrl |= USB_BUF_CTRL_FULL;
     }
 
-    if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+    if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
         if (urb->transfer_buffer_length == 0) {
             buf_ctrl |= USB_BUF_CTRL_LAST;
         }
@@ -280,8 +280,8 @@ static void rp2040_control_urb_init(struct usbh_bus *bus, uint8_t chidx, struct 
 
 static void rp2040_bulk_int_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
 {
-    rp2040_init_endpoint(bus, chidx, urb->hport->dev_addr, urb->ep->bEndpointAddress, USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes), urb->ep->bInterval, urb->hport->speed);
-    usb_start_transfer(bus, chidx, urb->ep->bEndpointAddress);
+    rp2040_init_endpoint(bus, chidx, urb->hport->dev_addr, urb->ep->ep_desc.bEndpointAddress, USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes), urb->ep->ep_desc.bInterval, urb->hport->speed);
+    usb_start_transfer(bus, chidx, urb->ep->ep_desc.bEndpointAddress);
 }
 
 int usb_hc_init(struct usbh_bus *bus)
@@ -511,7 +511,7 @@ int usbh_submit_urb(struct usbh_urb *urb)
 
     bus = urb->hport->bus;
 
-    if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_CONTROL) {
+    if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_CONTROL) {
         chidx = 0;
         /* all the control transfers use the only one ep0 register, we need to lock */
         usb_osal_mutex_take(g_rp2040_hcd[bus->hcd.hcd_id].ep0_mutex);
@@ -533,7 +533,7 @@ int usbh_submit_urb(struct usbh_urb *urb)
     urb->actual_length = 0;
     usb_osal_leave_critical_section(flags);
 
-    switch (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes)) {
+    switch (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes)) {
         case USB_ENDPOINT_TYPE_CONTROL:
             pipe->ep0_state = USB_EP0_STATE_SETUP;
             rp2040_control_urb_init(bus, 0, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
@@ -662,7 +662,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                 urb->actual_length += size;
 
                 if (*pipe->endpoint_control & EP_CTRL_DOUBLE_BUFFERED_BITS) {
-                    if (size == USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) {
+                    if (size == USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
                         size = (*pipe->buffer_control >> 16) & USB_BUF_CTRL_LEN_MASK;
                         memcpy(urb->transfer_buffer, (uint8_t *)pipe->data_buffer + 64, size);
 
@@ -671,7 +671,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                     }
                 }
 
-                if ((size < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
+                if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
                     pipe->ep0_state = USB_EP0_STATE_OUT_STATUS;
                     rp2040_control_urb_init(bus, 0, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
                 } else {
@@ -725,11 +725,11 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                     urb->actual_length += size;
 
                     urb->data_toggle ^= 1;
-                    if (size < USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize) || urb->transfer_buffer_length == 0) {
+                    if (size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize) || urb->transfer_buffer_length == 0) {
                         urb->errorcode = 0;
                         rp2040_urb_waitup(urb);
                     } else {
-                        usb_start_transfer(bus, i, urb->ep->bEndpointAddress);
+                        usb_start_transfer(bus, i, urb->ep->ep_desc.bEndpointAddress);
                     }
                 } else { //OUT
                     urb->data_toggle ^= 1;
@@ -740,7 +740,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                         urb->errorcode = 0;
                         rp2040_urb_waitup(urb);
                     } else {
-                        usb_start_transfer(bus, i, urb->ep->bEndpointAddress);
+                        usb_start_transfer(bus, i, urb->ep->ep_desc.bEndpointAddress);
                     }
                 }
             }
