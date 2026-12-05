@@ -424,6 +424,7 @@
 <li><p><strong>设置枚举线程优先级默认为 29，修改所有 USB APP 优先级为 CONFIG_USBHOST_PSC_PRIO - 1，需要大于枚举线程优先级，解决 kill urb 和 submit urb 存在的互斥问题</strong></p></li>
 <li><p><strong>修复大量安全漏洞和临界问题</strong></p></li>
 <li><p><strong>修复主机驱动 usbh_submit_urb, usbh_kill_urb, isr，断连之间可能存在的资源竞争问题。统一 xxx_urb_waitup 处理（包含完成，超时，取消）</strong></p></li>
+<li><p><strong>修改主机驱动 urb ep 类型，从 struct usb_endpoint_descriptor 改为 struct usbh_endpoint，为后续适配 linux 使用</strong></p></li>
 <li><p>device: <strong>新增 cdc ncm class 驱动</strong></p></li>
 <li><p>device: <strong>新增 tmc class 驱动</strong></p></li>
 <li><p>device: <strong>新增 usb3.0 request 和配置</strong></p></li>
