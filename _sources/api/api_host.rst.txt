@@ -88,7 +88,7 @@ hubport 结构体
         struct usbh_hub *parent;
         struct usbh_hub *self; /* if this hubport is a hub */
         struct usbh_bus *bus;
-        struct usb_endpoint_descriptor ep0;
+        struct usbh_endpoint ep0;
         struct usbh_urb ep0_urb;
         usb_osal_mutex_t mutex;
     };
@@ -113,7 +113,7 @@ hub 结构体
         struct usbh_hubport child[CONFIG_USBHOST_MAX_EHPORTS];
         struct usbh_hubport *parent;
         struct usbh_bus *bus;
-        struct usb_endpoint_descriptor *intin;
+        struct usbh_endpoint *intin;
         struct usbh_urb intin_urb;
         uint8_t *int_buffer;
         struct usb_osal_timer *int_timer;

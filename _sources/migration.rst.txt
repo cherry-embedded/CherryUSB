@@ -99,3 +99,8 @@ video frame 描述符
 ^^^^^^^^^^^^^^^^^^^^
 
 VIDEO_VS_FRAME_xxx_DESCRIPTOR_INIT 删除了多个 interval 功能，改成只用一个 interval。
+
+urb ep
+^^^^^^^^^^^^^^^^^^^^
+
+urb ep 参数从 `struct usb_endpoint_descriptor` 改成 `struct usbh_endpoint`。

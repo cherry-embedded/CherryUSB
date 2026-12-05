@@ -146,6 +146,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#usbh-control-transfer">usbh_control_transfer</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#net-class">net class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#video-frame">video frame 描述符</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#urb-ep">urb ep</a></li>
 </ul>
 </li>
 </ul>
@@ -272,6 +273,10 @@
 <section id="video-frame">
 <h3>video frame 描述符<a class="headerlink" href="#video-frame" title="Link to this heading"></a></h3>
 <p>VIDEO_VS_FRAME_xxx_DESCRIPTOR_INIT 删除了多个 interval 功能，改成只用一个 interval。</p>
+</section>
+<section id="urb-ep">
+<h3>urb ep<a class="headerlink" href="#urb-ep" title="Link to this heading"></a></h3>
+<p>urb ep 参数从 <cite>struct usb_endpoint_descriptor</cite> 改成 <cite>struct usbh_endpoint</cite>。</p>
 </section>
 </section>
 </section>
