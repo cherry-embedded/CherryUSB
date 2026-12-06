@@ -111,6 +111,7 @@ CherryUSB Host Stack has the following functions:
 - Support blocking transfers and asynchronous transfers
 - Support Composite Device
 - Multi-level HUB support, expandable up to 7 levels(Testing hub with 10 ports works well,only support dwc2/ehci/xhci/rp2040)
+- Support more endpoint bInterval（full & low speed 1 ~ 255, high speed 1 ~ 10）
 - Support Communication Device Class (CDC_ACM, CDC_ECM, CDC_NCM)
 - Support Human Interface Device (HID)
 - Support Mass Storage Class (MSC)
@@ -177,19 +178,18 @@ x is affected by the following macros:
 
 Only standard and commercial USB IP are listed.
 
-|   IP             |  device    | host     | Support status |
-|:----------------:|:----------:|:--------:|:--------------:|
-|  OHCI(intel)     |  none      | OHCI     |  √   |
-|  EHCI(intel)     |  none      | EHCI     |  √   |
-|  XHCI(intel)     |  none      | XHCI     |  √   |
-|  UHCI(intel)     |  none      | UHCI     |  ×   |
-|  DWC2(synopsys)  |  DWC2      | DWC2     |  √   |
-|  MUSB(mentor)    |  MUSB      | MUSB     |  √   |
-|  FOTG210(faraday)|  FOTG210   | EHCI     |  √   |
-|  CHIPIDEA(synopsys)| CHIPIDEA | EHCI     |  √   |
-|  CDNS2(cadence)  |  CDNS2     | CDNS2    |  √   |
-|  CDNS3(cadence)  |  CDNS3     | XHCI     |  ×   |
-|  DWC3(synopsys)  |  DWC3      | XHCI     |  ×   |
+| Controller | Support |
+| --- | --- |
+| OHCI (Intel) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support cache |
+| EHCI (Intel) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high speed<br>Support companion controller with OHCI<br>Support submit more async urbs for one endpoint (only for iso)<br>Support cache |
+| xHCI (Intel) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high, super speed<br>Support submit more async urbs for one endpoint (only for iso)<br>Support cache |
+| DWC2 (Synopsys) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high speed<br>Support device with Slave, Buffer DMA, Descriptor DMA mode<br>Support host with Buffer DMA, Descriptor DMA mode<br>Support submit more async urbs for one endpoint (only for iso)<br>Support device remote wakeup<br>Support cache |
+| MUSB (Mentor) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Do not support hub because musb has a few hardware pipes<br>Do not support device remote wakeup<br>Only support fifo mode, no dma support |
+| FOTG210 (Faraday) | Support control, bulk, intr, iso<br>Support device vdma mode<br>Support device remote wakeup<br>Host is EHCI |
+| CHIPIDEA (Synopsys) | Support control, bulk, intr, iso<br>Support device remote wakeup<br>Host is EHCI |
+| CDNS2 (Cadence) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high speed<br>Support device remote wakeup |
+| CDNS3 (Cadence) | Do not support device because of no CDNS3 SOC or MCU opensource SDK<br>Host is xHCI |
+| DWC3 (Synopsys) | Do not support device because of no DWC3 SOC or MCU opensource SDK<br>Host is xHCI |
 
 ## Resources
 

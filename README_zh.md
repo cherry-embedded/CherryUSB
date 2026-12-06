@@ -111,6 +111,7 @@ CherryUSB Host 协议栈当前实现以下功能：
 - 支持阻塞式传输和异步传输
 - 支持复合设备
 - 支持多级 HUB，最高可拓展到 7 级(目前测试 1拖 10 没有问题，仅支持 dwc2/ehci/xhci/rp2040)
+- 支持多种端点 bInterval（全速低速 1 ~ 255，高速 1 ~ 10）
 - 支持 Communication Device Class (CDC_ACM, CDC_ECM, CDC_NCM)
 - 支持 Human Interface Device (HID)
 - 支持 Mass Storage Class (MSC)
@@ -177,19 +178,18 @@ x 受以下宏影响：
 
 仅列举标准 USB IP 和商业性 USB IP
 
-|   IP             |  device    | host     | Support status |
-|:----------------:|:----------:|:--------:|:--------------:|
-|  OHCI(intel)     |  none      | OHCI     |  √   |
-|  EHCI(intel)     |  none      | EHCI     |  √   |
-|  XHCI(intel)     |  none      | XHCI     |  √   |
-|  UHCI(intel)     |  none      | UHCI     |  ×   |
-|  DWC2(synopsys)  |  DWC2      | DWC2     |  √   |
-|  MUSB(mentor)    |  MUSB      | MUSB     |  √   |
-|  FOTG210(faraday)|  FOTG210   | EHCI     |  √   |
-|  CHIPIDEA(synopsys)| CHIPIDEA | EHCI     |  √   |
-|  CDNS2(cadence)  |  CDNS2     | CDNS2    |  √   |
-|  CDNS3(cadence)  |  CDNS3     | XHCI     |  ×   |
-|  DWC3(synopsys)  |  DWC3      | XHCI     |  ×   |
+| 控制器 | 支持情况 |
+| --- | --- |
+| OHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持 Cache |
+| EHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持使用 OHCI 作为伴随控制器<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache |
+| xHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速、高速和超高速设备<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache |
+| DWC2（Synopsys） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>设备端支持 Slave、Buffer DMA 和 Descriptor DMA 模式<br>主机端支持 Buffer DMA 和 Descriptor DMA 模式<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持设备端远程唤醒<br>支持 Cache |
+| MUSB（Mentor） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>由于硬件管道数量较少，不支持 Hub<br>不支持设备端远程唤醒<br>仅支持 FIFO 模式，不支持 DMA |
+| FOTG210（Faraday） | 支持控制、批量、中断和等时传输<br>设备端支持 VDMA 模式<br>支持设备端远程唤醒<br>主机端使用 EHCI |
+| CHIPIDEA（Synopsys） | 支持控制、批量、中断和等时传输<br>支持设备端远程唤醒<br>主机端使用 EHCI |
+| CDNS2（Cadence） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持设备端远程唤醒 |
+| CDNS3（Cadence） | 由于没有开放的 CDNS3 SOC or MCU SDK，暂不支持设备端<br>主机端使用 xHCI |
+| DWC3（Synopsys） | 由于没有开放的 DWC3 SOC or MCU SDK，暂不支持设备端<br>主机端使用 xHCI |
 
 ## Resources
 

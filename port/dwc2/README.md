@@ -1,6 +1,6 @@
 # Note
 
-Please note that host must support dma mode.
+Please note that host must support buffer dma mode. Desc dma mode is in commercial charge.
 
 ## Support Chip List
 

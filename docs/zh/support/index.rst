@@ -13,7 +13,7 @@
       - 授权性质
     * - Host UVC & UAC with EHCI driver
       - 包括主机 UAC/UVC 框架，EHCI ISO 驱动，以及对应参考例程
-      - 库 3W RMB OR 源码 5W RMB（不含税）
+      - 库 2W RMB OR 源码 3W RMB（不含税）
       - Royalty-free
     * - Host UVC & UAC with DWC2 driver
       - 包括主机 UAC/UVC 框架，DWC2 ISO 驱动，以及对应参考例程
@@ -26,6 +26,9 @@
     * - OHCI Host Driver
       - OHCI 驱动
       - 库 0.5W RMB OR 源码 1W RMB（不含税）
+    * - DWC2 Host Desc mode Driver
+      - DWC2 描述符模式驱动
+      - 库 2W RMB OR 源码 3W RMB（不含税）
       - Royalty-free
     * - MTP Device Class Driver
       - MTP 驱动，以及对应参考例程（包括虚拟文件系统示例，FATFS 文件系统示例）
