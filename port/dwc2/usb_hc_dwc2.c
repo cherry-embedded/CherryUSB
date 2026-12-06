@@ -237,6 +237,130 @@ static inline uint8_t usbh_get_port_speed(struct usbh_bus *bus, const uint8_t po
     }
 }
 
+static int usbh_reset_port(struct usbh_bus *bus, const uint8_t port)
+{
+    __IO uint32_t hprt0 = 0U;
+    volatile uint32_t timeout = 0;
+
+    hprt0 = USB_OTG_HPRT;
+
+    hprt0 &= ~(USB_OTG_HPRT_PENA | USB_OTG_HPRT_PCDET |
+               USB_OTG_HPRT_PENCHNG | USB_OTG_HPRT_POCCHNG);
+
+    USB_OTG_HPRT = (USB_OTG_HPRT_PRST | hprt0);
+    usb_osal_msleep(100U);
+    USB_OTG_HPRT = ((~USB_OTG_HPRT_PRST) & hprt0);
+    usb_osal_msleep(10U);
+
+    while (!(USB_OTG_HPRT & USB_OTG_HPRT_PENA)) {
+        if (!(USB_OTG_HPRT & USB_OTG_HPRT_PCSTS)) {
+            return -USB_ERR_NOTCONN; /* Port not connected */
+        }
+        timeout++;
+        if (timeout > 10) {
+            USB_LOG_ERR("Reset port timeout\r\n");
+            return -USB_ERR_TIMEOUT;
+        }
+        usb_osal_msleep(10U);
+    }
+    return 0;
+}
+
+/**
+  * @brief  dwc2_get_glb_intstatus: return the global USB interrupt status
+  * @retval status
+  */
+static inline uint32_t dwc2_get_glb_intstatus(struct usbh_bus *bus)
+{
+    uint32_t tmpreg;
+
+    tmpreg = USB_OTG_GLB->GINTSTS;
+    tmpreg &= USB_OTG_GLB->GINTMSK;
+
+    return tmpreg;
+}
+
+static inline uint16_t dwc2_get_full_frame_num(struct usbh_bus *bus)
+{
+    uint16_t frame = usbh_get_frame_number(bus);
+
+    /* USB_OTG_HFNUM_FRNUM_Msk is 0xFFFF but max frame num is 0x3FFF */
+    return ((frame & 0x3FFF) >> 3);
+}
+
+static void dwc2_halt(struct usbh_bus *bus, uint8_t ch_num)
+{
+    volatile uint32_t ChannelEna = (USB_OTG_HC(ch_num)->HCCHAR & USB_OTG_HCCHAR_CHENA) >> 31;
+    volatile uint32_t count = 0U;
+    volatile uint32_t value;
+
+    if (((USB_OTG_GLB->GAHBCFG & USB_OTG_GAHBCFG_DMAEN) == USB_OTG_GAHBCFG_DMAEN) &&
+        (ChannelEna == 0U)) {
+        return;
+    }
+
+    USB_OTG_HC(ch_num)->HCINTMSK = 0;
+
+    value = USB_OTG_HC(ch_num)->HCCHAR;
+    value |= USB_OTG_HCCHAR_CHDIS;
+    value |= USB_OTG_HCCHAR_CHENA;
+    USB_OTG_HC(ch_num)->HCCHAR = value;
+    do {
+        if (++count > 200000U) {
+            break;
+        }
+    } while (USB_OTG_HC(ch_num)->HCCHAR & USB_OTG_HCCHAR_CHENA);
+
+    USB_OTG_HC(ch_num)->HCINT = USB_OTG_HC(ch_num)->HCINT;
+}
+
+/**
+ * dwc2_calc_frame_interval() - Calculates the correct frame Interval value for
+ * the HFIR register according to PHY type and speed
+ *
+ * NOTE: The caller can modify the value of the HFIR register only after the
+ * Port Enable bit of the Host Port Control and Status register (HPRT.EnaPort)
+ * has been set
+ */
+uint32_t dwc2_calc_frame_interval(struct usbh_bus *bus)
+{
+    uint32_t usbcfg;
+    uint32_t hprt0;
+    int clock = 60; /* default value */
+
+    usbcfg = USB_OTG_GLB->GUSBCFG;
+    hprt0 = USB_OTG_HPRT;
+
+    if (!(usbcfg & USB_OTG_GUSBCFG_PHYSEL) && (usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) &&
+        !(usbcfg & USB_OTG_GUSBCFG_PHYIF16))
+        clock = 60;
+    if ((usbcfg & USB_OTG_GUSBCFG_PHYSEL) && g_dwc2_hcd[bus->hcd.hcd_id].hw_params.fs_phy_type ==
+                                                 GHWCFG2_FS_PHY_TYPE_SHARED_ULPI)
+        clock = 48;
+    if (!(usbcfg & USB_OTG_GUSBCFG_PHYLPCS) && !(usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
+        !(usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) && (usbcfg & USB_OTG_GUSBCFG_PHYIF16))
+        clock = 30;
+    if (!(usbcfg & USB_OTG_GUSBCFG_PHYLPCS) && !(usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
+        !(usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) && !(usbcfg & USB_OTG_GUSBCFG_PHYIF16))
+        clock = 60;
+    if ((usbcfg & USB_OTG_GUSBCFG_PHYLPCS) && !(usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
+        !(usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) && (usbcfg & USB_OTG_GUSBCFG_PHYIF16))
+        clock = 48;
+    if ((usbcfg & USB_OTG_GUSBCFG_PHYSEL) && !(usbcfg & USB_OTG_GUSBCFG_PHYIF16) &&
+        g_dwc2_hcd[bus->hcd.hcd_id].hw_params.fs_phy_type == GHWCFG2_FS_PHY_TYPE_SHARED_UTMI)
+        clock = 48;
+    if ((usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
+        g_dwc2_hcd[bus->hcd.hcd_id].hw_params.fs_phy_type == GHWCFG2_FS_PHY_TYPE_DEDICATED)
+        clock = 48;
+
+    if ((hprt0 & USB_OTG_HPRT_PSPD) >> USB_OTG_HPRT_PSPD_Pos == HPRT0_PRTSPD_HIGH_SPEED)
+        /* High speed case */
+        return 125 * clock - 1;
+
+    /* FS/LS case */
+    return 1000 * clock - 1;
+}
+
 static inline void dwc2_chan_char_init(struct usbh_bus *bus,
                                        uint8_t ch_num,
                                        uint8_t dev_addr,
@@ -417,130 +541,6 @@ static inline void dwc2_chan_enable_csplit(struct usbh_bus *bus, uint8_t ch_num,
     } else {
         USB_OTG_HC((uint32_t)ch_num)->HCSPLT &= ~USB_OTG_HCSPLT_COMPLSPLT;
     }
-}
-
-static void dwc2_halt(struct usbh_bus *bus, uint8_t ch_num)
-{
-    volatile uint32_t ChannelEna = (USB_OTG_HC(ch_num)->HCCHAR & USB_OTG_HCCHAR_CHENA) >> 31;
-    volatile uint32_t count = 0U;
-    volatile uint32_t value;
-
-    if (((USB_OTG_GLB->GAHBCFG & USB_OTG_GAHBCFG_DMAEN) == USB_OTG_GAHBCFG_DMAEN) &&
-        (ChannelEna == 0U)) {
-        return;
-    }
-
-    USB_OTG_HC(ch_num)->HCINTMSK = 0;
-
-    value = USB_OTG_HC(ch_num)->HCCHAR;
-    value |= USB_OTG_HCCHAR_CHDIS;
-    value |= USB_OTG_HCCHAR_CHENA;
-    USB_OTG_HC(ch_num)->HCCHAR = value;
-    do {
-        if (++count > 200000U) {
-            break;
-        }
-    } while (USB_OTG_HC(ch_num)->HCCHAR & USB_OTG_HCCHAR_CHENA);
-
-    USB_OTG_HC(ch_num)->HCINT = USB_OTG_HC(ch_num)->HCINT;
-}
-
-static int usbh_reset_port(struct usbh_bus *bus, const uint8_t port)
-{
-    __IO uint32_t hprt0 = 0U;
-    volatile uint32_t timeout = 0;
-
-    hprt0 = USB_OTG_HPRT;
-
-    hprt0 &= ~(USB_OTG_HPRT_PENA | USB_OTG_HPRT_PCDET |
-               USB_OTG_HPRT_PENCHNG | USB_OTG_HPRT_POCCHNG);
-
-    USB_OTG_HPRT = (USB_OTG_HPRT_PRST | hprt0);
-    usb_osal_msleep(100U);
-    USB_OTG_HPRT = ((~USB_OTG_HPRT_PRST) & hprt0);
-    usb_osal_msleep(10U);
-
-    while (!(USB_OTG_HPRT & USB_OTG_HPRT_PENA)) {
-        if (!(USB_OTG_HPRT & USB_OTG_HPRT_PCSTS)) {
-            return -USB_ERR_NOTCONN; /* Port not connected */
-        }
-        timeout++;
-        if (timeout > 10) {
-            USB_LOG_ERR("Reset port timeout\r\n");
-            return -USB_ERR_TIMEOUT;
-        }
-        usb_osal_msleep(10U);
-    }
-    return 0;
-}
-
-/**
-  * @brief  dwc2_get_glb_intstatus: return the global USB interrupt status
-  * @retval status
-  */
-static inline uint32_t dwc2_get_glb_intstatus(struct usbh_bus *bus)
-{
-    uint32_t tmpreg;
-
-    tmpreg = USB_OTG_GLB->GINTSTS;
-    tmpreg &= USB_OTG_GLB->GINTMSK;
-
-    return tmpreg;
-}
-
-static inline uint16_t dwc2_get_full_frame_num(struct usbh_bus *bus)
-{
-    uint16_t frame = usbh_get_frame_number(bus);
-
-    /* USB_OTG_HFNUM_FRNUM_Msk is 0xFFFF but max frame num is 0x3FFF */
-    return ((frame & 0x3FFF) >> 3);
-}
-
-/**
- * dwc2_calc_frame_interval() - Calculates the correct frame Interval value for
- * the HFIR register according to PHY type and speed
- *
- * NOTE: The caller can modify the value of the HFIR register only after the
- * Port Enable bit of the Host Port Control and Status register (HPRT.EnaPort)
- * has been set
- */
-uint32_t dwc2_calc_frame_interval(struct usbh_bus *bus)
-{
-    uint32_t usbcfg;
-    uint32_t hprt0;
-    int clock = 60; /* default value */
-
-    usbcfg = USB_OTG_GLB->GUSBCFG;
-    hprt0 = USB_OTG_HPRT;
-
-    if (!(usbcfg & USB_OTG_GUSBCFG_PHYSEL) && (usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) &&
-        !(usbcfg & USB_OTG_GUSBCFG_PHYIF16))
-        clock = 60;
-    if ((usbcfg & USB_OTG_GUSBCFG_PHYSEL) && g_dwc2_hcd[bus->hcd.hcd_id].hw_params.fs_phy_type ==
-                                                 GHWCFG2_FS_PHY_TYPE_SHARED_ULPI)
-        clock = 48;
-    if (!(usbcfg & USB_OTG_GUSBCFG_PHYLPCS) && !(usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
-        !(usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) && (usbcfg & USB_OTG_GUSBCFG_PHYIF16))
-        clock = 30;
-    if (!(usbcfg & USB_OTG_GUSBCFG_PHYLPCS) && !(usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
-        !(usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) && !(usbcfg & USB_OTG_GUSBCFG_PHYIF16))
-        clock = 60;
-    if ((usbcfg & USB_OTG_GUSBCFG_PHYLPCS) && !(usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
-        !(usbcfg & USB_OTG_GUSBCFG_ULPI_UTMI_SEL) && (usbcfg & USB_OTG_GUSBCFG_PHYIF16))
-        clock = 48;
-    if ((usbcfg & USB_OTG_GUSBCFG_PHYSEL) && !(usbcfg & USB_OTG_GUSBCFG_PHYIF16) &&
-        g_dwc2_hcd[bus->hcd.hcd_id].hw_params.fs_phy_type == GHWCFG2_FS_PHY_TYPE_SHARED_UTMI)
-        clock = 48;
-    if ((usbcfg & USB_OTG_GUSBCFG_PHYSEL) &&
-        g_dwc2_hcd[bus->hcd.hcd_id].hw_params.fs_phy_type == GHWCFG2_FS_PHY_TYPE_DEDICATED)
-        clock = 48;
-
-    if ((hprt0 & USB_OTG_HPRT_PSPD) >> USB_OTG_HPRT_PSPD_Pos == HPRT0_PRTSPD_HIGH_SPEED)
-        /* High speed case */
-        return 125 * clock - 1;
-
-    /* FS/LS case */
-    return 1000 * clock - 1;
 }
 
 static int dwc2_chan_alloc(struct usbh_bus *bus)

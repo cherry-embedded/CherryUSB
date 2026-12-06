@@ -765,6 +765,10 @@ typedef struct
 #define USB_OTG_HCFG_FSLSS_Pos                   (2U)
 #define USB_OTG_HCFG_FSLSS_Msk                   (0x1UL << USB_OTG_HCFG_FSLSS_Pos) /*!< 0x00000004 */
 #define USB_OTG_HCFG_FSLSS                       USB_OTG_HCFG_FSLSS_Msk        /*!< FS- and LS-only support */
+#define USB_OTG_HCFG_DESCDMA                     (0x1UL << 23U)
+#define USB_OTG_HCFG_FRLISTEN_Pos                (24U)
+#define USB_OTG_HCFG_FRLISTEN_64                 (0x3UL << USB_OTG_HCFG_FRLISTEN_Pos)
+#define USB_OTG_HCFG_PERSCHEDENA                 (0x1UL << 26U)
 
 /********************  Bit definition for USB_OTG_HFIR register  ********************/
 #define USB_OTG_HFIR_FRIVL_Pos                   (0U)
@@ -994,6 +998,8 @@ typedef struct
 #define USB_OTG_HCINT_DTERR_Pos                  (10U)
 #define USB_OTG_HCINT_DTERR_Msk                  (0x1UL << USB_OTG_HCINT_DTERR_Pos) /*!< 0x00000400 */
 #define USB_OTG_HCINT_DTERR                      USB_OTG_HCINT_DTERR_Msk       /*!< Data toggle error */
+#define USB_OTG_HCINT_BNA                        (0x1UL << 11U)                /*!< Descriptor buffer not available */
+#define USB_OTG_HCINT_XCS_XACT                   (0x1UL << 12U)                /*!< Excessive transaction errors in descriptor DMA */
 
 /********************  Bit definition forUSB_OTG_HCINTMSK register  ********************/
 #define USB_OTG_HCINTMSK_XFRCM_Pos               (0U)
@@ -1045,11 +1051,15 @@ typedef struct
 #define USB_OTG_HCTSIZ_DPID                      USB_OTG_HCTSIZ_DPID_Msk       /*!< Data PID */
 #define USB_OTG_HCTSIZ_DPID_0                    (0x1UL << USB_OTG_HCTSIZ_DPID_Pos) /*!< 0x20000000 */
 #define USB_OTG_HCTSIZ_DPID_1                    (0x2UL << USB_OTG_HCTSIZ_DPID_Pos) /*!< 0x40000000 */
+#define USB_OTG_HCTSIZ_NTD_Pos                   (8U)                         /*!< Number of descriptors minus one in descriptor DMA */
+#define USB_OTG_HCTSIZ_SCHINFO_Pos               (0U)                         /*!< Periodic microframe bitmap in descriptor DMA */
 
 /********************  Bit definition for USB_OTG_HCDMA register  ********************/
 #define USB_OTG_HCDMA_DMAADDR_Pos                (0U)
 #define USB_OTG_HCDMA_DMAADDR_Msk                (0xFFFFFFFFUL << USB_OTG_HCDMA_DMAADDR_Pos) /*!< 0xFFFFFFFF */
 #define USB_OTG_HCDMA_DMAADDR                    USB_OTG_HCDMA_DMAADDR_Msk     /*!< DMA address */
+#define USB_OTG_HCDMA_CTD_Pos                    (3U)                         /*!< Current descriptor in non-ISO descriptor DMA */
+#define USB_OTG_HCDMA_CTD_Msk                    (0x3FUL << USB_OTG_HCDMA_CTD_Pos)
 
 /*************************  USB_OTG DEVICE REGISTERS  *************************/
 /********************  Bit definition for USB_OTG_DCFG register  ********************/
@@ -1743,6 +1753,17 @@ struct dwc2_dma_desc {
 
 #define DWC2_DMA_DESC_SIZE                       8U
 #define DWC2_DMA_DESC_ALIGN                      4U
+
+#define DWC2_HOST_DMA_DESC_ALIGN                 512U
+#define DWC2_HOST_DMA_A                          (0x1UL << 31U)
+#define DWC2_HOST_DMA_STS_MASK                   (0x3UL << 28U)
+#define DWC2_HOST_DMA_EOL                        (0x1UL << 26U)
+#define DWC2_HOST_DMA_IOC                        (0x1UL << 25U)
+#define DWC2_HOST_DMA_SUP                        (0x1UL << 24U)
+#define DWC2_HOST_DMA_ISOC_NBYTES_MASK           0xFFFUL
+#define DWC2_HOST_DMA_NBYTES_MASK                0x1FFFFUL
+#define DWC2_HOST_DMA_NBYTES_LIMIT               0x1FFFFU
+
 #define DWC2_DEV_DMA_BUFF_STS_SHIFT              30U
 #define DWC2_DEV_DMA_BUFF_STS_MASK               (0x3UL << DWC2_DEV_DMA_BUFF_STS_SHIFT)
 #define DWC2_DEV_DMA_BUFF_STS_HREADY             0U
