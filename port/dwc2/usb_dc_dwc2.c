@@ -36,6 +36,9 @@ struct dwc2_ep_state {
     uint8_t *xfer_buf;
     uint32_t xfer_len;
     uint32_t actual_xfer_len;
+    uint16_t iso_in_frame;
+    bool iso_in_active;
+    bool iso_in_retry;
 #if defined(CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE)
     USB_MEM_ALIGNX struct dwc2_dma_desc dma_desc[USB_ALIGN_UP(CONFIG_USB_DWC2_DEV_DMA_DESC_NUM * DWC2_DMA_DESC_SIZE, CONFIG_USB_ALIGN_SIZE) / DWC2_DMA_DESC_SIZE];
     uint32_t dma_desc_len[CONFIG_USB_DWC2_DEV_DMA_DESC_NUM];
@@ -387,18 +390,6 @@ static void dwc2_tx_fifo_empty_procecss(uint8_t busid, uint8_t ep_idx)
         if (len > g_dwc2_udc[busid].in_ep[ep_idx].ep_mps) {
             len = g_dwc2_udc[busid].in_ep[ep_idx].ep_mps;
         }
-        if (g_dwc2_udc[busid].in_ep[ep_idx].ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
-            if ((USB_OTG_DEV->DSTS & (1U << 8)) == 0U) {
-                USB_OTG_INEP(ep_idx)->DIEPCTL &= ~USB_OTG_DIEPCTL_SD0PID_SEVNFRM;
-                USB_OTG_INEP(ep_idx)->DIEPCTL |= USB_OTG_DIEPCTL_SODDFRM;
-            } else {
-                USB_OTG_INEP(ep_idx)->DIEPCTL &= ~USB_OTG_DIEPCTL_SODDFRM;
-                USB_OTG_INEP(ep_idx)->DIEPCTL |= USB_OTG_DIEPCTL_SD0PID_SEVNFRM;
-            }
-            USB_OTG_INEP(ep_idx)->DIEPTSIZ &= ~(USB_OTG_DIEPTSIZ_MULCNT);
-            USB_OTG_INEP(ep_idx)->DIEPTSIZ |= (USB_OTG_DIEPTSIZ_MULCNT & (1U << 29));
-        }
-
         dwc2_ep_write(busid, ep_idx, g_dwc2_udc[busid].in_ep[ep_idx].xfer_buf, len);
         g_dwc2_udc[busid].in_ep[ep_idx].xfer_buf += len;
         g_dwc2_udc[busid].in_ep[ep_idx].actual_xfer_len += len;
@@ -490,6 +481,21 @@ static inline uint32_t dwc2_get_inep_intstatus(uint8_t busid, uint8_t epnum)
     return tmpreg;
 }
 
+static inline uint16_t dwc2_get_frame(uint8_t busid)
+{
+    return (USB_OTG_DEV->DSTS & USB_OTG_DSTS_FNSOF) >> USB_OTG_DSTS_FNSOF_Pos;
+}
+
+static inline uint16_t dwc2_frame_mask(uint8_t busid)
+{
+    uint16_t mask = USB_OTG_DSTS_FNSOF >> USB_OTG_DSTS_FNSOF_Pos;
+
+    if (usbd_get_port_speed(busid) != USB_SPEED_HIGH) {
+        mask >>= 3;
+    }
+    return mask;
+}
+
 #if defined(CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE)
 static inline void dwc2_dma_desc_init(struct dwc2_dma_desc *desc, const uint8_t *data, uint32_t len)
 {
@@ -530,23 +536,6 @@ static inline uint32_t dwc2_dma_desc_mask(struct dwc2_ep_state *ep, bool dir_in)
     }
 
     return DWC2_DEV_DMA_NBYTES_MASK;
-}
-
-static inline uint16_t dwc2_desc_dma_get_frame(uint8_t busid)
-{
-    return (USB_OTG_DEV->DSTS & USB_OTG_DSTS_FNSOF) >> USB_OTG_DSTS_FNSOF_Pos;
-}
-
-static inline uint16_t dwc2_desc_dma_frame_mask(uint8_t busid)
-{
-    uint16_t mask;
-
-    mask = USB_OTG_DSTS_FNSOF >> USB_OTG_DSTS_FNSOF_Pos;
-    if (usbd_get_port_speed(busid) != USB_SPEED_HIGH) {
-        mask >>= 3;
-    }
-
-    return mask;
 }
 
 static void dwc2_desc_dma_enable(uint8_t busid, uint8_t ep_addr)
@@ -686,7 +675,7 @@ static int dwc2_desc_dma_start(uint8_t busid, uint8_t ep_addr, uint8_t *data, ui
 
     if (ep->ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
         if (dir_in && ep->target_frame != DWC2_DESC_DMA_FRAME_INVALID) {
-            frame_delta = (ep->target_frame - dwc2_desc_dma_get_frame(busid)) & dwc2_desc_dma_frame_mask(busid);
+            frame_delta = (ep->target_frame - dwc2_get_frame(busid)) & dwc2_frame_mask(busid);
             if (!frame_delta || frame_delta > ep->interval) {
                 ep->target_frame = DWC2_DESC_DMA_FRAME_INVALID;
             }
@@ -788,7 +777,7 @@ static int dwc2_desc_dma_complete(uint8_t busid, uint8_t ep_addr)
 
     /* Advance before the completion callback can queue the next IN interval. */
     if (dir_in && ep->ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
-        ep->target_frame = (ep->target_frame + ep->interval) & dwc2_desc_dma_frame_mask(busid);
+        ep->target_frame = (ep->target_frame + ep->interval) & dwc2_frame_mask(busid);
     }
 
     return 0;
@@ -834,6 +823,7 @@ static void dwc2_desc_dma_ep_irq_process(uint8_t busid, uint8_t ep_addr, uint32_
     struct dwc2_ep_state *ep;
     uint8_t ep_idx;
     bool dir_in;
+    int ret = -USB_ERR_BUSY;
 
     ep_idx = USB_EP_GET_IDX(ep_addr);
     dir_in = USB_EP_DIR_IS_IN(ep_addr);
@@ -865,7 +855,12 @@ static void dwc2_desc_dma_ep_irq_process(uint8_t busid, uint8_t ep_addr, uint32_
         }
     }
 
-    if (epint & (USB_OTG_DIEPINT_AHBERR | USB_OTG_DIEPINT_BNA)) {
+    /* BNA can be reported together with completion of the current descriptor. */
+    if ((epint & (USB_OTG_DIEPINT_XFRC | USB_OTG_DIEPINT_AHBERR)) == USB_OTG_DIEPINT_XFRC) {
+        ret = dwc2_desc_dma_complete(busid, ep_addr);
+    }
+
+    if ((epint & USB_OTG_DIEPINT_AHBERR) || ((epint & USB_OTG_DIEPINT_BNA) && ret == -USB_ERR_BUSY)) {
         ep->dma_active = false;
         ep->dma_started = false;
         ep->target_frame = DWC2_DESC_DMA_FRAME_INVALID;
@@ -873,7 +868,7 @@ static void dwc2_desc_dma_ep_irq_process(uint8_t busid, uint8_t ep_addr, uint32_
         return;
     }
 
-    if ((epint & USB_OTG_DIEPINT_XFRC) && !dwc2_desc_dma_complete(busid, ep_addr)) {
+    if (ret == 0) {
         if (dir_in) {
             usbd_event_ep_in_complete_handler(busid, ep_addr, ep->actual_xfer_len);
         } else {
@@ -888,7 +883,7 @@ static void dwc2_desc_dma_ep_irq_process(uint8_t busid, uint8_t ep_addr, uint32_
     if (ep->ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS && ep->dma_active && !ep->dma_started &&
         ep->target_frame == DWC2_DESC_DMA_FRAME_INVALID &&
         (epint & (dir_in ? USB_OTG_DIEPINT_NAK : USB_OTG_DOEPINT_OTEPDIS))) {
-        ep->target_frame = (dwc2_desc_dma_get_frame(busid) + (dir_in ? ep->interval : 0U)) & dwc2_desc_dma_frame_mask(busid);
+        ep->target_frame = (dwc2_get_frame(busid) + (dir_in ? ep->interval : 0U)) & dwc2_frame_mask(busid);
         dwc2_desc_dma_enable(busid, ep_addr);
     }
 }
@@ -1018,6 +1013,11 @@ int usb_dc_init(uint8_t busid)
         USB_OTG_GLB->GAHBCFG |= (USB_OTG_GAHBCFG_DMAEN | USB_OTG_GAHBCFG_HBSTLEN_4);
     } else {
         USB_OTG_GLB->GINTMSK |= USB_OTG_GINTMSK_RXFLVLM;
+    }
+
+    if (!g_dwc2_udc[busid].user_params.device_dma_desc_enable) {
+        USB_OTG_GLB->GINTMSK |= USB_OTG_GINTMSK_IISOIXFRM;
+        USB_OTG_DEV->DIEPMSK = USB_OTG_DIEPMSK_EPDM;
     }
 
 #ifdef CONFIG_USBDEV_SOF_ENABLE
@@ -1279,6 +1279,8 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
         USB_OTG_DEV->DEACHMSK &= ~(USB_OTG_DAINTMSK_IEPM & (uint32_t)(1UL << (ep_idx & 0x07)));
         USB_OTG_DEV->DAINTMSK &= ~(USB_OTG_DAINTMSK_IEPM & (uint32_t)(1UL << (ep_idx & 0x07)));
         USB_OTG_INEP(ep_idx)->DIEPCTL = 0;
+        g_dwc2_udc[busid].in_ep[ep_idx].iso_in_active = false;
+        g_dwc2_udc[busid].in_ep[ep_idx].iso_in_retry = false;
 #if defined(CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE)
         g_dwc2_udc[busid].in_ep[ep_idx].dma_active = false;
         g_dwc2_udc[busid].in_ep[ep_idx].dma_started = false;
@@ -1374,6 +1376,10 @@ int usbd_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data, ui
         return dwc2_desc_dma_start(busid, ep, (uint8_t *)data, data_len);
     }
 #endif
+    if (g_dwc2_udc[busid].in_ep[ep_idx].iso_in_retry) {
+        return -USB_ERR_BUSY;
+    }
+
     g_dwc2_udc[busid].in_ep[ep_idx].xfer_buf = (uint8_t *)data;
     g_dwc2_udc[busid].in_ep[ep_idx].xfer_len = data_len;
     g_dwc2_udc[busid].in_ep[ep_idx].actual_xfer_len = 0;
@@ -1407,13 +1413,15 @@ int usbd_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data, ui
     }
 
     if (g_dwc2_udc[busid].in_ep[ep_idx].ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
-        if ((USB_OTG_DEV->DSTS & (1U << 8)) == 0U) {
+        g_dwc2_udc[busid].in_ep[ep_idx].iso_in_frame = (dwc2_get_frame(busid) + 1U) & dwc2_frame_mask(busid);
+        if (g_dwc2_udc[busid].in_ep[ep_idx].iso_in_frame & 1U) {
             USB_OTG_INEP(ep_idx)->DIEPCTL &= ~USB_OTG_DIEPCTL_SD0PID_SEVNFRM;
             USB_OTG_INEP(ep_idx)->DIEPCTL |= USB_OTG_DIEPCTL_SODDFRM;
         } else {
             USB_OTG_INEP(ep_idx)->DIEPCTL &= ~USB_OTG_DIEPCTL_SODDFRM;
             USB_OTG_INEP(ep_idx)->DIEPCTL |= USB_OTG_DIEPCTL_SD0PID_SEVNFRM;
         }
+        g_dwc2_udc[busid].in_ep[ep_idx].iso_in_active = true;
     }
 
     if (g_dwc2_udc[busid].in_ep[ep_idx].ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS ||
@@ -1510,6 +1518,32 @@ int usbd_ep_start_read(uint8_t busid, const uint8_t ep, uint8_t *data, uint32_t 
     return 0;
 }
 
+static void dwc2_iso_in_incomplete(uint8_t busid)
+{
+    uint16_t frame = dwc2_get_frame(busid);
+    uint16_t frame_mask = dwc2_frame_mask(busid);
+    uint32_t ep_mask = USB_OTG_DEV->DAINTMSK;
+
+    for (uint8_t ep_idx = 1; ep_idx <= g_dwc2_udc[busid].hw_params.num_dev_ep; ep_idx++) {
+        uint32_t ep_bit = 1UL << ep_idx;
+
+        /* The global interrupt does not identify which ISO IN endpoint missed its frame. */
+        if (!(ep_mask & ep_bit) || !g_dwc2_udc[busid].in_ep[ep_idx].iso_in_active ||
+            ((frame - g_dwc2_udc[busid].in_ep[ep_idx].iso_in_frame) & frame_mask) > (frame_mask >> 1)) {
+            continue;
+        }
+
+        uint32_t epctl = USB_OTG_INEP(ep_idx)->DIEPCTL;
+        if ((epctl & USB_OTG_DIEPCTL_EPENA) && !(USB_OTG_INEP(ep_idx)->DIEPINT & USB_OTG_DIEPINT_XFRC)) {
+            g_dwc2_udc[busid].in_ep[ep_idx].iso_in_active = false;
+            g_dwc2_udc[busid].in_ep[ep_idx].iso_in_retry = true;
+            USB_OTG_DEV->DIEPEMPMSK &= ~ep_bit;
+            USB_OTG_INEP(ep_idx)->DIEPINT = USB_OTG_DIEPINT_EPDISD;
+            USB_OTG_INEP(ep_idx)->DIEPCTL = epctl | USB_OTG_DIEPCTL_SNAK | USB_OTG_DIEPCTL_EPDIS;
+        }
+    }
+}
+
 void USBD_IRQHandler(uint8_t busid)
 {
     uint32_t gint_status, temp, ep_idx, ep_intr, epint, read_count;
@@ -1521,6 +1555,13 @@ void USBD_IRQHandler(uint8_t busid)
         /* Avoid spurious interrupt */
         if (gint_status == 0) {
             return;
+        }
+
+        if (gint_status & USB_OTG_GINTSTS_IISOIXFR) {
+            USB_OTG_GLB->GINTSTS = USB_OTG_GINTSTS_IISOIXFR;
+            if (!(gint_status & USB_OTG_GINTSTS_USBRST)) {
+                dwc2_iso_in_incomplete(busid);
+            }
         }
 
         if (!g_dwc2_udc[busid].user_params.device_dma_enable) {
@@ -1622,7 +1663,24 @@ process_setup:
                         goto next_inep;
                     }
 #endif
+                    if (g_dwc2_udc[busid].in_ep[ep_idx].iso_in_retry) {
+                        if ((epint & USB_OTG_DIEPINT_EPDISD) && !(gint_status & USB_OTG_GINTSTS_USBRST)) {
+                            /* The core no longer owns the FIFO or buffer. Rearm the original payload. */
+                            g_dwc2_udc[busid].in_ep[ep_idx].iso_in_retry = false;
+                            if (dwc2_flush_txfifo(busid, ep_idx) == 0) {
+                                /* The TX FIFO refill advances the buffer by the number of bytes it wrote. */
+                                if (g_dwc2_udc[busid].in_ep[ep_idx].actual_xfer_len) {
+                                    g_dwc2_udc[busid].in_ep[ep_idx].xfer_buf -= g_dwc2_udc[busid].in_ep[ep_idx].actual_xfer_len;
+                                }
+                                usbd_ep_start_write(busid, ep_idx | USB_EP_DIR_IN, g_dwc2_udc[busid].in_ep[ep_idx].xfer_buf, g_dwc2_udc[busid].in_ep[ep_idx].xfer_len);
+                            } else {
+                                USB_LOG_ERR("DWC2 ISO IN EP %u TxFIFO flush timeout\r\n", (unsigned int)ep_idx);
+                            }
+                        }
+                        goto next_inep;
+                    }
                     if ((epint & USB_OTG_DIEPINT_XFRC) == USB_OTG_DIEPINT_XFRC) {
+                        g_dwc2_udc[busid].in_ep[ep_idx].iso_in_active = false;
                         if (ep_idx == 0) {
                             g_dwc2_udc[busid].in_ep[ep_idx].actual_xfer_len = g_dwc2_udc[busid].in_ep[ep_idx].xfer_len - ((USB_OTG_INEP(ep_idx)->DIEPTSIZ) & USB_OTG_DIEPTSIZ_XFRSIZ);
                             g_dwc2_udc[busid].in_ep[ep_idx].xfer_len = 0;
@@ -1644,9 +1702,7 @@ process_setup:
                         }
                     }
                 }
-#if defined(CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE)
             next_inep:
-#endif
                 ep_intr >>= 1U;
                 ep_idx++;
             }
@@ -1678,6 +1734,8 @@ process_setup:
                 USB_OTG_DEV->DOEPMSK |= USB_OTG_DOEPMSK_BOIM | USB_OTG_DOEPMSK_AHBERRM |
                                         USB_OTG_DOEPMSK_OTEPSPRM | USB_OTG_DOEPMSK_B2BSTUP;
                 USB_OTG_DEV->DIEPMSK |= USB_OTG_DIEPMSK_BIM | USB_OTG_DIEPMSK_AHBERRM;
+            } else {
+                USB_OTG_DEV->DIEPMSK |= USB_OTG_DIEPMSK_EPDM;
             }
             memset(g_dwc2_udc[busid].in_ep, 0, sizeof(struct dwc2_ep_state) * 16);
             memset(g_dwc2_udc[busid].out_ep, 0, sizeof(struct dwc2_ep_state) * 16);
@@ -1702,9 +1760,6 @@ process_setup:
             USB_OTG_GLB->GINTSTS = USB_OTG_GINTSTS_PXFR_INCOMPISOOUT;
         }
 
-        if (gint_status & USB_OTG_GINTSTS_IISOIXFR) {
-            USB_OTG_GLB->GINTSTS = USB_OTG_GINTSTS_IISOIXFR;
-        }
 #ifdef CONFIG_USBDEV_SOF_ENABLE
         if (gint_status & USB_OTG_GINTSTS_SOF) {
             USB_OTG_GLB->GINTSTS = USB_OTG_GINTSTS_SOF;
