@@ -65,6 +65,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="api_device.html">设备协议栈</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api_host.html">主机协议栈</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api_libusb.html">libusb 主机 API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api_port.html">主从驱动</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">USB CONFIG 说明</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#config">通用 CONFIG</a><ul>
@@ -78,7 +79,6 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#id1">设备协议栈 CONFIG</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-request-buffer-len">CONFIG_USBDEV_REQUEST_BUFFER_LEN</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#config-usbdev-setup-log-print">CONFIG_USBDEV_SETUP_LOG_PRINT</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-desc-check">CONFIG_USBDEV_DESC_CHECK</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-test-mode">CONFIG_USBDEV_TEST_MODE</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-msc-max-bufsize">CONFIG_USBDEV_MSC_MAX_BUFSIZE</a></li>
@@ -99,8 +99,8 @@
 <li class="toctree-l2"><a class="reference internal" href="#id2">主机协议栈 CONFIG</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-psc-prio">CONFIG_USBHOST_PSC_PRIO</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-psc-stacksize">CONFIG_USBHOST_PSC_STACKSIZE</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-thread-prio">CONFIG_USBHOST_NET_THREAD_PRIO</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-thread-stacksize">CONFIG_USBHOST_NET_THREAD_STACKSIZE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-prio">CONFIG_USBHOST_NET_PRIO</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-stacksize">CONFIG_USBHOST_NET_STACKSIZE</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-request-buffer-len">CONFIG_USBHOST_REQUEST_BUFFER_LEN</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-control-transfer-timeout">CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-msc-timeout">CONFIG_USBHOST_MSC_TIMEOUT</a></li>
@@ -143,6 +143,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../demo/usb_otg.html">USB OTG</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../demo/usbd_vendor.html">Vendor Device 驱动编写</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../demo/usbh_vendor.html">Vendor Host 驱动编写</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../demo/usbh_libusb.html">libusb 主机例程</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">USBIP 介绍</span></p>
 <ul>
@@ -241,10 +242,6 @@
 <h3>CONFIG_USBDEV_REQUEST_BUFFER_LEN<a class="headerlink" href="#config-usbdev-request-buffer-len" title="Link to this heading"></a></h3>
 <p>控制传输接收和发送的 buffer 最大长度，默认是 512。</p>
 </section>
-<section id="config-usbdev-setup-log-print">
-<h3>CONFIG_USBDEV_SETUP_LOG_PRINT<a class="headerlink" href="#config-usbdev-setup-log-print" title="Link to this heading"></a></h3>
-<p>使能或者关闭 setup 包的 dump 信息，默认关闭。</p>
-</section>
 <section id="config-usbdev-desc-check">
 <h3>CONFIG_USBDEV_DESC_CHECK<a class="headerlink" href="#config-usbdev-desc-check" title="Link to this heading"></a></h3>
 <p>暂时没有实现</p>
@@ -330,12 +327,12 @@ usbd_msc_sector_read 和 usbd_msc_sector_write 就会在线程中执行。</p>
 <h3>CONFIG_USBHOST_PSC_STACKSIZE<a class="headerlink" href="#config-usbhost-psc-stacksize" title="Link to this heading"></a></h3>
 <p>主机插拔线程的堆栈大小，默认 2K 字节</p>
 </section>
-<section id="config-usbhost-net-thread-prio">
-<h3>CONFIG_USBHOST_NET_THREAD_PRIO<a class="headerlink" href="#config-usbhost-net-thread-prio" title="Link to this heading"></a></h3>
+<section id="config-usbhost-net-prio">
+<h3>CONFIG_USBHOST_NET_PRIO<a class="headerlink" href="#config-usbhost-net-prio" title="Link to this heading"></a></h3>
 <p>主机应用线程的优先级，默认是 20，数值越小，优先级越高。当前用于 ECM、NCM、RNDIS、ASIX 和 RTL8152 内部线程，需要高于主机插拔线程的优先级。</p>
 </section>
-<section id="config-usbhost-net-thread-stacksize">
-<h3>CONFIG_USBHOST_NET_THREAD_STACKSIZE<a class="headerlink" href="#config-usbhost-net-thread-stacksize" title="Link to this heading"></a></h3>
+<section id="config-usbhost-net-stacksize">
+<h3>CONFIG_USBHOST_NET_STACKSIZE<a class="headerlink" href="#config-usbhost-net-stacksize" title="Link to this heading"></a></h3>
 <p>主机应用线程的堆栈大小，默认 2048 字节（2K）。</p>
 </section>
 <section id="config-usbhost-request-buffer-len">

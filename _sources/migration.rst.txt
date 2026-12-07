@@ -93,7 +93,7 @@ usbh_control_transfer 返回值删除了 setup 的 8 字节长度，方便做数
 net class
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-net class 内置线程，应用无需手动创建，因此需要增加  `CONFIG_USBHOST_NET_THREAD_PRIO` 和 `CONFIG_USBHOST_NET_THREAD_STACKSIZE` 配置项，用于设置线程优先级和栈大小。
+net class 内置线程，应用无需手动创建，因此需要增加  `CONFIG_USBHOST_NET_PRIO` 和 `CONFIG_USBHOST_NET_STACKSIZE` 配置项，用于设置线程优先级和栈大小。
 
 video frame 描述符
 ^^^^^^^^^^^^^^^^^^^^
@@ -104,3 +104,8 @@ urb ep
 ^^^^^^^^^^^^^^^^^^^^
 
 urb ep 参数从 `struct usb_endpoint_descriptor` 改成 `struct usbh_endpoint`。
+
+CONFIG_USB_DWC2_DEV_DMA_ENABLE
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+CONFIG_USB_DWC2_DMA_ENABLE 更名为 CONFIG_USB_DWC2_DEV_DMA_ENABLE

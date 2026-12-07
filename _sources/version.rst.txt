@@ -261,6 +261,7 @@ v1.7.0
 - platform: fix idf fatfs 旧版本兼容
 - platform: 修复 rtthread 驱动旧版本支持
 - platform: **rtthread adb shell 和 sync 支持**
+- platform: **libusb 支持**
 - **demo 删除 CONFIG_USB_HS，新增 config fs，hs 和 other speed 支持**
 - **video 宏中的 frame interval 改成只支持一个**
 - 新增 AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL/AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL 宏

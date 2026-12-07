@@ -24,6 +24,8 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统的 
 - 等价于使用 uart tx dma/uart rx dma
 - 收发长度没有限制，用户不需要关心 USB 分包过程（porting 驱动做分包过程）
 
+除此之外，支持非常丰富的 Class 驱动和第三方组件适配，方便用户快速使用 USB 功能。
+
 **易于发挥 USB 性能**
 
 考虑到 USB 性能问题，尽量达到 USB 硬件理论带宽，因此，设计的数据收发类接口具备以下优点：
@@ -77,6 +79,7 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统的 
 
    api/api_device
    api/api_host
+   api/api_libusb
    api/api_port
    api/api_config
 
@@ -118,6 +121,7 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统的 
    demo/usb_otg
    demo/usbd_vendor
    demo/usbh_vendor
+   demo/usbh_libusb
 
 .. toctree::
    :maxdepth: 1
