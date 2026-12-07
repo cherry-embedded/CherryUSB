@@ -345,6 +345,16 @@ if CHERRYUSB
                 bool "ch32_usbss"
         endchoice
 
+        config CHERRYUSB_HOST_LIBUSB
+            bool "Enable libusb host adapter"
+            select USBHOST_LIBUSB
+            default n
+            help
+              Build the adapter and enable CONFIG_USBHOST_LIBUSB for the host stack.
+
+        config USBHOST_LIBUSB
+            bool
+
         config CHERRYUSB_HOST_CDC_ACM
             bool
             prompt "Enable usb cdc acm driver"
@@ -495,7 +505,22 @@ if CHERRYUSB
             prompt "Set host serial rx max buffer size"
             default 2048
 
+        config USBHOST_LIBUSB_PRIO
+            int
+            prompt "Set LIBUSB thread priority, 0 is the max priority"
+            default 10
+
+        config USBHOST_LIBUSB_STACKSIZE
+            int
+            prompt "Set libusb thread stacksize in bytes"
+            default 2048
+
         menu "Select USB host template, please select class driver first"
+            config TEST_USBH_LIBUSB
+                bool "demo for test libusb"
+                default n
+                depends on CHERRYUSB_HOST_LIBUSB
+
             config TEST_USBH_SERIAL
                 bool
                 prompt "demo for test serial"

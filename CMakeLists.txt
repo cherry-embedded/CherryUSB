@@ -45,6 +45,9 @@ if(BL_SDK_BASE)
     sdk_generate_library(cherryusb)
     sdk_add_include_directories(${cherryusb_incs})
     sdk_library_add_sources(${cherryusb_srcs})
+    if(cherryusb_defs)
+        sdk_add_compile_definitions(${cherryusb_defs})
+    endif()
 elseif(ESP_PLATFORM)
     message(STATUS "enable cherryusb in esp-idf")
 
@@ -89,6 +92,10 @@ elseif(ESP_PLATFORM)
         LDFRAGMENTS
         ${ldfragments}
     )
+
+    if(cherryusb_defs)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ${cherryusb_defs})
+    endif()
 
     if(CONFIG_CHERRYUSB_HOST)
         target_linker_script(${COMPONENT_LIB} INTERFACE "osal/idf/usbh_class_info.ld")
@@ -176,6 +183,9 @@ elseif(ZEPHYR_BASE)
     if(cherryusb_srcs)
         zephyr_library_sources(${cherryusb_srcs})
     endif()
+    if(cherryusb_defs)
+        zephyr_library_compile_definitions(${cherryusb_defs})
+    endif()
 
     if (CONFIG_CHERRYUSB_HOST)
         zephyr_linker_sources(SECTIONS zephyr/usbh_class_info.ld)
@@ -222,6 +232,9 @@ elseif(HPM_SDK_BASE)
 
     sdk_inc(${cherryusb_incs})
     sdk_src(${cherryusb_srcs})
+    if(cherryusb_defs)
+        sdk_compile_definitions(${cherryusb_defs})
+    endif()
 endif()
 
 endif()

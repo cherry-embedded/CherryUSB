@@ -148,6 +148,7 @@ struct usbh_hubport {
     uint8_t depth;    /* distance from root hub */
     uint8_t route;    /* route string */
     uint8_t slot_id;  /* slot id */
+    uint8_t config_index;
     struct usb_device_descriptor device_desc;
     struct usbh_configuration config;
     const char *iManufacturer;

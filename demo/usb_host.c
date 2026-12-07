@@ -421,3 +421,241 @@ int aoa_switch(int argc, char **argv)
 
 SHELL_CMD_EXPORT_ALIAS(aoa_switch, aoa_switch, aoa_switch);
 #endif
+
+#ifdef CONFIG_TEST_USBH_LIBUSB
+#include "libusb.h"
+
+#define LIBUSB_DEMO_TIMEOUT        1000
+#define LIBUSB_DEMO_BULK_LEN       512
+#define LIBUSB_DEMO_BULK_COUNT     5
+#define LIBUSB_DEMO_TRANSFER_COUNT (2 * LIBUSB_DEMO_BULK_COUNT)
+
+static USB_MEM_ALIGNX uint8_t g_libusb_demo_buffer[LIBUSB_DEMO_TRANSFER_COUNT][USB_ALIGN_UP(LIBUSB_DEMO_BULK_LEN, CONFIG_USB_ALIGN_SIZE)];
+
+static void usbh_libusb_demo_config(libusb_device *dev, uint8_t config_count)
+{
+    struct libusb_config_descriptor *config;
+    const struct libusb_interface *intf;
+    const struct libusb_interface_descriptor *alt;
+    const struct libusb_endpoint_descriptor *ep;
+    int ret;
+
+    for (uint8_t i = 0; i < config_count; i++) {
+        ret = libusb_get_config_descriptor(dev, i, &config);
+        if (ret == LIBUSB_ERROR_NOT_FOUND) {
+            continue;
+        }
+        if (ret < 0) {
+            USB_LOG_RAW("  config descriptor error: %d\r\n", ret);
+            return;
+        }
+
+        USB_LOG_RAW("  config[%u]: value %u, %u interfaces, total length %u, attributes %02x, max power %u\r\n",
+                    i, config->bConfigurationValue, config->bNumInterfaces, config->wTotalLength, config->bmAttributes, config->MaxPower);
+        for (uint8_t j = 0; j < config->bNumInterfaces; j++) {
+            intf = &config->interface[j];
+            for (int k = 0; k < intf->num_altsetting; k++) {
+                alt = &intf->altsetting[k];
+                USB_LOG_RAW("    interface %u alt %u: class %02x/%02x/%02x, %u endpoints\r\n",
+                            alt->bInterfaceNumber, alt->bAlternateSetting, alt->bInterfaceClass,
+                            alt->bInterfaceSubClass, alt->bInterfaceProtocol, alt->bNumEndpoints);
+                for (uint8_t n = 0; n < alt->bNumEndpoints; n++) {
+                    ep = &alt->endpoint[n];
+                    USB_LOG_RAW("      endpoint %02x: attributes %02x, max packet %u, interval %u\r\n",
+                                ep->bEndpointAddress, ep->bmAttributes, ep->wMaxPacketSize, ep->bInterval);
+                }
+            }
+        }
+
+        libusb_free_config_descriptor(config);
+        return;
+    }
+}
+
+static int usbh_libusb_demo_list(uint16_t vid, uint16_t pid, struct libusb_device_descriptor *selected)
+{
+    libusb_device **list;
+    struct libusb_device_descriptor desc = { 0 };
+    ssize_t count;
+    bool found = false;
+
+    count = libusb_get_device_list(NULL, &list);
+    if (count < 0) {
+        return (int)count;
+    }
+
+    USB_LOG_RAW("libusb device list: %d devices\r\n", (int)count);
+    for (ssize_t i = 0; i < count; i++) {
+        libusb_get_device_descriptor(list[i], &desc);
+        USB_LOG_RAW("  device[%d]: VID:PID %04x:%04x, USB %04x, release %04x, class %02x/%02x/%02x, %u configurations\r\n",
+                    (int)i, desc.idVendor, desc.idProduct, desc.bcdUSB, desc.bcdDevice,
+                    desc.bDeviceClass, desc.bDeviceSubClass, desc.bDeviceProtocol, desc.bNumConfigurations);
+        USB_LOG_RAW("  string indexes: manufacturer %u, product %u, serial %u\r\n",
+                    desc.iManufacturer, desc.iProduct, desc.iSerialNumber);
+        usbh_libusb_demo_config(list[i], desc.bNumConfigurations);
+
+        if (!found && desc.idVendor == vid && desc.idProduct == pid) {
+            *selected = desc;
+            found = true;
+        }
+    }
+    libusb_free_device_list(list, 1);
+    return found ? 0 : LIBUSB_ERROR_NO_DEVICE;
+}
+
+static void usbh_libusb_demo_string(libusb_device_handle *dev_handle, const char *name, uint8_t index)
+{
+    uint8_t buffer[128];
+    int ret;
+
+    if (index == 0) {
+        return;
+    }
+
+    ret = libusb_get_string_descriptor_ascii(dev_handle, index, buffer, sizeof(buffer));
+    if (ret < 0) {
+        USB_LOG_RAW("  %s string error: %d\r\n", name, ret);
+    } else {
+        USB_LOG_RAW("  %s: %s\r\n", name, (char *)buffer);
+    }
+}
+
+static void usbh_libusb_demo_print_data(const uint8_t *data, int length)
+{
+    for (int i = 0; i < length; i++) {
+        USB_LOG_RAW(" %02x", data[i]);
+    }
+    USB_LOG_RAW("\r\n");
+}
+
+static int usbh_libusb_demo_bulk_sync(libusb_device_handle *dev_handle, uint8_t bulk_out, uint8_t bulk_in)
+{
+    uint8_t *out = g_libusb_demo_buffer[LIBUSB_DEMO_BULK_COUNT];
+    uint8_t *in = g_libusb_demo_buffer[0];
+    int transferred;
+    int ret;
+
+    memset(out, 0xaa, LIBUSB_DEMO_BULK_LEN);
+    ret = libusb_bulk_transfer(dev_handle, bulk_out, out, LIBUSB_DEMO_BULK_LEN, &transferred, LIBUSB_DEMO_TIMEOUT);
+    USB_LOG_RAW("libusb sync bulk OUT: ret %d, %d bytes\r\n", ret, transferred);
+    if (ret < 0) {
+        return ret;
+    }
+
+    ret = libusb_bulk_transfer(dev_handle, bulk_in, in, LIBUSB_DEMO_BULK_LEN, &transferred, LIBUSB_DEMO_TIMEOUT);
+    USB_LOG_RAW("libusb sync bulk IN: ret %d, %d bytes", ret, transferred);
+    usbh_libusb_demo_print_data(in, transferred);
+    return ret;
+}
+
+static void usbh_libusb_demo_callback(struct libusb_transfer *transfer)
+{
+    usb_osal_sem_give(transfer->user_data);
+}
+
+static int usbh_libusb_demo_bulk_async(libusb_device_handle *dev_handle, uint8_t bulk_out, uint8_t bulk_in)
+{
+    struct libusb_transfer *transfers[LIBUSB_DEMO_TRANSFER_COUNT] = { 0 };
+    struct libusb_transfer *transfer;
+    usb_osal_sem_t waitsem;
+    uint8_t *buffer;
+    uint8_t endpoint;
+    unsigned int submitted = 0;
+    int ret = 0;
+
+    waitsem = usb_osal_sem_create_counting(LIBUSB_DEMO_TRANSFER_COUNT);
+    if (!waitsem) {
+        return LIBUSB_ERROR_NO_MEM;
+    }
+
+    /* Queue IN first so reads are ready when the device echoes OUT data. */
+    for (unsigned int i = 0; i < LIBUSB_DEMO_TRANSFER_COUNT; i++) {
+        transfer = libusb_alloc_transfer(0);
+        if (!transfer) {
+            ret = LIBUSB_ERROR_NO_MEM;
+            break;
+        }
+        transfers[i] = transfer;
+
+        buffer = g_libusb_demo_buffer[i];
+        endpoint = bulk_in;
+        if (i >= LIBUSB_DEMO_BULK_COUNT) {
+            endpoint = bulk_out;
+            memset(buffer, 0xaa, LIBUSB_DEMO_BULK_LEN);
+        }
+
+        libusb_fill_bulk_transfer(transfer, dev_handle, endpoint, buffer, LIBUSB_DEMO_BULK_LEN,
+                                  usbh_libusb_demo_callback, waitsem, 0);
+        ret = libusb_submit_transfer(transfer);
+        if (ret < 0) {
+            break;
+        }
+        submitted++;
+    }
+
+    if (ret < 0) {
+        for (unsigned int i = 0; i < submitted; i++) {
+            libusb_cancel_transfer(transfers[i]);
+        }
+    }
+    for (unsigned int i = 0; i < submitted; i++) {
+        usb_osal_sem_take(waitsem, USB_OSAL_WAITING_FOREVER);
+    }
+
+    for (unsigned int i = 0; i < submitted; i++) {
+        transfer = transfers[i];
+        if (i < LIBUSB_DEMO_BULK_COUNT) {
+            USB_LOG_RAW("libusb async bulk IN[%u]: status %d, %d bytes", i, transfer->status, transfer->actual_length);
+            usbh_libusb_demo_print_data(transfer->buffer, transfer->actual_length);
+        } else {
+            USB_LOG_RAW("libusb async bulk OUT[%u]: status %d, %d bytes\r\n",
+                        i - LIBUSB_DEMO_BULK_COUNT, transfer->status, transfer->actual_length);
+        }
+        if (ret == 0 && transfer->status != LIBUSB_TRANSFER_COMPLETED) {
+            ret = LIBUSB_ERROR_IO;
+        }
+    }
+
+    for (unsigned int i = 0; i < LIBUSB_DEMO_TRANSFER_COUNT; i++) {
+        libusb_free_transfer(transfers[i]);
+    }
+    usb_osal_sem_delete(waitsem);
+    return ret;
+}
+
+/* Run after enumeration with a bulk OUT and a bulk IN endpoint on the same interface. */
+int usbh_libusb_demo(uint16_t vid, uint16_t pid, uint8_t bulk_intf, uint8_t bulk_out, uint8_t bulk_in)
+{
+    struct libusb_device_descriptor desc = { 0 };
+    libusb_device_handle *dev_handle;
+    int ret;
+
+    ret = usbh_libusb_demo_list(vid, pid, &desc);
+    if (ret < 0) {
+        return ret;
+    }
+
+    dev_handle = libusb_open_device_with_vid_pid(NULL, vid, pid);
+    if (!dev_handle) {
+        return LIBUSB_ERROR_NO_DEVICE;
+    }
+
+    usbh_libusb_demo_string(dev_handle, "manufacturer", desc.iManufacturer);
+    usbh_libusb_demo_string(dev_handle, "product", desc.iProduct);
+    usbh_libusb_demo_string(dev_handle, "serial", desc.iSerialNumber);
+
+    ret = libusb_claim_interface(dev_handle, bulk_intf);
+    if (ret < 0) {
+        USB_LOG_RAW("libusb claim interface %u failed: %d\r\n", bulk_intf, ret);
+    } else {
+        ret = usbh_libusb_demo_bulk_sync(dev_handle, bulk_out, bulk_in);
+        if (ret == 0) {
+            ret = usbh_libusb_demo_bulk_async(dev_handle, bulk_out, bulk_in);
+        }
+        libusb_release_interface(dev_handle, bulk_intf);
+    }
+
+    libusb_close(dev_handle);
+    return ret;
+}
+#endif

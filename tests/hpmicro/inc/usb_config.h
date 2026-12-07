@@ -32,7 +32,7 @@
 /* Enable print with color */
 #define CONFIG_USB_PRINTF_COLOR_ENABLE
 
-/* #define CONFIG_USB_DCACHE_ENABLE */
+#define CONFIG_USB_DCACHE_ENABLE
 
 /* data align size when use dma or use dcache */
 #ifdef CONFIG_USB_DCACHE_ENABLE
@@ -189,14 +189,6 @@
 #define CONFIG_USBHOST_PSC_STACKSIZE 2048
 #endif
 
-/* Host application thread configuration */
-#ifndef CONFIG_USBHOST_NET_THREAD_PRIO
-#define CONFIG_USBHOST_NET_THREAD_PRIO 20
-#endif
-#ifndef CONFIG_USBHOST_NET_THREAD_STACKSIZE
-#define CONFIG_USBHOST_NET_THREAD_STACKSIZE 2048
-#endif
-
 /* #define CONFIG_USBHOST_GET_STRING_DESC */
 
 /* #define CONFIG_USBHOST_MSOS_ENABLE */
@@ -219,6 +211,14 @@
 
 #ifndef CONFIG_USBHOST_SERIAL_RX_SIZE
 #define CONFIG_USBHOST_SERIAL_RX_SIZE 2048
+#endif
+
+/* Host application thread configuration */
+#ifndef CONFIG_USBHOST_NET_THREAD_PRIO
+#define CONFIG_USBHOST_NET_THREAD_PRIO 20
+#endif
+#ifndef CONFIG_USBHOST_NET_THREAD_STACKSIZE
+#define CONFIG_USBHOST_NET_THREAD_STACKSIZE 2048
 #endif
 
 /* This parameter affects usb performance, and depends on (TCP_WND)tcp eceive windows size,
@@ -274,6 +274,14 @@
 #endif
 #ifndef CONFIG_USBHOST_BLUETOOTH_RX_SIZE
 #define CONFIG_USBHOST_BLUETOOTH_RX_SIZE 2048
+#endif
+
+#ifndef CONFIG_USBHOST_LIBUSB_STACKSIZE
+#define CONFIG_USBHOST_LIBUSB_STACKSIZE 2048
+#endif
+
+#ifndef CONFIG_USBHOST_LIBUSB_PRIO
+#define CONFIG_USBHOST_LIBUSB_PRIO 10
 #endif
 
 /* ================ USB Device Port Configuration ================*/

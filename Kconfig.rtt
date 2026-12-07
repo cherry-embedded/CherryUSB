@@ -360,6 +360,16 @@ if RT_USING_CHERRYUSB
                 bool "ch32_usbss"
         endchoice
 
+        config RT_CHERRYUSB_HOST_LIBUSB
+            bool "Enable libusb host adapter"
+            select USBHOST_LIBUSB
+            default n
+            help
+              Build the adapter and enable CONFIG_USBHOST_LIBUSB for the host stack.
+
+        config USBHOST_LIBUSB
+            bool
+
         config RT_CHERRYUSB_HOST_CDC_ACM
             bool
             prompt "Enable usb cdc acm driver"
@@ -511,6 +521,16 @@ if RT_USING_CHERRYUSB
             prompt "Set host serial rx max buffer size"
             default 2048
 
+        config USBHOST_LIBUSB_PRIO
+            int
+            prompt "Set LIBUSB thread priority, 0 is the max priority"
+            default 10
+
+        config USBHOST_LIBUSB_STACKSIZE
+            int
+            prompt "Set libusb thread stacksize in bytes"
+            default 2048
+
         config RT_LWIP_PBUF_POOL_BUFSIZE
             int "The size of each pbuf in the pbuf pool"
             range 1500 2000
@@ -522,6 +542,11 @@ if RT_USING_CHERRYUSB
             default "/"
 
         menu "Select USB host template, please select class driver first"
+            config TEST_USBH_LIBUSB
+                bool "demo for test libusb"
+                default n
+                depends on RT_CHERRYUSB_HOST_LIBUSB
+
             config RT_TEST_USBH_SERIAL
                 bool
                 prompt "demo for test seial, cannot enable this demo, you can use rt-thread device api to test"

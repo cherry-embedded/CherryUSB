@@ -193,6 +193,15 @@ if(CONFIG_CHERRYUSB_HOST)
          ${CMAKE_CURRENT_LIST_DIR}/class/hub/usbh_hub.c
     )
 
+    if(CONFIG_CHERRYUSB_HOST_LIBUSB)
+        list(APPEND cherryusb_srcs
+            ${CMAKE_CURRENT_LIST_DIR}/platform/libusb/libusb_descriptor.c
+            ${CMAKE_CURRENT_LIST_DIR}/platform/libusb/libusb_device.c
+            ${CMAKE_CURRENT_LIST_DIR}/platform/libusb/libusb_transfer.c
+        )
+        list(APPEND cherryusb_incs ${CMAKE_CURRENT_LIST_DIR}/platform/libusb)
+    endif()
+
     if(CONFIG_CHERRYUSB_HOST_CDC_ACM)
         list(APPEND cherryusb_srcs ${CMAKE_CURRENT_LIST_DIR}/class/serial/usbh_cdc_acm.c)
     endif()
@@ -407,4 +416,16 @@ if(DEFINED CONFIG_CHERRYUSB_OSAL)
     elseif("${CONFIG_CHERRYUSB_OSAL}" STREQUAL "zephyr")
         list(APPEND cherryusb_srcs ${CMAKE_CURRENT_LIST_DIR}/osal/usb_osal_zephyr.c)
     endif()
+endif()
+
+if(CONFIG_CHERRYUSB_HOST)
+    if(CONFIG_CHERRYUSB_HOST_LIBUSB)
+        list(APPEND cherryusb_defs CONFIG_USBHOST_LIBUSB)
+    endif()
+
+    foreach(usbhost_platform CDC_ECM CDC_RNDIS CDC_NCM ASIX RTL8152)
+        if(CONFIG_CHERRYUSB_HOST_${usbhost_platform})
+            list(APPEND cherryusb_defs CONFIG_USBHOST_PLATFORM_${usbhost_platform})
+        endif()
+    endforeach()
 endif()

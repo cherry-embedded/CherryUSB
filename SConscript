@@ -222,6 +222,12 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     src += Glob('class/hub/usbh_hub.c')
     src += Glob('osal/usb_osal_rtthread.c')
 
+    if GetDepend(['PKG_CHERRYUSB_HOST_LIBUSB']):
+        path += [cwd + '/platform/libusb']
+        src += Glob('platform/libusb/libusb_descriptor.c')
+        src += Glob('platform/libusb/libusb_device.c')
+        src += Glob('platform/libusb/libusb_transfer.c')
+
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_BL']):
         src += Glob('port/ehci/usb_hc_ehci.c')
         src += Glob('port/bouffalolab/usb_glue_bouffalo.c')

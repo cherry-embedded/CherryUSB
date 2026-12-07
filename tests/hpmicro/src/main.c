@@ -28,6 +28,7 @@
 #define CONFIG_TEST_USBH_SERIAL
 #define CONFIG_TEST_USBH_HID
 #define CONFIG_TEST_USBH_MSC
+#define CONFIG_TEST_USBH_LIBUSB
 
 #include "demo/usb_host.c"
 
@@ -322,3 +323,19 @@ int stack(int argc, const char **argv)
     return 0;
 }
 CSH_CMD_EXPORT(stack, show minimum free stack bytes for each task);
+
+int test_libusb(int argc, const char **argv)
+{
+    if (argc < 6) {
+        printf("Usage: test_libusb vid pid intf bulkout bulkin\n");
+        return -1;
+    }
+
+    usbh_libusb_demo(strtol(argv[1], NULL, 16),
+                     strtol(argv[2], NULL, 16),
+                     strtol(argv[3], NULL, 16),
+                     strtol(argv[4], NULL, 16),
+                     strtol(argv[5], NULL, 16));
+    return 0;
+}
+CSH_CMD_EXPORT(test_libusb, );
