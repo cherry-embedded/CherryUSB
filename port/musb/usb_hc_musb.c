@@ -198,11 +198,15 @@ static void musb_fifo_flush(struct usbh_bus *bus, uint8_t ep)
             HWREGB(USB_TXCSRH_BASE(ep_idx)) |= USB_CSRH0_FLUSH;
     } else {
         if (ep & 0x80) {
-            if (HWREGB(USB_RXCSRL_BASE(ep_idx)) & USB_RXCSRL1_RXRDY)
+            HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_REQPKT;
+            if (HWREGB(USB_RXCSRL_BASE(ep_idx)) & USB_RXCSRL1_RXRDY) {
                 HWREGB(USB_RXCSRL_BASE(ep_idx)) |= USB_RXCSRL1_FLUSH;
+            }
         } else {
-            if (HWREGB(USB_TXCSRL_BASE(ep_idx)) & USB_TXCSRL1_TXRDY)
+            if (HWREGB(USB_TXCSRL_BASE(ep_idx)) & (USB_TXCSRL1_TXRDY | USB_TXCSRL1_FIFONE)) {
                 HWREGB(USB_TXCSRL_BASE(ep_idx)) |= USB_TXCSRL1_FLUSH;
+            }
+            HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_TXCSRL1_TXRDY;
         }
     }
 }
@@ -350,6 +354,17 @@ static void musb_control_urb_init(struct usbh_bus *bus, uint8_t chidx, struct us
     HWREGB(USB_TXCSRL_BASE(chidx)) = USB_CSRL0_TXRDY | USB_CSRL0_SETUP;
 }
 
+static void musb_set_data_toggle(struct usbh_bus *bus, uint8_t chidx, const struct usbh_endpoint *ep)
+{
+    if (ep->ep_desc.bEndpointAddress & 0x80) {
+        HWREGB(USB_RXCSRH_BASE(chidx)) = (HWREGB(USB_RXCSRH_BASE(chidx)) & ~USB_RXCSRH1_DT) |
+                                         USB_RXCSRH1_DTWE | (ep->data_toggle ? USB_RXCSRH1_DT : 0);
+    } else {
+        HWREGB(USB_TXCSRH_BASE(chidx)) = (HWREGB(USB_TXCSRH_BASE(chidx)) & ~USB_TXCSRH1_DT) |
+                                         USB_TXCSRH1_DTWE | (ep->data_toggle ? USB_TXCSRH1_DT : 0);
+    }
+}
+
 static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
 {
     uint8_t speed = USB_TXTYPE1_SPEED_FULL;
@@ -379,6 +394,7 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         HWREGB(USB_RXHUBPORT_BASE(chidx)) = 0;
 #endif
         HWREGB(USB_TXCSRH_BASE(chidx)) &= ~USB_TXCSRH1_MODE;
+        musb_set_data_toggle(bus, chidx, urb->ep);
         HWREGB(USB_RXCSRL_BASE(chidx)) = USB_RXCSRL1_REQPKT;
 
         HWREGH(USB_BASE + MUSB_RXIE_OFFSET) |= (1 << chidx);
@@ -403,6 +419,7 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
 
         musb_write_packet(bus, chidx, buffer, buflen);
         HWREGB(USB_TXCSRH_BASE(chidx)) |= USB_TXCSRH1_MODE;
+        musb_set_data_toggle(bus, chidx, urb->ep);
         HWREGB(USB_TXCSRL_BASE(chidx)) = USB_TXCSRL1_TXRDY;
 
         HWREGH(USB_BASE + MUSB_TXIE_OFFSET) |= (1 << chidx);
@@ -438,6 +455,7 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         HWREGB(USB_RXHUBPORT_BASE(chidx)) = 0;
 #endif
         HWREGB(USB_TXCSRH_BASE(chidx)) &= ~USB_TXCSRH1_MODE;
+        musb_set_data_toggle(bus, chidx, urb->ep);
         HWREGB(USB_RXCSRL_BASE(chidx)) = USB_RXCSRL1_REQPKT;
 
         HWREGH(USB_BASE + MUSB_RXIE_OFFSET) |= (1 << chidx);
@@ -462,6 +480,7 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
 
         musb_write_packet(bus, chidx, buffer, buflen);
         HWREGB(USB_TXCSRH_BASE(chidx)) |= USB_TXCSRH1_MODE;
+        musb_set_data_toggle(bus, chidx, urb->ep);
         HWREGB(USB_TXCSRL_BASE(chidx)) = USB_TXCSRL1_TXRDY;
 
         HWREGH(USB_BASE + MUSB_TXIE_OFFSET) |= (1 << chidx);
@@ -587,6 +606,22 @@ static void musb_pipe_free(struct musb_pipe *pipe)
     usb_osal_leave_critical_section(flags);
 }
 
+static void musb_save_data_toggle(struct usbh_urb *urb, uint8_t chidx)
+{
+    struct usbh_bus *bus = urb->hport->bus;
+    uint8_t ep_addr = urb->ep->ep_desc.bEndpointAddress;
+    uint8_t ep_type = USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes);
+
+    if (ep_type == USB_ENDPOINT_TYPE_BULK || ep_type == USB_ENDPOINT_TYPE_INTERRUPT) {
+        /* Packets completed before an error or cancellation still advance the toggle. */
+        if (ep_addr & 0x80) {
+            urb->ep->data_toggle = (HWREGB(USB_RXCSRH_BASE(chidx)) & USB_RXCSRH1_DT) != 0;
+        } else {
+            urb->ep->data_toggle = (HWREGB(USB_TXCSRH_BASE(chidx)) & USB_TXCSRH1_DT) != 0;
+        }
+    }
+}
+
 static void musb_urb_waitup(struct usbh_urb *urb)
 {
     struct musb_pipe *pipe;
@@ -595,6 +630,8 @@ static void musb_urb_waitup(struct usbh_urb *urb)
     if (!pipe) {
         return;
     }
+
+    musb_save_data_toggle(urb, pipe->chidx);
 
     if (urb->timeout) {
         urb->timeout = 0;
@@ -961,18 +998,16 @@ int usbh_kill_urb(struct usbh_urb *urb)
         if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
             HWREGH(USB_BASE + MUSB_RXIE_OFFSET) &= ~(1 << pipe->chidx);
             HWREGH(USB_BASE + MUSB_RXIS_OFFSET) = (1 << pipe->chidx);
-
-            musb_fifo_flush(bus, pipe->chidx | 0x80);
         } else {
             HWREGH(USB_BASE + MUSB_TXIE_OFFSET) &= ~(1 << pipe->chidx);
             HWREGH(USB_BASE + MUSB_TXIS_OFFSET) = (1 << pipe->chidx);
-
-            musb_fifo_flush(bus, pipe->chidx);
         }
 
+        musb_fifo_flush(bus, pipe->chidx | (urb->ep->ep_desc.bEndpointAddress & 0x80));
         urb->errorcode = -USB_ERR_SHUTDOWN;
-
-        if (!pipe->is_timeout) {
+        if (pipe->is_timeout) {
+            musb_save_data_toggle(urb, pipe->chidx);
+        } else {
             musb_urb_waitup(urb);
         }
     }
@@ -1177,6 +1212,9 @@ void USBH_IRQHandler(uint8_t busid)
             musb_set_active_ep(bus, ep_idx);
 
             ep_csrl_status = HWREGB(USB_TXCSRL_BASE(ep_idx));
+            if (ep_csrl_status & (USB_TXCSRL1_ERROR | USB_TXCSRL1_NAKTO | USB_TXCSRL1_STALLED)) {
+                musb_fifo_flush(bus, ep_idx);
+            }
 
             if (ep_csrl_status & USB_TXCSRL1_ERROR) {
                 HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_TXCSRL1_ERROR;
@@ -1230,6 +1268,9 @@ void USBH_IRQHandler(uint8_t busid)
 
             ep_csrl_status = HWREGB(USB_RXCSRL_BASE(ep_idx));
             //ep_csrh_status = HWREGB(USB_BASE + USB_RXCSRH_BASE(ep_idx)); // todo:for iso transfer
+            if (ep_csrl_status & (USB_RXCSRL1_ERROR | USB_RXCSRL1_NAKTO | USB_RXCSRL1_STALLED)) {
+                musb_fifo_flush(bus, ep_idx | 0x80);
+            }
 
             if (ep_csrl_status & USB_RXCSRL1_ERROR) {
                 HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_ERROR;

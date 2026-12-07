@@ -39,7 +39,6 @@ struct usbh_urb {
     void *hcpriv;
     struct usbh_hubport *hport;
     struct usbh_endpoint *ep;
-    uint8_t data_toggle;
     uint32_t interval;
     struct usb_setup_packet *setup;
     uint8_t *transfer_buffer;

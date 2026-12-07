@@ -537,7 +537,7 @@ static void ehci_bulk_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8
     /* update qh first qtd */
     qh->hw.curr_qtd = EHCI_PTR2ADDR(first_qtd);
     qh->hw.overlay.next_qtd = EHCI_PTR2ADDR(first_qtd);
-    qh->hw.overlay.token = urb->data_toggle ? QTD_TOKEN_TOGGLE : 0;
+    qh->hw.overlay.token = urb->ep->data_toggle ? QTD_TOKEN_TOGGLE : 0;
 
     if (!qh->urb) {
         qh->urb = urb;
@@ -623,7 +623,7 @@ static void ehci_intr_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8
     /* update qh first qtd */
     qh->hw.curr_qtd = EHCI_PTR2ADDR(first_qtd);
     qh->hw.overlay.next_qtd = EHCI_PTR2ADDR(first_qtd);
-    qh->hw.overlay.token = urb->data_toggle ? QTD_TOKEN_TOGGLE : 0;
+    qh->hw.overlay.token = urb->ep->data_toggle ? QTD_TOKEN_TOGGLE : 0;
 
     if (!qh->urb) {
         qh->urb = urb;
@@ -727,19 +727,19 @@ static void ehci_check_qh(struct usbh_bus *bus, struct ehci_qh_hw *qhead, struct
 #if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
     usb_dcache_invalidate((uintptr_t)&qh->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
 #endif
-    urb->data_toggle = (qh->hw.overlay.token & QTD_TOKEN_TOGGLE) != 0;
+    urb->ep->data_toggle = (qh->hw.overlay.token & QTD_TOKEN_TOGGLE) != 0;
 
     if ((token & QTD_TOKEN_STATUS_ERRORS) == 0) {
         urb->errorcode = 0;
     } else {
         if (token & QTD_TOKEN_STATUS_BABBLE) {
             urb->errorcode = -USB_ERR_BABBLE;
-            urb->data_toggle = 0;
+            urb->ep->data_toggle = 0;
         } else if (token & (QTD_TOKEN_STATUS_DBERR | QTD_TOKEN_STATUS_XACTERR)) {
             urb->errorcode = -USB_ERR_IO;
         } else if (token & QTD_TOKEN_STATUS_HALTED) {
             urb->errorcode = -USB_ERR_STALL;
-            urb->data_toggle = 0;
+            urb->ep->data_toggle = 0;
         }
     }
 

@@ -270,7 +270,7 @@ static usbhs_xfer_t **usbhs_xfer_process(struct usbh_bus *bus, usbhs_xfer_t **la
 
                     case USB_EP0_STATE_DATA:
                         xfer->token = urb->setup->bmRequestType & 0x80 ? USB_PID_IN : USB_PID_OUT;
-                        xfer->toggle = urb->data_toggle;
+                        xfer->toggle = urb->ep->data_toggle;
                         xfer->length = MIN(urb->transfer_buffer_length - (urb->actual_length - sizeof(struct usb_setup_packet)),
                                            USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
                         xfer->buffer = urb->transfer_buffer + urb->actual_length - sizeof(struct usb_setup_packet);
@@ -291,7 +291,9 @@ static usbhs_xfer_t **usbhs_xfer_process(struct usbh_bus *bus, usbhs_xfer_t **la
                 pipe->tick = g_usbhs_hcd[bus->hcd.hcd_id].tick;
                 xfer->endp = USB_EP_GET_IDX(urb->ep->ep_desc.bEndpointAddress);
                 xfer->token = USB_EP_GET_DIR(urb->ep->ep_desc.bEndpointAddress) ? USB_PID_IN : USB_PID_OUT;
-                xfer->toggle = urb->data_toggle;
+                if (type != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+                    xfer->toggle = urb->ep->data_toggle;
+                }
                 xfer->length = MIN(urb->transfer_buffer_length - urb->actual_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
                 xfer->buffer = urb->transfer_buffer + urb->actual_length;
 
@@ -453,21 +455,24 @@ static void usbhs_transfer_complete(struct usbh_bus *bus, uint8_t recv_pid, size
         urb->actual_length += len;
 
         if (xfer->endp != 0) {
-            urb->data_toggle ^= ENDP_TOG_DATA1;
+            xfer->toggle ^= ENDP_TOG_DATA1;
+            if (pipe->type != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+                urb->ep->data_toggle = xfer->toggle;
+            }
             if (len < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize) || urb->actual_length >= urb->transfer_buffer_length) {
                 urb->errorcode = 0;
                 goto end;
             }
         } else if (pipe->ep0_state == USB_EP0_STATE_SETUP) {
-            urb->data_toggle = ENDP_TOG_DATA1;
+            urb->ep->data_toggle = ENDP_TOG_DATA1;
             pipe->ep0_state = urb->transfer_buffer_length ? USB_EP0_STATE_DATA : USB_EP0_STATE_STATUS;
         } else if (pipe->ep0_state == USB_EP0_STATE_DATA) {
             if (len < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize) ||
                 (urb->actual_length - sizeof(struct usb_setup_packet)) >= urb->transfer_buffer_length) {
-                urb->data_toggle = ENDP_TOG_DATA1;
+                urb->ep->data_toggle = ENDP_TOG_DATA1;
                 pipe->ep0_state = USB_EP0_STATE_STATUS;
             } else {
-                urb->data_toggle ^= ENDP_TOG_DATA1;
+                urb->ep->data_toggle ^= ENDP_TOG_DATA1;
             }
         } else {
             urb->errorcode = 0;

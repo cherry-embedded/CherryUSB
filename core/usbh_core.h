@@ -119,6 +119,7 @@ struct usbh_class_driver {
 struct usbh_endpoint {
     struct usb_endpoint_descriptor ep_desc;
     usb_dlist_t urb_list;
+    uint8_t data_toggle;
 };
 
 struct usbh_interface_altsetting {

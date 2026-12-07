@@ -731,6 +731,41 @@ int usbh_deinitialize(uint8_t busid)
     return 0;
 }
 
+static void usbh_reset_data_toggle(struct usbh_hubport *hport, const struct usb_setup_packet *setup)
+{
+    uint8_t first_intf = 0;
+    uint8_t intf_count = hport->config.config_desc.bNumInterfaces;
+    bool clear_halt = false;
+
+    if (setup->bmRequestType == (USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT) &&
+        setup->bRequest == USB_REQUEST_CLEAR_FEATURE && setup->wValue == USB_FEATURE_ENDPOINT_HALT) {
+        clear_halt = true;
+    } else if (setup->bmRequestType == (USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_INTERFACE) &&
+               setup->bRequest == USB_REQUEST_SET_INTERFACE && setup->wIndex < intf_count) {
+        first_intf = (uint8_t)setup->wIndex;
+        intf_count = first_intf + 1;
+    } else if (setup->bmRequestType != (USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE) ||
+               setup->bRequest != USB_REQUEST_SET_CONFIGURATION) {
+        return;
+    }
+
+    for (uint8_t i = first_intf; i < intf_count; i++) {
+        struct usbh_interface *intf = &hport->config.intf[i];
+
+        for (uint8_t j = 0; j < CONFIG_USBHOST_MAX_INTF_ALTSETTINGS; j++) {
+            struct usbh_interface_altsetting *altsetting = &intf->altsetting[j];
+
+            for (uint8_t k = 0; k < altsetting->intf_desc.bNumEndpoints; k++) {
+                struct usbh_endpoint *ep = &altsetting->ep[k];
+
+                if (!clear_halt || ep->ep_desc.bEndpointAddress == setup->wIndex) {
+                    ep->data_toggle = 0;
+                }
+            }
+        }
+    }
+}
+
 int usbh_control_transfer(struct usbh_hubport *hport, struct usb_setup_packet *setup, uint8_t *buffer)
 {
     struct usbh_urb *urb;
@@ -761,6 +796,7 @@ resubmit:
             ret = -USB_ERR_IO;
         } else {
             ret -= (int)sizeof(struct usb_setup_packet);
+            usbh_reset_data_toggle(hport, hport->setup);
         }
     }
 

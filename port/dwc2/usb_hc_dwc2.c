@@ -618,7 +618,7 @@ static void dwc2_control_urb_init(struct usbh_bus *bus, uint8_t chidx, struct us
             datalen = buflen;
         }
 
-        if (urb->data_toggle == 0) {
+        if (urb->ep->data_toggle == 0) {
             data_pid = HC_PID_DATA0;
         } else {
             data_pid = HC_PID_DATA1;
@@ -721,7 +721,7 @@ static void dwc2_bulk_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct 
                    USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
                    USB_GET_MULT(urb->ep->ep_desc.wMaxPacketSize) + 1,
                    urb->hport->speed);
-    dwc2_chan_transfer(bus, chidx, urb->ep->ep_desc.bEndpointAddress, buffer, chan->xferlen, chan->num_packets, urb->data_toggle == 0 ? HC_PID_DATA0 : HC_PID_DATA1);
+    dwc2_chan_transfer(bus, chidx, urb->ep->ep_desc.bEndpointAddress, buffer, chan->xferlen, chan->num_packets, urb->ep->data_toggle == 0 ? HC_PID_DATA0 : HC_PID_DATA1);
 }
 
 static void dwc2_intr_urb_enqueue(struct usbh_bus *bus, struct dwc2_chan *chan)
@@ -1300,9 +1300,9 @@ static void dwc2_inchan_irq_handler(struct usbh_bus *bus, uint8_t ch_num)
             urb->transfer_buffer_length -= count;
 
             if (data_toggle == HC_PID_DATA0) {
-                urb->data_toggle = 0;
+                urb->ep->data_toggle = 0;
             } else {
-                urb->data_toggle = 1;
+                urb->ep->data_toggle = 1;
             }
 
             if (chan->do_csplit) {
@@ -1463,9 +1463,9 @@ static void dwc2_outchan_irq_handler(struct usbh_bus *bus, uint8_t ch_num)
             }
 
             if (data_toggle == HC_PID_DATA0) {
-                urb->data_toggle = 0;
+                urb->ep->data_toggle = 0;
             } else {
-                urb->data_toggle = 1;
+                urb->ep->data_toggle = 1;
             }
 
             if (chan->do_csplit) {

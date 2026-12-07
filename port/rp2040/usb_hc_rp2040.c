@@ -154,7 +154,7 @@ static inline uint32_t usb_buf_ctrl_fill(struct usbh_bus *bus, uint8_t chidx, ui
     urb->transfer_buffer_length -= len;
 
     buf_ctrl = len | USB_BUF_CTRL_AVAIL;
-    buf_ctrl |= urb->data_toggle ? USB_BUF_CTRL_DATA1_PID : USB_BUF_CTRL_DATA0_PID;
+    buf_ctrl |= urb->ep->data_toggle ? USB_BUF_CTRL_DATA1_PID : USB_BUF_CTRL_DATA0_PID;
 
     if (USB_EP_DIR_IS_OUT(ep_addr)) {
         /*!< Need to copy the data from the user buffer to the usb memory */
@@ -201,7 +201,7 @@ static void usb_start_transfer(struct usbh_bus *bus, uint8_t chidx, uint8_t ep_a
     buf_ctrl = usb_buf_ctrl_fill(bus, chidx, ep_addr, 0);
 
     if (urb->transfer_buffer_length && (ep_addr & 0x0f) == 0x00) {
-        urb->data_toggle ^= 1;
+        urb->ep->data_toggle ^= 1;
         buf_ctrl |= usb_buf_ctrl_fill(bus, chidx, ep_addr, 1);
 
         // Set endpoint control double buffered bit if needed
@@ -249,7 +249,7 @@ static void rp2040_control_urb_init(struct usbh_bus *bus, uint8_t chidx, struct 
 
     if (pipe->ep0_state == USB_EP0_STATE_SETUP) /* fill setup */
     {
-        pipe->urb->data_toggle = 1;
+        pipe->urb->ep->data_toggle = 1;
         memcpy((uint8_t *)usbh_dpram->setup_packet, (uint8_t *)setup, 8);
         rp2040_init_endpoint(bus, chidx, urb->hport->dev_addr, 0x00, USB_ENDPOINT_TYPE_CONTROL, 0, urb->hport->speed);
         rp2040_control_transfer_start(false, true, urb->hport->speed);
@@ -265,13 +265,13 @@ static void rp2040_control_urb_init(struct usbh_bus *bus, uint8_t chidx, struct 
         rp2040_control_transfer_start(false, false, urb->hport->speed);
     } else if (pipe->ep0_state == USB_EP0_STATE_IN_STATUS) /* fill in status */
     {
-        urb->data_toggle = 1;
+        urb->ep->data_toggle = 1;
         rp2040_init_endpoint(bus, chidx, urb->hport->dev_addr, 0x80, USB_ENDPOINT_TYPE_CONTROL, 0, urb->hport->speed);
         usb_start_transfer(bus, chidx, 0x80);
         rp2040_control_transfer_start(true, false, urb->hport->speed);
     } else if (pipe->ep0_state == USB_EP0_STATE_OUT_STATUS) /* fill out status */
     {
-        urb->data_toggle = 1;
+        urb->ep->data_toggle = 1;
         rp2040_init_endpoint(bus, chidx, urb->hport->dev_addr, 0x00, USB_ENDPOINT_TYPE_CONTROL, 0, urb->hport->speed);
         usb_start_transfer(bus, chidx, 0x00);
         rp2040_control_transfer_start(false, false, urb->hport->speed);
@@ -675,7 +675,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                     pipe->ep0_state = USB_EP0_STATE_OUT_STATUS;
                     rp2040_control_urb_init(bus, 0, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
                 } else {
-                    urb->data_toggle ^= 1;
+                    urb->ep->data_toggle ^= 1;
                     usb_start_transfer(bus, 0, 0x80);
                 }
                 break;
@@ -690,7 +690,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                     pipe->ep0_state = USB_EP0_STATE_IN_STATUS;
                     rp2040_control_urb_init(bus, 0, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
                 } else {
-                    urb->data_toggle ^= 1;
+                    urb->ep->data_toggle ^= 1;
                     usb_start_transfer(bus, 0, 0x00);
                 }
                 break;
@@ -724,7 +724,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                     urb->transfer_buffer += size;
                     urb->actual_length += size;
 
-                    urb->data_toggle ^= 1;
+                    urb->ep->data_toggle ^= 1;
                     if (size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize) || urb->transfer_buffer_length == 0) {
                         urb->errorcode = 0;
                         rp2040_urb_waitup(urb);
@@ -732,7 +732,7 @@ static void rp2040_handle_buffer_status(struct usbh_bus *bus)
                         usb_start_transfer(bus, i, urb->ep->ep_desc.bEndpointAddress);
                     }
                 } else { //OUT
-                    urb->data_toggle ^= 1;
+                    urb->ep->data_toggle ^= 1;
 
                     urb->actual_length += *pipe->buffer_control & USB_BUF_CTRL_LEN_MASK;
 
