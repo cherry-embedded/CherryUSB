@@ -825,6 +825,58 @@ int usbh_set_interface(struct usbh_hubport *hport, uint8_t intf, uint8_t altsett
     return usbh_control_transfer(hport, &setup, NULL);
 }
 
+int usbh_endpoint_set_halt(struct usbh_hubport *hport, uint8_t ep_addr)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT;
+    setup.bRequest = USB_REQUEST_SET_FEATURE;
+    setup.wValue = USB_FEATURE_ENDPOINT_HALT;
+    setup.wIndex = ep_addr;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_endpoint_clear_halt(struct usbh_hubport *hport, uint8_t ep_addr)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT;
+    setup.bRequest = USB_REQUEST_CLEAR_FEATURE;
+    setup.wValue = USB_FEATURE_ENDPOINT_HALT;
+    setup.wIndex = ep_addr;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_device_set_feature(struct usbh_hubport *hport, uint16_t feature)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_SET_FEATURE;
+    setup.wValue = feature;
+    setup.wIndex = 0;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_device_clear_feature(struct usbh_hubport *hport, uint16_t feature)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_CLEAR_FEATURE;
+    setup.wValue = feature;
+    setup.wIndex = 0;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
 static void *usbh_list_all_interface_name(struct usbh_hub *hub, const char *devname)
 {
     struct usbh_hubport *hport;

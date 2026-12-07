@@ -319,6 +319,54 @@ int usbh_get_string_desc(struct usbh_hubport *hport, uint8_t index, uint8_t *out
  */
 int usbh_set_interface(struct usbh_hubport *hport, uint8_t intf, uint8_t altsetting);
 
+/**
+ * @brief Sets the halt feature for a USB endpoint on a specific hub port.
+ *
+ * This function is responsible for setting the halt feature of the
+ * specified USB endpoint on the USB device connected to the given hub port.
+ *
+ * @param hport Pointer to the USB hub port structure.
+ * @param ep_addr Endpoint address to set the halt feature for.
+ * @return On success will return 0, and others indicate fail.
+ */
+int usbh_endpoint_set_halt(struct usbh_hubport *hport, uint8_t ep_addr);
+
+/**
+ * @brief Clears the halt feature for a USB endpoint on a specific hub port.
+ *
+ * This function is responsible for clearing the halt feature of the
+ * specified USB endpoint on the USB device connected to the given hub port.
+ *
+ * @param hport Pointer to the USB hub port structure.
+ * @param ep_addr Endpoint address to clear the halt feature for.
+ * @return On success will return 0, and others indicate fail.
+ */
+int usbh_endpoint_clear_halt(struct usbh_hubport *hport, uint8_t ep_addr);
+
+/**
+ * @brief Sets a feature for a USB device on a specific hub port.
+ *
+ * This function is responsible for setting a specific feature of the
+ * USB device connected to the given hub port.
+ *
+ * @param hport Pointer to the USB hub port structure.
+ * @param feature Feature selector to set for the device.
+ * @return On success will return 0, and others indicate fail.
+ */
+int usbh_device_set_feature(struct usbh_hubport *hport, uint16_t feature);
+
+/**
+ * @brief Clears a feature for a USB device on a specific hub port.
+ *
+ * This function is responsible for clearing a specific feature of the
+ * USB device connected to the given hub port.
+ *
+ * @param hport Pointer to the USB hub port structure.
+ * @param feature Feature selector to clear for the device.
+ * @return On success will return 0, and others indicate fail.
+ */
+int usbh_device_clear_feature(struct usbh_hubport *hport, uint16_t feature);
+
 #if defined(CONFIG_USBHOST_MULT_HC)
 void usbh_register_hc_driver(uint8_t busid, const struct usbh_hc_driver *driver);
 #endif
