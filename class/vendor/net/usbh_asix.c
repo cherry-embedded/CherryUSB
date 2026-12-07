@@ -675,8 +675,8 @@ static int usbh_asix_connect(struct usbh_hubport *hport, uint8_t intf)
         goto errout;
     }
 
-    asix_class->thread = usb_osal_thread_create("usbh_asix", CONFIG_USBHOST_NET_THREAD_STACKSIZE,
-                                                CONFIG_USBHOST_NET_THREAD_PRIO, usbh_asix_thread, NULL);
+    asix_class->thread = usb_osal_thread_create("usbh_asix", CONFIG_USBHOST_NET_STACKSIZE,
+                                                CONFIG_USBHOST_NET_PRIO, usbh_asix_thread, NULL);
     if (asix_class->thread == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;

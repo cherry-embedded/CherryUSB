@@ -256,8 +256,8 @@ get_mac:
         goto errout;
     }
 
-    cdc_ncm_class->thread = usb_osal_thread_create("usbh_cdc_ncm", CONFIG_USBHOST_NET_THREAD_STACKSIZE,
-                                                   CONFIG_USBHOST_NET_THREAD_PRIO, usbh_cdc_ncm_thread, NULL);
+    cdc_ncm_class->thread = usb_osal_thread_create("usbh_cdc_ncm", CONFIG_USBHOST_NET_STACKSIZE,
+                                                   CONFIG_USBHOST_NET_PRIO, usbh_cdc_ncm_thread, NULL);
     if (cdc_ncm_class->thread == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;

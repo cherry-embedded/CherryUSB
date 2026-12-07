@@ -184,9 +184,9 @@ static const struct dwc2_user_params param_n32h47x_48x = {
      * CherryUSB only sets GUSBCFG.PHYIF16 when this field == 16. */
     .phy_utmi_width = 8,
 
-    /* Slave mode vs DMA mode; controlled by CONFIG_USB_DWC2_DMA_ENABLE.
+    /* Slave mode vs DMA mode; controlled by CONFIG_USB_DWC2_DEV_DMA_ENABLE.
      * DMA mode frees the CPU from FIFO polling but requires aligned buffers. */
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -477,7 +477,7 @@ static const struct dwc2_user_params param_n32h49x = {
      * USB_CoreInit() in usbhs_core.c explicitly clears PHYIF. */
     .phy_utmi_width = 8,
 
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -893,7 +893,7 @@ static const struct dwc2_user_params param_n32h7xx = {
      * GCFG.PHYIF: 0 = 8-bit bus, 1 = 16-bit bus. */
     .phy_utmi_width = 16,
 
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,

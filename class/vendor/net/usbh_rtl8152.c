@@ -2142,8 +2142,8 @@ static int usbh_rtl8152_connect(struct usbh_hubport *hport, uint8_t intf)
         goto errout;
     }
 
-    rtl8152_class->thread = usb_osal_thread_create("usbh_rtl8152", CONFIG_USBHOST_NET_THREAD_STACKSIZE,
-                                                   CONFIG_USBHOST_NET_THREAD_PRIO, usbh_rtl8152_thread, NULL);
+    rtl8152_class->thread = usb_osal_thread_create("usbh_rtl8152", CONFIG_USBHOST_NET_STACKSIZE,
+                                                   CONFIG_USBHOST_NET_PRIO, usbh_rtl8152_thread, NULL);
     if (rtl8152_class->thread == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;

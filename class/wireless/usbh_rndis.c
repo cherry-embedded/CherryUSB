@@ -600,8 +600,8 @@ static int usbh_rndis_connect(struct usbh_hubport *hport, uint8_t intf)
         goto errout;
     }
 
-    rndis_class->thread = usb_osal_thread_create("usbh_rndis", CONFIG_USBHOST_NET_THREAD_STACKSIZE,
-                                                 CONFIG_USBHOST_NET_THREAD_PRIO, usbh_rndis_thread, NULL);
+    rndis_class->thread = usb_osal_thread_create("usbh_rndis", CONFIG_USBHOST_NET_STACKSIZE,
+                                                 CONFIG_USBHOST_NET_PRIO, usbh_rndis_thread, NULL);
     if (rndis_class->thread == NULL) {
         ret = -USB_ERR_NOMEM;
         goto errout;

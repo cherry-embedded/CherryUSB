@@ -221,11 +221,11 @@
 #endif
 
 /* Host net thread configuration */
-#ifndef CONFIG_USBHOST_NET_THREAD_PRIO
-#define CONFIG_USBHOST_NET_THREAD_PRIO 20
+#ifndef CONFIG_USBHOST_NET_PRIO
+#define CONFIG_USBHOST_NET_PRIO 20
 #endif
-#ifndef CONFIG_USBHOST_NET_THREAD_STACKSIZE
-#define CONFIG_USBHOST_NET_THREAD_STACKSIZE 2048
+#ifndef CONFIG_USBHOST_NET_STACKSIZE
+#define CONFIG_USBHOST_NET_STACKSIZE 2048
 #endif
 
 /* This parameter affects usb performance, and depends on (TCP_WND)tcp eceive windows size,
@@ -306,7 +306,7 @@
 /* enable dwc2 buffer dma mode for device
  * in xxx32 chips, only pb14/pb15 can support dma mode, pa11/pa12 is not supported(only a few supports, but we ignore them)
 */
-// #define CONFIG_USB_DWC2_DMA_ENABLE
+// #define CONFIG_USB_DWC2_DEV_DMA_ENABLE
 
 /* enable dwc2 device descriptor dma mode */
 // #define CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE
