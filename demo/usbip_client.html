@@ -1,0 +1,242 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>USB/IP client &mdash; CherryUSB 1.6.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=80d5e7a1" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d6a008b6"></script>
+      <script src="../_static/doctools.js?v=9a2dae69"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="USB/IP server" href="usbip_server.html" />
+    <link rel="prev" title="libusb 主机例程" href="usbh_libusb.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            CherryUSB
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">快速上手</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/start.html">入门必看</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/demo.html">基于现有 demo 快速验证</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/transplant.html">芯片通用移植指南</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/rtthread.html">基于 RT-Thread 软件包开发指南</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/q%26a.html">Q &amp; A</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/opensource.html">基于 CherryUSB 的开源项目</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quick_start/usb_speed.html">USB 极限速度测试</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">USB 基本知识点</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../usb/usb2.0_basic.html">USB 基本概念(2.0 为主)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usb/usb3.0_basic.html">USB 基本概念(3.0 为主)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usb/usb_desc.html">USB 描述符</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usb/usb_request.html">USB 设备请求</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usb/usb_enum.html">USB 枚举</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usb/usb_ext.html">USB 知识点拓展</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API 手册</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/api_device.html">设备协议栈</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api/api_host.html">主机协议栈</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api/api_port.html">主从驱动</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api/api_config.html">USB CONFIG 说明</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api/api_libusb.html">libusb 适配层</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Class 指南</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../class/class_cdc.html">CDC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../class/class_hid.html">HID</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../class/class_msc.html">MSC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../class/class_audio.html">UAC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../class/class_video.html">UVC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../class/winusb.html">WINUSB</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">例程</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="usbd_cdc_acm.html">CDC ACM Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_hid.html">HID Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_msc.html">MSC Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_audiov1.html">AudioV1 Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_audiov2.html">AudioV2 Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_video.html">USB Video Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_winusb.html">WinUSB Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_webusb.html">WebUSB Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_rndis.html">CDC RNDIS Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_ecm.html">CDC ECM Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_adb.html">ADB Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_mtp.html">MTP Device</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_serial.html">Serial Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_hid.html">HID Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_msc.html">MSC Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_net.html">Network Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_bluetooth.html">BTBLE Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_wifi.html">WIFI Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_audio.html">Audio Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_video.html">Video Host</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usb_otg.html">USB OTG</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbd_vendor.html">Vendor Device 驱动编写</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_vendor.html">Vendor Host 驱动编写</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usbh_libusb.html">libusb 主机例程</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">USB/IP client</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#id1">构建</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id2">串口测试</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="usbip_server.html">USB/IP server</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">USBIP 介绍</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/ohci.html">OHCI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/ehci.html">EHCI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/xhci.html">XHCI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/chipidea.html">CHIPIDEA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/dwc2.html">DWC2</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/musb.html">MUSB</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/fotg210.html">FOTG210</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/cdns2.html">CDNS2</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/cdns3.html">CDNS3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usbip/dwc3.html">DWC3</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">工具使用</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../tools/index.html">chryusb_configurator</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tools/index.html#usb-protocol-suite">力科 USB Protocol Suite</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tools/index.html#wireshark">Wireshark</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tools/index.html#audacity">Audacity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Release Notes</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../version.html">版本说明</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../migration.html">部分改动迁移指南</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">性能展示</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../show/index.html">性能展示</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">商业支持</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../support/index.html">商业支持</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">安全公告</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../security.html">安全公告与 CVE 目录</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">CherryUSB</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">USB/IP client</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/demo/usbip_client.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="usb-ip-client">
+<h1>USB/IP client<a class="headerlink" href="#usb-ip-client" title="Link to this heading"></a></h1>
+<p>本工程使用 CherryUSB Host 连接运行 <code class="docutils literal notranslate"><span class="pre">usbipd</span></code> 的 Linux 主机导出的设备。客户端通过 lwIP TCP socket 连接服务端，支持 Control、Bulk 和 Interrupt 传输。</p>
+<section id="id1">
+<h2>构建<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
+<p>在 <code class="docutils literal notranslate"><span class="pre">tests/usbip_client</span></code> 目录运行。</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-GNinja<span class="w"> </span>-DBOARD<span class="o">=</span>hpm6800evk<span class="w"> </span>-DHPM_BUILD_TYPE<span class="o">=</span>flash_sdram_xip<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>debug<span class="p">;</span>cmake<span class="w"> </span>--build<span class="w"> </span>build
+</pre></div>
+</div>
+<p>烧录 <code class="docutils literal notranslate"><span class="pre">build/output/demo.bin</span></code>，打开板载 console UART，波特率 <strong>115200</strong>。默认 IPv4 为 <code class="docutils literal notranslate"><span class="pre">192.168.100.10/24</span></code>，网关为 <code class="docutils literal notranslate"><span class="pre">192.168.100.1</span></code>。可在 CMake 配置中指定 <code class="docutils literal notranslate"><span class="pre">-DIP0_CONFIG=...</span></code>、<code class="docutils literal notranslate"><span class="pre">-DNETMASK0_CONFIG=...</span></code>、<code class="docutils literal notranslate"><span class="pre">-DGW0_CONFIG=...</span></code>，或开启 <code class="docutils literal notranslate"><span class="pre">-DLWIP_DHCP=ON</span></code>。</p>
+</section>
+<section id="id2">
+<h2>串口测试<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<p>在运行 <code class="docutils literal notranslate"><span class="pre">usbipd</span></code> 的 Linux 机器上导出测试设备。例如，若键鼠的远端 busid 为 <code class="docutils literal notranslate"><span class="pre">1-2</span></code>、U 盘为 <code class="docutils literal notranslate"><span class="pre">1-3</span></code>，可分别用 <code class="docutils literal notranslate"><span class="pre">usbip</span> <span class="pre">bind</span> <span class="pre">-b</span> <span class="pre">1-2</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbip</span> <span class="pre">bind</span> <span class="pre">-b</span> <span class="pre">1-3</span></code> 导出。下面以服务端 IPv4 <code class="docutils literal notranslate"><span class="pre">192.168.100.8</span></code> 为例。</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>usbip list 192.168.100.8
+usbip attach 1 192.168.100.8 1-2
+usbip attach 2 192.168.100.8 1-3
+lsusb -t
+usbip detach 1
+usbip detach 2
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">list</span></code> 和 <code class="docutils literal notranslate"><span class="pre">attach</span></code> 的末尾可以加上 TCP 端口，默认是 3240。</p>
+<ul class="simple">
+<li><p><strong>Control</strong> 挂载后观察 <code class="docutils literal notranslate"><span class="pre">USB/IP</span> <span class="pre">port</span> <span class="pre">N</span> <span class="pre">configured</span></code>，并用 <code class="docutils literal notranslate"><span class="pre">lsusb</span> <span class="pre">-t</span></code> 查看枚举结果。</p></li>
+<li><p><strong>Interrupt</strong> 操作远端键盘或鼠标，观察 HID 报告长度和前 8 字节。</p></li>
+<li><p><strong>Bulk</strong> 挂载 U 盘，观察 <code class="docutils literal notranslate"><span class="pre">USB/IP</span> <span class="pre">MSC</span> <span class="pre">port</span> <span class="pre">N</span> <span class="pre">read</span> <span class="pre">LBA</span> <span class="pre">0</span> <span class="pre">(...</span> <span class="pre">bytes)</span></code>。测试会执行 SCSI 初始化和一次只读扇区读取。</p></li>
+<li><p><strong>断连与重挂载</strong> 等到串口输出 <code class="docutils literal notranslate"><span class="pre">USB/IP</span> <span class="pre">port</span> <span class="pre">N</span> <span class="pre">disconnected</span></code> 后，可在同一端口重新挂载。也可断开服务端 USB 设备，观察板端的断连事件。</p></li>
+</ul>
+<figure class="align-default">
+<img alt="../_images/usbip_client.png" src="../_images/usbip_client.png" />
+</figure>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="usbh_libusb.html" class="btn btn-neutral float-left" title="libusb 主机例程" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="usbip_server.html" class="btn btn-neutral float-right" title="USB/IP server" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2022 ~ 2026, sakumisu.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

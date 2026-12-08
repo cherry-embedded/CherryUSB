@@ -104,6 +104,8 @@
 <li class="toctree-l1"><a class="reference internal" href="demo/usbd_vendor.html">Vendor Device 驱动编写</a></li>
 <li class="toctree-l1"><a class="reference internal" href="demo/usbh_vendor.html">Vendor Host 驱动编写</a></li>
 <li class="toctree-l1"><a class="reference internal" href="demo/usbh_libusb.html">libusb 主机例程</a></li>
+<li class="toctree-l1"><a class="reference internal" href="demo/usbip_client.html">USB/IP client</a></li>
+<li class="toctree-l1"><a class="reference internal" href="demo/usbip_server.html">USB/IP server</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">USBIP 介绍</span></p>
 <ul>
@@ -461,12 +463,14 @@
 <li><p>port: low level api from weak to extern, 防止用户没有实现而使用 weak api</p></li>
 <li><p>port: <strong>支持 dwc2/ehci 超过 1ms 以上的 binterval，最大可达 1024 ms，之前只支持 1ms 以内，dwc2 调度方式使用 SOF 中断，不再需要借助外部定时器</strong></p></li>
 <li><p>port: <strong>dwc2 split 传输需要跳过 Y6 微帧，否则无法通信，见 USB 2.0 section 11.18.4, item 1</strong></p></li>
+<li><p>port: <strong>支持 vhci</strong></p></li>
 <li><p>platform: <strong>zmk 支持</strong></p></li>
 <li><p>platform: <strong>zephyr 主机多 msc 设备支持</strong></p></li>
 <li><p>platform: fix idf fatfs 旧版本兼容</p></li>
 <li><p>platform: 修复 rtthread 驱动旧版本支持</p></li>
 <li><p>platform: <strong>rtthread adb shell 和 sync 支持</strong></p></li>
 <li><p>platform: <strong>libusb 支持</strong></p></li>
+<li><p>platform: <strong>usbipd 支持</strong></p></li>
 <li><p><strong>demo 删除 CONFIG_USB_HS，新增 config fs，hs 和 other speed 支持</strong></p></li>
 <li><p><strong>video 宏中的 frame interval 改成只支持一个</strong></p></li>
 <li><p>新增 AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL/AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL 宏</p></li>

@@ -122,6 +122,8 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统的 
    demo/usbd_vendor
    demo/usbh_vendor
    demo/usbh_libusb
+   demo/usbip_client
+   demo/usbip_server
 
 .. toctree::
    :maxdepth: 1
