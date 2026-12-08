@@ -74,8 +74,10 @@
 <li class="toctree-l3"><a class="reference internal" href="#hubport">hubport 结构体</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#hub">hub 结构体</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-initialize">usbh_initialize</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id6">停止总线与查询端口</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-find-class-instance">usbh_find_class_instance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-control-transfer">usbh_control_transfer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id7">标准控制请求</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#lsusb">lsusb</a></li>
 </ul>
 </li>
@@ -219,6 +221,7 @@
 <span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">bInterfaceClass</span><span class="p">;</span><span class="w">       </span><span class="cm">/* Base device class code */</span>
 <span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">bInterfaceSubClass</span><span class="p">;</span><span class="w">    </span><span class="cm">/* Sub-class, depends on base class. Eg. */</span>
 <span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">bInterfaceProtocol</span><span class="p">;</span><span class="w">    </span><span class="cm">/* Protocol, depends on base class. Eg. */</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">bInterfaceNumber</span><span class="p">;</span><span class="w">      </span><span class="cm">/* Interface number */</span>
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">id_table</span><span class="p">)[</span><span class="mi">2</span><span class="p">];</span><span class="w"> </span><span class="cm">/* List of Vendor/Product ID pairs */</span>
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_class_driver</span><span class="w"> </span><span class="o">*</span><span class="n">class_driver</span><span class="p">;</span>
 <span class="p">};</span>
@@ -229,9 +232,13 @@
 <h3>端点结构体<a class="headerlink" href="#id2" title="Link to this heading"></a></h3>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_endpoint</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_endpoint_descriptor</span><span class="w"> </span><span class="n">ep_desc</span><span class="p">;</span>
+<span class="w">    </span><span class="n">usb_dlist_t</span><span class="w"> </span><span class="n">urb_list</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">data_toggle</span><span class="p">;</span>
 <span class="p">};</span>
 </pre></div>
 </div>
+<p>使用软件 data toggle 的 HCD 将状态保存在端点，同一端点的多笔 URB 通过同一个 <code class="docutils literal notranslate"><span class="pre">usbh_endpoint</span></code> 沿用该状态。</p>
+<p>清除端点 HALT 成功后，Core 根据包含方向位的端点地址将 toggle 重置为 DATA0。例如，清除 <code class="docutils literal notranslate"><span class="pre">0x81</span></code> 的 HALT 只重置 EP1 IN。成功设置 alternate setting 或配置后，Core 分别重置对应接口或配置中的端点 toggle。</p>
 </section>
 <section id="id3">
 <h3>接口备用结构体<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
@@ -310,7 +317,6 @@
 <span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_endpoint</span><span class="w"> </span><span class="o">*</span><span class="n">intin</span><span class="p">;</span>
 <span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_urb</span><span class="w"> </span><span class="n">intin_urb</span><span class="p">;</span>
 <span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">int_buffer</span><span class="p">;</span>
-<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_osal_timer</span><span class="w"> </span><span class="o">*</span><span class="n">int_timer</span><span class="p">;</span>
 <span class="p">};</span>
 </pre></div>
 </div>
@@ -318,15 +324,26 @@
 <section id="usbh-initialize">
 <h3>usbh_initialize<a class="headerlink" href="#usbh-initialize" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbh_initialize</span></code> 用来初始化 usb 主机协议栈，包括：初始化 usb 主机控制器，创建 roothub 设备，创建 hub 检测线程。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_initialize</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">reg_base</span><span class="p">,</span><span class="w"> </span><span class="n">usbh_event_handler_t</span><span class="w"> </span><span class="n">event_handler</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">usbh_event_handler_t</span><span class="p">)(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">hub_index</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">hub_port</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">event</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_initialize</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uintptr_t</span><span class="w"> </span><span class="n">reg_base</span><span class="p">,</span><span class="w"> </span><span class="n">usbh_event_handler_t</span><span class="w"> </span><span class="n">event_handler</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>busid</strong>  bus id，从 0开始，不能超过 <cite>CONFIG_USBHOST_MAX_BUS</cite></p></li>
+<li><p><strong>busid</strong> 总线编号，范围为 0 到 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBHOST_MAX_BUS</span> <span class="pre">-</span> <span class="pre">1</span></code></p></li>
 <li><p><strong>reg_base</strong>  hcd 寄存器基地址</p></li>
 <li><p><strong>event_handler</strong>  host 事件回调函数，可以为NULL</p></li>
-<li><p><strong>return</strong>  0 表示正常其他表示错误</p></li>
+<li><p><strong>return</strong> 返回 0 表示已启动主机初始化。后续的设备配置和接口启动通过事件回调通知。</p></li>
 </ul>
+<p>回调中的 <code class="docutils literal notranslate"><span class="pre">hub_index</span></code> 和 <code class="docutils literal notranslate"><span class="pre">hub_port</span></code> 标识设备所在端口。<code class="docutils literal notranslate"><span class="pre">USBH_EVENT_DEVICE_CONFIGURED</span></code> 表示设备已配置，<code class="docutils literal notranslate"><span class="pre">USBH_EVENT_INTERFACE_START</span></code> 和 <code class="docutils literal notranslate"><span class="pre">USBH_EVENT_INTERFACE_STOP</span></code> 分别通知指定接口启动和停止。</p>
+</section>
+<section id="id6">
+<h3>停止总线与查询端口<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_deinitialize</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">usbh_find_hubport</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">hub_index</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">hub_port</span><span class="p">);</span>
+<span class="kt">uint8_t</span><span class="w"> </span><span class="nf">usbh_get_hport_active_config_index</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">);</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_deinitialize()</span></code> 停止指定总线并释放主机资源。<code class="docutils literal notranslate"><span class="pre">usbh_find_hubport()</span></code> 按总线、Hub 和端口编号查找设备，找不到时返回 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>。<code class="docutils literal notranslate"><span class="pre">usbh_get_hport_active_config_index()</span></code> 是枚举期间选择配置描述符索引的弱函数，默认返回 0。</p>
 </section>
 <section id="usbh-find-class-instance">
 <h3>usbh_find_class_instance<a class="headerlink" href="#usbh-find-class-instance" title="Link to this heading"></a></h3>
@@ -335,21 +352,39 @@
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>devname</strong>  class 名称</p></li>
-<li><p><strong>return</strong>  class 结构体句柄</p></li>
+<li><p><strong>devname</strong> 类驱动注册的设备名</p></li>
+<li><p><strong>return</strong> 对应的 class 实例指针，找不到时返回 <code class="docutils literal notranslate"><span class="pre">NULL</span></code></p></li>
 </ul>
 </section>
 <section id="usbh-control-transfer">
 <h3>usbh_control_transfer<a class="headerlink" href="#usbh-control-transfer" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_control_transfer</span></code> 用来发送控制传输请求。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_control_transfer</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_setup_packet</span><span class="w"> </span><span class="o">*</span><span class="n">setup</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">);</span>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_control_transfer()</span></code> 在线程中向已连接设备的 EP0 发送同步控制请求。同一设备的控制请求由 Core 串行执行。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_control_transfer</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usb_setup_packet</span><span class="w"> </span><span class="o">*</span><span class="n">setup</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p><strong>hport</strong>  hubport 结构体句柄</p></li>
 <li><p><strong>setup</strong>  控制传输请求结构体指针</p></li>
-<li><p><strong>buffer</strong>  数据缓冲区指针</p></li>
-<li><p><strong>return</strong>  实际传输的数据长度或者错误码，不包含 setup 长度</p></li>
+<li><p><strong>buffer</strong> 数据阶段缓冲区，容量至少为 <code class="docutils literal notranslate"><span class="pre">setup-&gt;wLength</span></code> 字节。无数据阶段时传入 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>。</p></li>
+<li><p><strong>return</strong> 成功时返回数据阶段的字节数，无数据阶段返回 0，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="id7">
+<h3>标准控制请求<a class="headerlink" href="#id7" title="Link to this heading"></a></h3>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_get_string_desc</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">output</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">output_len</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_set_interface</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">altsetting</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_endpoint_set_halt</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep_addr</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_endpoint_clear_halt</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep_addr</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_device_set_feature</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">feature</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_device_clear_feature</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">feature</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>这些接口成功时返回 0，失败时返回负值。</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_get_string_desc()</span></code> 读取指定字符串描述符并将字符串写入 <code class="docutils literal notranslate"><span class="pre">output</span></code>。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_set_interface()</span></code> 按接口号选择 alternate setting，后续提交使用该 alternate setting 中的端点对象。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_endpoint_set_halt()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_endpoint_clear_halt()</span></code> 操作包含方向位的完整端点地址。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_device_set_feature()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_device_clear_feature()</span></code> 操作设备级 feature selector，例如 <code class="docutils literal notranslate"><span class="pre">USB_FEATURE_REMOTE_WAKEUP</span></code>。</p></li>
 </ul>
 </section>
 <section id="lsusb">
@@ -370,18 +405,19 @@
 </div>
 <ul class="simple">
 <li><p><strong>devname</strong>  串口路径</p></li>
-<li><p><strong>open_flags</strong>  打开标志，参考 <cite>USBH_SERIAL_OFLAG_*</cite> 定义</p></li>
-<li><p><strong>return</strong>  serial 结构体句柄</p></li>
+<li><p><strong>open_flags</strong> 打开标志，参考 <code class="docutils literal notranslate"><span class="pre">USBH_SERIAL_O_RDONLY</span></code>、<code class="docutils literal notranslate"><span class="pre">USBH_SERIAL_O_WRONLY</span></code>、<code class="docutils literal notranslate"><span class="pre">USBH_SERIAL_O_RDWR</span></code> 和 <code class="docutils literal notranslate"><span class="pre">USBH_SERIAL_O_NONBLOCK</span></code></p></li>
+<li><p><strong>return</strong> 串口句柄，打开失败时返回 <code class="docutils literal notranslate"><span class="pre">NULL</span></code></p></li>
 </ul>
 </section>
 <section id="usbh-serial-close">
 <h3>usbh_serial_close<a class="headerlink" href="#usbh-serial-close" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_close</span></code> 关闭串口设备。open 以后退出必须调用该 API，否则会导致 USB 断开时，枚举线程阻塞等待 close，无法释放资源。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbh_serial_close</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_serial</span><span class="w"> </span><span class="o">*</span><span class="n">serial</span><span class="p">);</span>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_close()</span></code> 关闭串口并释放应用持有的引用。应用退出或处理设备断开时，先结束串口 I/O，再调用此接口。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_serial_close</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_serial</span><span class="w"> </span><span class="o">*</span><span class="n">serial</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p><strong>serial</strong>  serial 结构体句柄</p></li>
+<li><p><strong>return</strong> 成功返回 0，失败返回负值</p></li>
 </ul>
 </section>
 <section id="usbh-serial-control">
@@ -393,7 +429,7 @@
 <ul class="simple">
 <li><p><strong>serial</strong>  serial 结构体句柄</p></li>
 <li><p><strong>cmd</strong>  控制命令，参考 <cite>USBH_SERIAL_CMD_*</cite> 定义</p></li>
-<li><p><strong>arg</strong>  控制参数指针</p></li>
+<li><p><strong>arg</strong> 设置和读取串口属性时传入 <code class="docutils literal notranslate"><span class="pre">struct</span> <span class="pre">usbh_serial_termios</span> <span class="pre">*</span></code>，modem 状态命令使用 <code class="docutils literal notranslate"><span class="pre">uint32_t</span> <span class="pre">*</span></code>。</p></li>
 <li><p><strong>return</strong>  0 表示正常其他表示错误</p></li>
 </ul>
 </section>
@@ -416,7 +452,7 @@
 </section>
 <section id="usbh-serial-read">
 <h3>usbh_serial_read<a class="headerlink" href="#usbh-serial-read" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_read</span></code> 从串口读数据。  <strong>如果没有设置波特率，不允许使用该 API，设置波特率后，内部会开启 rx 接收并将数据写入 ringbuf</strong>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_read()</span></code> 从接收环形缓冲区读取数据。先用 <code class="docutils literal notranslate"><span class="pre">USBH_SERIAL_CMD_SET_ATTR</span></code> 设置波特率并启动内部接收。阻塞模式在缓冲区为空时等待，<code class="docutils literal notranslate"><span class="pre">rx_timeout</span></code> 的单位为 ms，0 表示无限等待。设置 <code class="docutils literal notranslate"><span class="pre">USBH_SERIAL_O_NONBLOCK</span></code> 后立即读取现有数据，缓冲区为空时返回 0。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_serial_read</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_serial</span><span class="w"> </span><span class="o">*</span><span class="n">serial</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">buflen</span><span class="p">);</span>
 </pre></div>
 </div>
@@ -433,7 +469,7 @@
 </section>
 <section id="usbh-serial-cdc-write-async">
 <h3>usbh_serial_cdc_write_async<a class="headerlink" href="#usbh-serial-cdc-write-async" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_cdc_write_async</span></code> 异步从串口读数据。 <strong>如果设置了波特率，不允许使用该 API</strong>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_cdc_write_async()</span></code> 异步发送一笔 CDC Bulk OUT 传输。打开设备后，在通过串口属性设置波特率之前使用。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_serial_cdc_write_async</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_serial</span><span class="w"> </span><span class="o">*</span><span class="n">serial</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">buflen</span><span class="p">,</span><span class="w"> </span><span class="n">usbh_complete_callback_t</span><span class="w"> </span><span class="n">complete</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">arg</span><span class="p">);</span>
 </pre></div>
 </div>
@@ -441,7 +477,7 @@
 <li><p><strong>serial</strong>  serial 结构体句柄</p></li>
 <li><p><strong>buffer</strong>  数据缓冲区指针</p></li>
 <li><p><strong>buflen</strong>  要发送的数据长度</p></li>
-<li><p><strong>complete</strong>  读数据完成回调函数</p></li>
+<li><p><strong>complete</strong> 发送完成回调，必填</p></li>
 <li><p><strong>arg</strong>  回调函数参数</p></li>
 <li><p><strong>return</strong>  0 表示正常其他表示错误</p></li>
 </ul>
@@ -452,15 +488,15 @@
 </section>
 <section id="usbh-serial-cdc-read-async">
 <h3>usbh_serial_cdc_read_async<a class="headerlink" href="#usbh-serial-cdc-read-async" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_cdc_read_async</span></code> 异步从串口读数据。 <a href="#id6"><span class="problematic" id="id7">**</span></a>如果设置了波特率，不允许使用该 API，设置波特率后，内部会开启 rx 接收并将数据写入 ringbuf <a href="#id8"><span class="problematic" id="id9">**</span></a>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_serial_cdc_read_async()</span></code> 异步发起一笔 CDC Bulk IN 传输。打开设备后，在通过串口属性设置波特率之前使用。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_serial_cdc_read_async</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_serial</span><span class="w"> </span><span class="o">*</span><span class="n">serial</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">buflen</span><span class="p">,</span><span class="w"> </span><span class="n">usbh_complete_callback_t</span><span class="w"> </span><span class="n">complete</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">arg</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p><strong>serial</strong>  serial 结构体句柄</p></li>
 <li><p><strong>buffer</strong>  数据缓冲区指针</p></li>
-<li><p><strong>buflen</strong>  要读取的最大数据长度，一次最高 16K。并且需要是 wMaxPacketSize 的整数倍</p></li>
-<li><p><strong>complete</strong>  读数据完成回调函数</p></li>
+<li><p><strong>buflen</strong> 接收缓冲区长度，按端点最大包长的整数倍传入。当前实现每次提交最多一个最大包长。</p></li>
+<li><p><strong>complete</strong> 接收完成回调，必填</p></li>
 <li><p><strong>arg</strong>  回调函数参数</p></li>
 <li><p><strong>return</strong>  0 表示正常其他表示错误</p></li>
 </ul>
@@ -472,6 +508,7 @@
 </section>
 <section id="hid">
 <h2>HID<a class="headerlink" href="#hid" title="Link to this heading"></a></h2>
+<p>平台通过 <code class="docutils literal notranslate"><span class="pre">usbh_hid_run()</span></code> 获取已启动的 HID 实例。用 <code class="docutils literal notranslate"><span class="pre">usbh_hid_get_report_descriptor()</span></code> 读取报告描述符，通过 <code class="docutils literal notranslate"><span class="pre">usbh_hid_get_report()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_hid_set_report()</span></code> 发送控制报告请求。连续的输入报告通过 <code class="docutils literal notranslate"><span class="pre">intin</span></code> 对应的中断 URB 接收，停止时在 <code class="docutils literal notranslate"><span class="pre">usbh_hid_stop()</span></code> 收尾。</p>
 </section>
 <section id="msc">
 <h2>MSC<a class="headerlink" href="#msc" title="Link to this heading"></a></h2>
@@ -496,28 +533,30 @@
 <li><p><strong>msc_class</strong>  msc 结构体句柄</p></li>
 <li><p><strong>start_sector</strong>  起始扇区</p></li>
 <li><p><strong>buffer</strong>  数据缓冲区指针</p></li>
-<li><p><strong>nsectors</strong>  要写入的扇区数</p></li>
+<li><p><strong>nsectors</strong> 要写入的扇区数，每次最多 65535 个扇区。发送缓冲区容量至少为 <code class="docutils literal notranslate"><span class="pre">nsectors</span> <span class="pre">*</span> <span class="pre">msc_class-&gt;blocksize</span></code> 字节。</p></li>
 <li><p><strong>return</strong>  返回 0 表示正常其他表示错误</p></li>
 </ul>
 </section>
 <section id="usbh-msc-scsi-read10">
 <h3>usbh_msc_scsi_read10<a class="headerlink" href="#usbh-msc-scsi-read10" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbh_msc_scsi_read10</span></code> 从 msc 设备读数据。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_msc_scsi_read10</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_msc</span><span class="w"> </span><span class="o">*</span><span class="n">msc_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">start_sector</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">nsectors</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_msc_scsi_read10</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_msc</span><span class="w"> </span><span class="o">*</span><span class="n">msc_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">start_sector</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">nsectors</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p><strong>msc_class</strong>  msc 结构体句柄</p></li>
 <li><p><strong>start_sector</strong>  起始扇区</p></li>
-<li><p><strong>buffer</strong>  数据缓冲区指针</p></li>
-<li><p><strong>nsectors</strong>  要读取的扇区数</p></li>
+<li><p><strong>buffer</strong> 可写的接收缓冲区，容量至少为 <code class="docutils literal notranslate"><span class="pre">nsectors</span> <span class="pre">*</span> <span class="pre">msc_class-&gt;blocksize</span></code> 字节</p></li>
+<li><p><strong>nsectors</strong> 要读取的扇区数，每次最多 65535 个扇区</p></li>
 <li><p><strong>return</strong>  返回 0 表示正常其他表示错误</p></li>
 </ul>
 </section>
 </section>
 <section id="network">
 <h2>NETWORK<a class="headerlink" href="#network" title="Link to this heading"></a></h2>
-<p>已对接 lwIP 协议栈或者其他网络协议栈，使用 socket API 即可。</p>
+<p>CDC ECM、CDC NCM 和 RNDIS 分别使用 <code class="docutils literal notranslate"><span class="pre">usbh_cdc_ecm_*</span></code>、<code class="docutils literal notranslate"><span class="pre">usbh_cdc_ncm_*</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_rndis_*</span></code>。驱动通过 <code class="docutils literal notranslate"><span class="pre">*_run()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">*_stop()</span></code> 提供启停接入点，通过 <code class="docutils literal notranslate"><span class="pre">*_link_up()</span></code> 通知链路状态，通过 <code class="docutils literal notranslate"><span class="pre">*_eth_input()</span></code> 向网络栈递交收到的帧。发送时先用 <code class="docutils literal notranslate"><span class="pre">*_get_eth_txbuf()</span></code> 获取缓冲区，填好以太网帧后调用 <code class="docutils literal notranslate"><span class="pre">*_eth_output()</span></code>。</p>
+<p>接入 lwIP 或其他支持 socket 的网络协议栈后，应用可以使用 socket API。
+已对接 lwIP 协议栈或者其他网络协议栈，使用 socket API 即可。</p>
 </section>
 </section>
 

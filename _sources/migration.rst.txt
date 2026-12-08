@@ -93,7 +93,7 @@ usbh_control_transfer 返回值删除了 setup 的 8 字节长度，方便做数
 net class
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-net class 内置线程，应用无需手动创建，因此需要增加  `CONFIG_USBHOST_NET_PRIO` 和 `CONFIG_USBHOST_NET_STACKSIZE` 配置项，用于设置线程优先级和栈大小。
+net class 内置线程，应用无需手动创建，因此需要增加  `CONFIG_USBHOST_NET_THREAD_PRIO` 和 `CONFIG_USBHOST_NET_THREAD_STACKSIZE` 配置项，用于设置线程优先级和栈大小。
 
 video frame 描述符
 ^^^^^^^^^^^^^^^^^^^^

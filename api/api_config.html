@@ -80,6 +80,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#id1">设备协议栈 CONFIG</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-request-buffer-len">CONFIG_USBDEV_REQUEST_BUFFER_LEN</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-desc-check">CONFIG_USBDEV_DESC_CHECK</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ep0">EP0 控制请求配置</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-test-mode">CONFIG_USBDEV_TEST_MODE</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-msc-max-bufsize">CONFIG_USBDEV_MSC_MAX_BUFSIZE</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbdev-msc-manufacturer-string">CONFIG_USBDEV_MSC_MANUFACTURER_STRING</a></li>
@@ -99,13 +100,14 @@
 <li class="toctree-l2"><a class="reference internal" href="#id2">主机协议栈 CONFIG</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-psc-prio">CONFIG_USBHOST_PSC_PRIO</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-psc-stacksize">CONFIG_USBHOST_PSC_STACKSIZE</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-prio">CONFIG_USBHOST_NET_PRIO</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-stacksize">CONFIG_USBHOST_NET_STACKSIZE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-thread-prio">CONFIG_USBHOST_NET_THREAD_PRIO</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#config-usbhost-net-thread-stacksize">CONFIG_USBHOST_NET_THREAD_STACKSIZE</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-request-buffer-len">CONFIG_USBHOST_REQUEST_BUFFER_LEN</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-control-transfer-timeout">CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#config-usbhost-msc-timeout">CONFIG_USBHOST_MSC_TIMEOUT</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#id3">控制器 CONFIG</a></li>
 </ul>
 </li>
 </ul>
@@ -209,15 +211,16 @@
              
   <section id="usb-config">
 <h1>USB CONFIG 说明<a class="headerlink" href="#usb-config" title="Link to this heading"></a></h1>
+<p>本页默认值来自仓库根目录的 <code class="docutils literal notranslate"><span class="pre">cherryusb_config_template.h</span></code>。工程使用自己的 <code class="docutils literal notranslate"><span class="pre">usb_config.h</span></code>，可按控制器、内存布局、设备数量和类驱动调整配置。</p>
 <section id="config">
 <h2>通用 CONFIG<a class="headerlink" href="#config" title="Link to this heading"></a></h2>
 <section id="config-usb-printf">
 <h3>CONFIG_USB_PRINTF<a class="headerlink" href="#config-usb-printf" title="Link to this heading"></a></h3>
-<p>USB log 功能，默认重定向到 printf，需要注意，USB log 会在中断中使用，因此重定向的 api 不允许阻塞。举例，如果使用的是 rt-thread，请更换成 rt-kprintf</p>
+<p>日志输出默认使用 <code class="docutils literal notranslate"><span class="pre">printf</span></code>，定义 <code class="docutils literal notranslate"><span class="pre">__RTTHREAD__</span></code> 时使用 <code class="docutils literal notranslate"><span class="pre">rt_kprintf</span></code>。自定义输出函数时，使用可在 USB ISR 中执行的非阻塞实现。</p>
 </section>
 <section id="config-usb-dbg-level">
 <h3>CONFIG_USB_DBG_LEVEL<a class="headerlink" href="#config-usb-dbg-level" title="Link to this heading"></a></h3>
-<p>控制 log 的打印级别</p>
+<p>控制日志级别，模板默认使用 <code class="docutils literal notranslate"><span class="pre">USB_DBG_INFO</span></code>。</p>
 </section>
 <section id="config-usb-printf-color-enable">
 <h3>CONFIG_USB_PRINTF_COLOR_ENABLE<a class="headerlink" href="#config-usb-printf-color-enable" title="Link to this heading"></a></h3>
@@ -225,15 +228,15 @@
 </section>
 <section id="config-usb-dcache-enable">
 <h3>CONFIG_USB_DCACHE_ENABLE<a class="headerlink" href="#config-usb-dcache-enable" title="Link to this heading"></a></h3>
-<p>不使用 nocache ram 时，开启此宏以保证数据一致性。 <strong>使用 EHCI 时，内部依旧需要使用 nocache ram</strong>。</p>
+<p>为访问可缓存 DMA 缓冲区的驱动路径启用 cache 维护，模板默认关闭。EHCI 的描述符维护由 <code class="docutils literal notranslate"><span class="pre">CONFIG_USB_EHCI_DESC_DCACHE_ENABLE</span></code> 单独控制。EHCI 的 QH、qTD 和帧表在源码中标记为 <code class="docutils literal notranslate"><span class="pre">USB_NOCACHE_RAM_SECTION</span></code>，由板级链接脚本安排内存。</p>
 </section>
 <section id="config-usb-align-size">
 <h3>CONFIG_USB_ALIGN_SIZE<a class="headerlink" href="#config-usb-align-size" title="Link to this heading"></a></h3>
-<p>USB buffer 的对齐大小，默认是 4。IP 在 dma 模式下可能对输入的 buffer有对齐要求，一般是4，如果是其他对齐方式，请修改此值。</p>
+<p>模板在开启 cache 维护时使用 32 字节对齐，关闭时使用 4 字节对齐。工程按 SoC 的 cache line 和控制器的 DMA 要求设置。</p>
 </section>
 <section id="usb-nocache-ram-section">
 <h3>USB_NOCACHE_RAM_SECTION<a class="headerlink" href="#usb-nocache-ram-section" title="Link to this heading"></a></h3>
-<p>如果芯片没有 cache 功能，此宏无效。如果有，则 USB 的输入输出 buffer 必须放在 nocache ram 中，保证数据一致性。</p>
+<p>用于标记应放入非缓存内存的对象，模板使用 <code class="docutils literal notranslate"><span class="pre">.noncacheable</span></code> 段。预留 DMA 可访问的内存，由链接脚本和板级内存属性提供所需的一致性。</p>
 </section>
 </section>
 <section id="id1">
@@ -244,7 +247,14 @@
 </section>
 <section id="config-usbdev-desc-check">
 <h3>CONFIG_USBDEV_DESC_CHECK<a class="headerlink" href="#config-usbdev-desc-check" title="Link to this heading"></a></h3>
-<p>暂时没有实现</p>
+<p>模板保留此宏，当前设备 Core 仍未使用。主机 Core 在枚举时检查完整配置描述符。</p>
+</section>
+<section id="ep0">
+<h3>EP0 控制请求配置<a class="headerlink" href="#ep0" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_EP0_INDATA_NO_COPY</span></code> 使 EP0 IN 直接使用请求处理函数返回的数据缓冲区，模板默认关闭。启用时，缓冲区应对齐并保持有效直到传输完成。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_EP0_THREAD</span></code> 将 EP0 请求处理移到线程，模板默认关闭。线程优先级和栈大小分别由 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_EP0_PRIO</span></code> 和 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_EP0_STACKSIZE</span></code> 指定，默认分别为 4 和 2048 字节。</p></li>
+</ul>
 </section>
 <section id="config-usbdev-test-mode">
 <h3>CONFIG_USBDEV_TEST_MODE<a class="headerlink" href="#config-usbdev-test-mode" title="Link to this heading"></a></h3>
@@ -252,26 +262,27 @@
 </section>
 <section id="config-usbdev-msc-max-bufsize">
 <h3>CONFIG_USBDEV_MSC_MAX_BUFSIZE<a class="headerlink" href="#config-usbdev-msc-max-bufsize" title="Link to this heading"></a></h3>
-<p>msc 缓存的最大长度，缓存越大，USB 的速度越高，因为介质一般多个 block 读写速度比单个 block 高很多，比如 sd 卡。
-默认 512 ，如果是 flash 需要改成 4K, 缓存的大小需要是介质的一个 block size 的整数倍。</p>
+<p>MSC 数据缓冲区大小，模板默认 512 字节。按介质的逻辑块大小配置为可容纳至少一个完整块的整数倍。例如，向 SD 卡一次读写多个块可减少介质操作次数；以 4 KiB 为逻辑块的介质至少配置 4 KiB。逻辑单元数量由 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_MSC_MAX_LUN</span></code> 指定，默认 1，即只使用 LUN 0。</p>
 </section>
 <section id="config-usbdev-msc-manufacturer-string">
 <h3>CONFIG_USBDEV_MSC_MANUFACTURER_STRING<a class="headerlink" href="#config-usbdev-msc-manufacturer-string" title="Link to this heading"></a></h3>
+<p>SCSI INQUIRY 的厂商字符串，模板默认空字符串。</p>
 </section>
 <section id="config-usbdev-msc-product-string">
 <h3>CONFIG_USBDEV_MSC_PRODUCT_STRING<a class="headerlink" href="#config-usbdev-msc-product-string" title="Link to this heading"></a></h3>
+<p>SCSI INQUIRY 的产品字符串，模板默认空字符串。</p>
 </section>
 <section id="config-usbdev-msc-version-string">
 <h3>CONFIG_USBDEV_MSC_VERSION_STRING<a class="headerlink" href="#config-usbdev-msc-version-string" title="Link to this heading"></a></h3>
+<p>SCSI INQUIRY 的版本字符串，模板默认 <code class="docutils literal notranslate"><span class="pre">&quot;0.01&quot;</span></code>。</p>
 </section>
 <section id="config-usbdev-msc-polling">
 <h3>CONFIG_USBDEV_MSC_POLLING<a class="headerlink" href="#config-usbdev-msc-polling" title="Link to this heading"></a></h3>
-<p>将 usbd_msc_sector_read 和 usbd_msc_sector_write 操作放在 while1 中运行，裸机下使用。</p>
+<p>让应用轮询执行 MSC 介质操作。启用后，在裸机主循环中反复调用 <code class="docutils literal notranslate"><span class="pre">usbd_msc_polling(busid)</span></code>。</p>
 </section>
 <section id="config-usbdev-msc-thread">
 <h3>CONFIG_USBDEV_MSC_THREAD<a class="headerlink" href="#config-usbdev-msc-thread" title="Link to this heading"></a></h3>
-<p>使能或者关闭 msc 线程，默认关闭。usbd_msc_sector_read 和 usbd_msc_sector_write 默认是在中断中执行，所以如果开启了 os 建议开启此宏，那么，
-usbd_msc_sector_read 和 usbd_msc_sector_write 就会在线程中执行。</p>
+<p>将 MSC 介质操作放到工作线程中，模板默认关闭。线程和轮询均关闭时，介质读写回调由 USB 传输完成路径执行。配置工程时选择一种执行方式。</p>
 </section>
 <section id="config-usbdev-msc-prio">
 <h3>CONFIG_USBDEV_MSC_PRIO<a class="headerlink" href="#config-usbdev-msc-prio" title="Link to this heading"></a></h3>
@@ -283,21 +294,23 @@ usbd_msc_sector_read 和 usbd_msc_sector_write 就会在线程中执行。</p>
 </section>
 <section id="config-usbdev-rndis-resp-buffer-size">
 <h3>CONFIG_USBDEV_RNDIS_RESP_BUFFER_SIZE<a class="headerlink" href="#config-usbdev-rndis-resp-buffer-size" title="Link to this heading"></a></h3>
-<p>rndis 控制传输最大接收和发送的长度，根据 RNDIS options list 决定最小长度，默认要大于等于 156</p>
+<p>RNDIS 控制响应缓冲区大小，模板默认 156 字节。调整时按驱动返回的最大响应长度配置。</p>
 </section>
 <section id="config-usbdev-rndis-eth-max-frame-size">
 <h3>CONFIG_USBDEV_RNDIS_ETH_MAX_FRAME_SIZE<a class="headerlink" href="#config-usbdev-rndis-eth-max-frame-size" title="Link to this heading"></a></h3>
-<p>rndis 以太网帧的最大长度，默认 1580</p>
+<p>RNDIS 数据传输缓冲区大小，包含 RNDIS 消息头，模板默认 1580 字节。</p>
 </section>
 <section id="config-usbdev-rndis-vendor-id">
 <h3>CONFIG_USBDEV_RNDIS_VENDOR_ID<a class="headerlink" href="#config-usbdev-rndis-vendor-id" title="Link to this heading"></a></h3>
+<p>RNDIS 厂商 ID，模板默认 <code class="docutils literal notranslate"><span class="pre">0x0000ffff</span></code>。</p>
 </section>
 <section id="config-usbdev-rndis-vendor-desc">
 <h3>CONFIG_USBDEV_RNDIS_VENDOR_DESC<a class="headerlink" href="#config-usbdev-rndis-vendor-desc" title="Link to this heading"></a></h3>
+<p>RNDIS 厂商描述字符串，模板默认 <code class="docutils literal notranslate"><span class="pre">&quot;CherryUSB&quot;</span></code>。</p>
 </section>
 <section id="config-usbdev-rndis-using-lwip">
 <h3>CONFIG_USBDEV_RNDIS_USING_LWIP<a class="headerlink" href="#config-usbdev-rndis-using-lwip" title="Link to this heading"></a></h3>
-<p>rndis 与 lwip 接口的对接</p>
+<p>启用 RNDIS 的 lwIP 接口，模板默认开启。<code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_CDC_ECM_USING_LWIP</span></code> 对应 CDC ECM。</p>
 </section>
 </section>
 <section id="id2">
@@ -306,8 +319,8 @@ usbd_msc_sector_read 和 usbd_msc_sector_write 就会在线程中执行。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="cp">#define CONFIG_USBHOST_MAX_RHPORTS          1</span>
 <span class="cp">#define CONFIG_USBHOST_MAX_EXTHUBS          1</span>
 <span class="cp">#define CONFIG_USBHOST_MAX_EHPORTS          4</span>
-<span class="cp">#define CONFIG_USBHOST_MAX_INTERFACES       6</span>
-<span class="cp">#define CONFIG_USBHOST_MAX_INTF_ALTSETTINGS 1</span>
+<span class="cp">#define CONFIG_USBHOST_MAX_INTERFACES       8</span>
+<span class="cp">#define CONFIG_USBHOST_MAX_INTF_ALTSETTINGS 2</span>
 <span class="cp">#define CONFIG_USBHOST_MAX_ENDPOINTS        4</span>
 </pre></div>
 </div>
@@ -327,17 +340,17 @@ usbd_msc_sector_read 和 usbd_msc_sector_write 就会在线程中执行。</p>
 <h3>CONFIG_USBHOST_PSC_STACKSIZE<a class="headerlink" href="#config-usbhost-psc-stacksize" title="Link to this heading"></a></h3>
 <p>主机插拔线程的堆栈大小，默认 2K 字节</p>
 </section>
-<section id="config-usbhost-net-prio">
-<h3>CONFIG_USBHOST_NET_PRIO<a class="headerlink" href="#config-usbhost-net-prio" title="Link to this heading"></a></h3>
+<section id="config-usbhost-net-thread-prio">
+<h3>CONFIG_USBHOST_NET_THREAD_PRIO<a class="headerlink" href="#config-usbhost-net-thread-prio" title="Link to this heading"></a></h3>
 <p>主机应用线程的优先级，默认是 20，数值越小，优先级越高。当前用于 ECM、NCM、RNDIS、ASIX 和 RTL8152 内部线程，需要高于主机插拔线程的优先级。</p>
 </section>
-<section id="config-usbhost-net-stacksize">
-<h3>CONFIG_USBHOST_NET_STACKSIZE<a class="headerlink" href="#config-usbhost-net-stacksize" title="Link to this heading"></a></h3>
+<section id="config-usbhost-net-thread-stacksize">
+<h3>CONFIG_USBHOST_NET_THREAD_STACKSIZE<a class="headerlink" href="#config-usbhost-net-thread-stacksize" title="Link to this heading"></a></h3>
 <p>主机应用线程的堆栈大小，默认 2048 字节（2K）。</p>
 </section>
 <section id="config-usbhost-request-buffer-len">
 <h3>CONFIG_USBHOST_REQUEST_BUFFER_LEN<a class="headerlink" href="#config-usbhost-request-buffer-len" title="Link to this heading"></a></h3>
-<p>控制传输能够接收或者发送的最大长度</p>
+<p>主机 Core 内部的 EP0 请求缓冲区大小，模板默认 512 字节。枚举读取配置描述符也使用该缓冲区。</p>
 </section>
 <section id="config-usbhost-control-transfer-timeout">
 <h3>CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT<a class="headerlink" href="#config-usbhost-control-transfer-timeout" title="Link to this heading"></a></h3>
@@ -345,8 +358,17 @@ usbd_msc_sector_read 和 usbd_msc_sector_write 就会在线程中执行。</p>
 </section>
 <section id="config-usbhost-msc-timeout">
 <h3>CONFIG_USBHOST_MSC_TIMEOUT<a class="headerlink" href="#config-usbhost-msc-timeout" title="Link to this heading"></a></h3>
-<p>MSC 读写传输的超时时间，默认 5s</p>
+<p>MSC 读写使用的传输超时参数，模板默认 5000 ms。</p>
 </section>
+</section>
+<section id="id3">
+<h2>控制器 CONFIG<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_MAX_BUS</span></code> 和 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBHOST_MAX_BUS</span></code> 分别设置设备和主机的总线数量，模板均默认 1。</p></li>
+<li><p>同一工程使用不同控制器驱动时，设备端配置 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_MULT_DC</span></code>，主机端配置 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBHOST_MULT_HC</span></code>。初始化总线前分别调用 <code class="docutils literal notranslate"><span class="pre">usbd_register_dc_driver()</span></code> 或 <code class="docutils literal notranslate"><span class="pre">usbh_register_hc_driver()</span></code> 绑定驱动。</p></li>
+<li><p>EHCI 使用 <code class="docutils literal notranslate"><span class="pre">CONFIG_USB_EHCI_FRAME_LIST_SIZE</span></code>、<code class="docutils literal notranslate"><span class="pre">CONFIG_USB_EHCI_QH_NUM</span></code> 和 <code class="docutils literal notranslate"><span class="pre">CONFIG_USB_EHCI_QTD_NUM</span></code> 配置帧表和描述符池。需要等时传输时开启 <code class="docutils literal notranslate"><span class="pre">CONFIG_USB_EHCI_ISO</span></code>，并按需求设置 <code class="docutils literal notranslate"><span class="pre">CONFIG_USB_EHCI_ITD_NUM</span></code>。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CONFIG_USB_DWC2_DMA_ENABLE</span></code> 和 <code class="docutils literal notranslate"><span class="pre">CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE</span></code> 分别用于 DWC2 设备端的缓冲区 DMA 和描述符 DMA 模式。</p></li>
+</ul>
 </section>
 </section>
 

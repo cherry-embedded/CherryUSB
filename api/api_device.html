@@ -72,6 +72,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#usbd-add-endpoint">usbd_add_endpoint</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbd-initialize">usbd_initialize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbd-deinitialize">usbd_deinitialize</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id4">设备与端点状态</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#cdc-acm">CDC ACM</a><ul>
@@ -223,16 +224,20 @@
              
   <section id="id1">
 <h1>设备协议栈<a class="headerlink" href="#id1" title="Link to this heading"></a></h1>
-<p>设备协议栈主要负责枚举和驱动加载，枚举这边就不说了，驱动加载，也就是接口驱动加载，主要是依靠 <cite>usbd_add_interface</cite> 函数，用于记录传入的接口驱动并保存到接口数组表，当主机进行类请求时就可以查找接口表进行访问了。
-在调用 <cite>usbd_desc_register</cite> 以后需要进行接口注册和端点注册，口诀如下：</p>
+<p>设备协议栈主要负责枚举和驱动加载。接口驱动通过 <code class="docutils literal notranslate"><span class="pre">usbd_add_interface()</span></code> 注册并保存到接口表，主机发来类请求时，设备 Core 根据请求的接收者查找对应的处理函数。</p>
+<p>在调用 <code class="docutils literal notranslate"><span class="pre">usbd_desc_register()</span></code> 以后进行接口注册和端点注册。</p>
 <ul class="simple">
-<li><p>有多少个接口就调用多少次 <cite>usbd_add_interface</cite>，参数填相关 <cite>xxx_init_intf</cite>, 如果没有支持的，手动创建一个 intf 填入</p></li>
-<li><p>有多少个端点就调用多少次 <cite>usbd_add_endpoint</cite>，当中断完成时，会调用到注册的端点回调中。</p></li>
+<li><p>有多少个接口就调用多少次 <code class="docutils literal notranslate"><span class="pre">usbd_add_interface()</span></code>。接口对象通常由对应的 <code class="docutils literal notranslate"><span class="pre">xxx_init_intf()</span></code> 初始化，也可以由应用自行初始化。</p></li>
+<li><p>对应用负责的每个端点调用一次 <code class="docutils literal notranslate"><span class="pre">usbd_add_endpoint()</span></code>，传输完成时调用已注册的回调。MSC 等类驱动在初始化时注册自己使用的端点。</p></li>
 </ul>
 <p>初始化顺序为 <code class="docutils literal notranslate"><span class="pre">usbd_desc_register</span></code> → <code class="docutils literal notranslate"><span class="pre">usbd_add_interface</span></code> / <code class="docutils literal notranslate"><span class="pre">usbd_add_endpoint</span></code> → <code class="docutils literal notranslate"><span class="pre">usbd_initialize</span></code>，同一次初始化使用一致的 <code class="docutils literal notranslate"><span class="pre">busid</span></code>。RTOS 环境中在线程里执行初始化。</p>
-<p>参考下面这张图：</p>
-<figure class="align-default">
+<p>例如，CDC ACM 通常包含控制接口和数据接口。按配置描述符的接口顺序分别注册这两个接口，再为应用使用的 Bulk IN 和 Bulk OUT 端点注册完成回调。端点对象和接口对象应在设备使用期间保持有效。</p>
+<p>参考下图中的类、接口和端点关系。</p>
+<figure class="align-default" id="id5">
 <img alt="../_images/api_device1.png" src="../_images/api_device1.png" />
+<figcaption>
+<p><span class="caption-text">图中的函数名来自旧版。当前注册顺序和接口声明见下文。</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
+</figcaption>
 </figure>
 <section id="core">
 <h2>CORE<a class="headerlink" href="#core" title="Link to this heading"></a></h2>
@@ -252,6 +257,9 @@
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>总结一句话：in 回调函数等价于 dma 发送完成中断回调函数；out 回调函数等价于 dma 接收完成中断回调函数</p>
+</div>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">usbd_endpoint_callback</span><span class="p">)(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">nbytes</span><span class="p">);</span>
+</pre></div>
 </div>
 </section>
 <section id="id3">
@@ -319,7 +327,8 @@ bos描述符，winusb 描述符。</p>
 <section id="usbd-initialize">
 <h3>usbd_initialize<a class="headerlink" href="#usbd-initialize" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_initialize</span></code> 用来初始化 usb device 寄存器配置、usb 时钟、中断等，需要注意，此函数必须在注册描述符 API 最后。 <strong>如果使用 os，必须放在线程中执行</strong>。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_initialize</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uintptr_t</span><span class="w"> </span><span class="n">reg_base</span><span class="p">,</span><span class="w"> </span><span class="n">usbd_event_handler_t</span><span class="w"> </span><span class="n">event_handler</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">usbd_event_handler_t</span><span class="p">)(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">event</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbd_initialize</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uintptr_t</span><span class="w"> </span><span class="n">reg_base</span><span class="p">,</span><span class="w"> </span><span class="n">usbd_event_handler_t</span><span class="w"> </span><span class="n">event_handler</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -342,6 +351,10 @@ bos描述符，winusb 描述符。</p>
 <span class="n">USBD_EVENT_SET_INTERFACE</span><span class="p">,</span><span class="w">     </span><span class="cm">/** USB interface selected */</span>
 <span class="n">USBD_EVENT_SET_REMOTE_WAKEUP</span><span class="p">,</span><span class="w"> </span><span class="cm">/** USB set remote wakeup */</span>
 <span class="n">USBD_EVENT_CLR_REMOTE_WAKEUP</span><span class="p">,</span><span class="w"> </span><span class="cm">/** USB clear remote wakeup */</span>
+<span class="n">USBD_EVENT_SET_U1_ENABLE</span><span class="p">,</span><span class="w">     </span><span class="cm">/** USB U1 enable */</span>
+<span class="n">USBD_EVENT_SET_U2_ENABLE</span><span class="p">,</span><span class="w">     </span><span class="cm">/** USB U2 enable */</span>
+<span class="n">USBD_EVENT_CLR_U1_ENABLE</span><span class="p">,</span><span class="w">     </span><span class="cm">/** USB U1 disable */</span>
+<span class="n">USBD_EVENT_CLR_U2_ENABLE</span><span class="p">,</span><span class="w">     </span><span class="cm">/** USB U2 disable */</span>
 <span class="n">USBD_EVENT_INIT</span><span class="p">,</span><span class="w">              </span><span class="cm">/** USB init done when call usbd_initialize */</span>
 <span class="n">USBD_EVENT_DEINIT</span><span class="p">,</span><span class="w">            </span><span class="cm">/** USB deinit done when call usbd_deinitialize */</span>
 <span class="n">USBD_EVENT_UNKNOWN</span>
@@ -349,8 +362,9 @@ bos描述符，winusb 描述符。</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>大部分 IP USBD_EVENT_CONNECTED 和 USBD_EVENT_DISCONNECTED 事件都不支持，当前仅 HPM 芯片支持，其余芯片自行设计vbus检测电路替代</p>
+<p><code class="docutils literal notranslate"><span class="pre">USBD_EVENT_CONNECTED</span></code> 和 <code class="docutils literal notranslate"><span class="pre">USBD_EVENT_DISCONNECTED</span></code> 由支持相应检测的 DCD 上报，例如 HPMicro、ChipIdea 和 RP2040。底层控制器无法提供所需的连接检测时，可由板级 VBUS 检测补充。</p>
 </div>
+<p>应用可在 <code class="docutils literal notranslate"><span class="pre">USBD_EVENT_CONFIGURED</span></code> 后启动已配置端点的数据传输。</p>
 </section>
 <section id="usbd-deinitialize">
 <h3>usbd_deinitialize<a class="headerlink" href="#usbd-deinitialize" title="Link to this heading"></a></h3>
@@ -362,6 +376,19 @@ bos描述符，winusb 描述符。</p>
 <li><p><strong>busid</strong> USB 总线 id</p></li>
 <li><p><strong>return</strong> 返回 0 表示成功，其他值表示失败</p></li>
 </ul>
+</section>
+<section id="id4">
+<h3>设备与端点状态<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">uint8_t</span><span class="w"> </span><span class="nf">usbd_get_device_speed</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
+<span class="kt">uint16_t</span><span class="w"> </span><span class="nf">usbd_get_ep_mps</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
+<span class="kt">uint8_t</span><span class="w"> </span><span class="nf">usbd_get_ep_mult</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbd_get_ep_info</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbd_endpoint_info</span><span class="w"> </span><span class="o">*</span><span class="n">ep_info</span><span class="p">);</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">usb_device_is_configured</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">usb_device_is_suspend</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">usbd_send_remote_wakeup</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">);</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">usbd_get_device_speed()</span></code> 返回设备当前速度。配置成功后，可按包含方向位的端点地址查询最大包长、事务数或完整端点信息。设备已挂起、配置描述符声明支持远程唤醒且主机已启用该功能时，可调用 <code class="docutils literal notranslate"><span class="pre">usbd_send_remote_wakeup()</span></code>，返回值由 DCD 提供。</p>
 </section>
 </section>
 <section id="cdc-acm">
@@ -414,7 +441,7 @@ bos描述符，winusb 描述符。</p>
 <ul class="simple">
 <li><p><strong>busid</strong> USB 总线 id</p></li>
 <li><p><strong>intf</strong> 控制接口号</p></li>
-<li><p><strong>dtr</strong> dtr 为1表示拉低电平，为0表示拉高电平</p></li>
+<li><p><strong>dtr</strong> 主机请求的 DTR 状态，<code class="docutils literal notranslate"><span class="pre">true</span></code> 表示有效，物理电平由板级实现决定。</p></li>
 </ul>
 </section>
 <section id="usbd-cdc-acm-set-rts">
@@ -426,13 +453,13 @@ bos描述符，winusb 描述符。</p>
 <ul class="simple">
 <li><p><strong>busid</strong> USB 总线 id</p></li>
 <li><p><strong>intf</strong> 控制接口号</p></li>
-<li><p><strong>rts</strong> rts 为1表示拉低电平，为0表示拉高电平</p></li>
+<li><p><strong>rts</strong> 主机请求的 RTS 状态，<code class="docutils literal notranslate"><span class="pre">true</span></code> 表示有效，物理电平由板级实现决定。</p></li>
 </ul>
 </section>
 <section id="cdc-acm-descriptor-init">
 <h3>CDC_ACM_DESCRIPTOR_INIT<a class="headerlink" href="#cdc-acm-descriptor-init" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">CDC_ACM_DESCRIPTOR_INIT</span></code> 配置了默认的 cdc acm 需要的描述符以及参数，方便用户使用。总长度为 <cite>CDC_ACM_DESCRIPTOR_LEN</cite> 。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="n">CDC_ACM_DESCRIPTOR_INIT</span><span class="p">(</span><span class="n">bFirstInterface</span><span class="p">,</span><span class="w"> </span><span class="n">int_ep</span><span class="p">,</span><span class="w"> </span><span class="n">out_ep</span><span class="p">,</span><span class="w"> </span><span class="n">in_ep</span><span class="p">,</span><span class="w"> </span><span class="n">str_idx</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="n">CDC_ACM_DESCRIPTOR_INIT</span><span class="p">(</span><span class="n">bFirstInterface</span><span class="p">,</span><span class="w"> </span><span class="n">int_ep</span><span class="p">,</span><span class="w"> </span><span class="n">out_ep</span><span class="p">,</span><span class="w"> </span><span class="n">in_ep</span><span class="p">,</span><span class="w"> </span><span class="n">wMaxPacketSize</span><span class="p">,</span><span class="w"> </span><span class="n">str_idx</span><span class="p">)</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -440,6 +467,7 @@ bos描述符，winusb 描述符。</p>
 <li><p><strong>int_ep</strong> 表示中断端点地址（带方向）</p></li>
 <li><p><strong>out_ep</strong> 表示 bulk out 端点地址（带方向）</p></li>
 <li><p><strong>in_ep</strong> 表示 bulk in 端点地址（带方向）</p></li>
+<li><p><strong>wMaxPacketSize</strong> Bulk IN 和 OUT 端点的最大包长</p></li>
 <li><p><strong>str_idx</strong> 控制接口对应的字符串 id</p></li>
 </ul>
 </section>
@@ -486,14 +514,14 @@ bos描述符，winusb 描述符。</p>
 <section id="usbd-msc-get-cap">
 <h3>usbd_msc_get_cap<a class="headerlink" href="#usbd-msc-get-cap" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_msc_get_cap</span></code> 用来获取存储器的 lun、扇区个数和每个扇区大小。用户必须实现该函数。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_msc_get_cap</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">lun</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="o">*</span><span class="n">block_num</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="o">*</span><span class="n">block_size</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_msc_get_cap</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">lun</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="o">*</span><span class="n">block_num</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="o">*</span><span class="n">block_size</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p><strong>busid</strong> USB 总线 id</p></li>
-<li><p><strong>lun</strong> 存储逻辑单元，暂时无用，默认支持一个</p></li>
+<li><p><strong>lun</strong> 逻辑单元编号，从 0 开始，数量由 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBDEV_MSC_MAX_LUN</span></code> 配置</p></li>
 <li><p><strong>block_num</strong>  存储扇区个数</p></li>
-<li><p><strong>block_size</strong>  存储扇区大小</p></li>
+<li><p><strong>block_size</strong> 存储扇区大小，单位为字节</p></li>
 </ul>
 </section>
 <section id="usbd-msc-sector-read">
@@ -504,10 +532,11 @@ bos描述符，winusb 描述符。</p>
 </div>
 <ul class="simple">
 <li><p><strong>busid</strong> USB 总线 id</p></li>
-<li><p><strong>lun</strong> 存储逻辑单元，暂时无用，默认支持一个</p></li>
+<li><p><strong>lun</strong> 逻辑单元编号</p></li>
 <li><p><strong>sector</strong> 扇区偏移</p></li>
 <li><p><strong>buffer</strong> 存储读取的数据的指针</p></li>
-<li><p><strong>length</strong> 读取长度</p></li>
+<li><p><strong>length</strong> 读取字节数</p></li>
+<li><p><strong>return</strong> 返回 0 表示成功，其他值表示介质读取失败</p></li>
 </ul>
 </section>
 <section id="usbd-msc-sector-write">
@@ -518,10 +547,11 @@ bos描述符，winusb 描述符。</p>
 </div>
 <ul class="simple">
 <li><p><strong>busid</strong> USB 总线 id</p></li>
-<li><p><strong>lun</strong> 存储逻辑单元，暂时无用，默认支持一个</p></li>
+<li><p><strong>lun</strong> 逻辑单元编号</p></li>
 <li><p><strong>sector</strong> 扇区偏移</p></li>
 <li><p><strong>buffer</strong> 写入数据指针</p></li>
-<li><p><strong>length</strong> 写入长度</p></li>
+<li><p><strong>length</strong> 写入字节数</p></li>
+<li><p><strong>return</strong> 返回 0 表示成功，其他值表示介质写入失败</p></li>
 </ul>
 </section>
 </section>
@@ -552,20 +582,22 @@ bos描述符，winusb 描述符。</p>
 <section id="usbd-audio-open">
 <h3>usbd_audio_open<a class="headerlink" href="#usbd-audio-open" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_audio_open</span></code>  用来开启音频数据传输。主机发送开启命令的回调函数。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_audio_open</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_audio_open</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>intf</strong> 开启的接口号</p></li>
 </ul>
 </section>
 <section id="usbd-audio-close">
 <h3>usbd_audio_close<a class="headerlink" href="#usbd-audio-close" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_audio_close</span></code>  用来关闭音频数据传输。主机发送关闭命令的回调函数。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_audio_close</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_audio_close</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>intf</strong> 关闭的接口号</p></li>
 </ul>
 </section>
@@ -657,20 +689,22 @@ bos描述符，winusb 描述符。</p>
 <section id="usbd-video-open">
 <h3>usbd_video_open<a class="headerlink" href="#usbd-video-open" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_video_open</span></code>  用来开启视频数据传输。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_video_open</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_video_open</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>intf</strong> 开启的接口号</p></li>
 </ul>
 </section>
 <section id="usbd-video-close">
 <h3>usbd_video_close<a class="headerlink" href="#usbd-video-close" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_video_close</span></code>  用来关闭视频数据传输。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_video_open</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbd_video_close</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
+<li><p><strong>busid</strong> USB 总线编号</p></li>
 <li><p><strong>intf</strong> 关闭的接口号</p></li>
 </ul>
 </section>
@@ -683,16 +717,17 @@ bos描述符，winusb 描述符。</p>
 <ul class="simple">
 <li><p><strong>busid</strong> USB 总线 id</p></li>
 <li><p><strong>ep</strong> 视频数据端点地址</p></li>
-<li><p><strong>ep_buf</strong> 视频数据端点传输缓冲区</p></li>
+<li><p><strong>ep_buf</strong> 视频数据端点传输缓冲区，至少能容纳一个完整的 UVC payload（含头部）</p></li>
 <li><p><strong>stream_buf</strong> 一帧视频数据源缓冲区</p></li>
 <li><p><strong>stream_len</strong> 一帧视频数据源缓冲区大小</p></li>
-<li><p><strong>do_copy</strong> 是否需要将 stream_buf 数据复制到 ep_buf 中，当前仅当 stream_buf 在 nocache 区域并且未开启 DCACHE_ENABLE 时该参数才为 false</p></li>
+<li><p><strong>do_copy</strong> 设为 <code class="docutils literal notranslate"><span class="pre">true</span></code> 时使用 <code class="docutils literal notranslate"><span class="pre">ep_buf</span></code> 发送。设为 <code class="docutils literal notranslate"><span class="pre">false</span></code> 时，首包仍使用 <code class="docutils literal notranslate"><span class="pre">ep_buf</span></code>，后续包直接从 <code class="docutils literal notranslate"><span class="pre">stream_buf</span></code> 发送，并在各段数据前写入 UVC payload 头。此时源缓冲区须可写并满足控制器的 DMA 和 cache 要求。</p></li>
 </ul>
+<p>在视频 IN 端点完成回调中调用 <code class="docutils literal notranslate"><span class="pre">usbd_video_stream_split_transfer()</span></code> 继续发送当前帧。帧缓冲区在整帧完成前保持有效。</p>
 </section>
 <section id="usbd-video-stream-split-transfer">
 <h3>usbd_video_stream_split_transfer<a class="headerlink" href="#usbd-video-stream-split-transfer" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">usbd_video_stream_split_transfer</span></code>  用来分割视频数据流发送。需要搭配 <cite>usbd_video_stream_start_write</cite> 使用。</p>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbd_video_stream_split_transfer</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">bool</span><span class="w"> </span><span class="nf">usbd_video_stream_split_transfer</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">busid</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -704,12 +739,15 @@ bos描述符，winusb 描述符。</p>
 </section>
 <section id="rndis">
 <h2>RNDIS<a class="headerlink" href="#rndis" title="Link to this heading"></a></h2>
+<p>通过 <code class="docutils literal notranslate"><span class="pre">usbd_rndis_init_intf()</span></code> 初始化控制和数据接口，按描述符顺序注册。链路状态通过 <code class="docutils literal notranslate"><span class="pre">usbd_rndis_set_connect()</span></code> 上报。裸机应用可使用 <code class="docutils literal notranslate"><span class="pre">usbd_rndis_start_read()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbd_rndis_start_write()</span></code>，lwIP 集成示例见 <code class="docutils literal notranslate"><span class="pre">demo/cdc_rndis_template.c</span></code>。</p>
 </section>
 <section id="cdc-ecm">
 <h2>CDC ECM<a class="headerlink" href="#cdc-ecm" title="Link to this heading"></a></h2>
+<p>通过 <code class="docutils literal notranslate"><span class="pre">usbd_cdc_ecm_init_intf()</span></code> 初始化控制和数据接口，注册顺序与描述符一致。使用 <code class="docutils literal notranslate"><span class="pre">usbd_cdc_ecm_set_connect()</span></code> 通知连接状态和速率。完整注册和发送示例见 <code class="docutils literal notranslate"><span class="pre">demo/cdc_ecm_template.c</span></code>。</p>
 </section>
 <section id="mtp">
 <h2>MTP<a class="headerlink" href="#mtp" title="Link to this heading"></a></h2>
+<p>通过 <code class="docutils literal notranslate"><span class="pre">usbd_mtp_init_intf()</span></code> 绑定 MTP 的 OUT、IN 和中断端点。应用新增或删除媒体对象后，可分别调用 <code class="docutils literal notranslate"><span class="pre">usbd_mtp_notify_object_add()</span></code> 或 <code class="docutils literal notranslate"><span class="pre">usbd_mtp_notify_object_remove()</span></code>。注册示例见 <code class="docutils literal notranslate"><span class="pre">demo/mtp_template.c</span></code>。</p>
 </section>
 </section>
 

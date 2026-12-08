@@ -236,7 +236,7 @@
 <p>除此之外可能存在其他未知 BUG，请自行测试。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>从 1.7.0 开始，新增 dwc2_get_gd_reg，用于软件模拟 DWC2 参数寄存器信息，以替换硬件参数寄存器</p>
+<p>从 v1.7.0 开始，新增 dwc2_get_gd_reg，用于软件模拟 DWC2 参数寄存器信息，以替换硬件参数寄存器</p>
 </div>
 </section>
 <section id="usb-log-dbg">
@@ -298,7 +298,7 @@
 <section id="usb-err-nak">
 <h2>USB_ERR_NAK 说明<a class="headerlink" href="#usb-err-nak" title="Link to this heading"></a></h2>
 <p>USB_ERR_NAK 只存在于 DWC2 buffer dma/slave 模式(我们不使用 slave 模式)，DWC2 在 buffer dma模式下对于中断传输不支持硬件处理 NAK 中断，因此需要软件处理，导致 NAK 中断非常多。
-<strong>从 1.7.0 开始驱动内部会根据 SOF 中断 + 端点 binterval 间隔调度，不再需要用户使用软件定时器， 旧版本仅支持 1ms or  125us 的调度</strong>。
+<strong>从 v1.7.0 开始驱动内部会根据 SOF 中断 + 端点 binterval 间隔调度，不再需要用户使用软件定时器， 旧版本仅支持 1ms or  125us 的调度</strong>。
 DWC2 scatter/gather dma 模式下则全部由硬件处理，但是不支持 split 传输。总结， <strong>食之无味，弃之可惜</strong>。</p>
 </section>
 <section id="usb-host-usb">
@@ -323,7 +323,8 @@ DWC2 scatter/gather dma 模式下则全部由硬件处理，但是不支持 spli
 </section>
 <section id="urb">
 <h2>主机 urb 的生命周期<a class="headerlink" href="#urb" title="Link to this heading"></a></h2>
-<p>从枚举开始到断开结束，中途不可以随意清除 urb。</p>
+<p>v1.7.0 之前生命周期是从设备 connect 到 disconnect 结束，中途不可以随意清除 urb。v1.7.0 之后是从 submit 到 complete 或者 kill 结束，中途不可以随意清除 urb。（因为中间有个 data toggle 需要全局保存，从 urb 移动到了 usbh_endpoint）</p>
+<p>也就是说，v1.7.0 之前，即使 kill 了 urb 也不能释放 urb。v1.7.0 之后则没有这个限制，该功能是为了后续 linux 适配修改。</p>
 </section>
 <section id="class">
 <h2>主机 class 变量生命周期的处理<a class="headerlink" href="#class" title="Link to this heading"></a></h2>
