@@ -360,6 +360,10 @@ if RT_USING_CHERRYUSB
                 bool "ch32_usbss"
         endchoice
 
+        config RT_CHERRYUSB_HOST_VHCI
+            bool "Enable vhci for usbip client"
+            default n
+
         config RT_CHERRYUSB_HOST_LIBUSB
             bool "Enable libusb host adapter"
             select USBHOST_LIBUSB

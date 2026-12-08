@@ -317,6 +317,11 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         path += [cwd + '/port/rp2040']
         src += Glob('port/rp2040/usb_hc_rp2040.c')
 
+    if GetDepend(['PKG_CHERRYUSB_HOST_VHCI']):
+        path += [cwd + '/port/vhci']
+        src += Glob('port/vhci/usb_hc_vhci.c')
+        src += Glob('port/vhci/usbip.c')
+
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_ACM']):
         src += Glob('class/serial/usbh_cdc_acm.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_HID']):
