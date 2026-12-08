@@ -1,4 +1,4 @@
-libusb 主机 API
+libusb 适配层
 ================
 
 CherryUSB 在 MCU 上通过 ``platform/libusb/libusb.h`` 提供 libusb 兼容接口。Control 支持同步传输，bulk 和 interrupt 支持同步及异步传输。

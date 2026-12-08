@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>libusb 主机 API &mdash; CherryUSB 1.6.1 documentation</title>
+  <title>libusb 适配层 &mdash; CherryUSB 1.6.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=80d5e7a1" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
@@ -19,8 +19,8 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="主从驱动" href="api_port.html" />
-    <link rel="prev" title="主机协议栈" href="api_host.html" /> 
+    <link rel="next" title="CDC" href="../class/class_cdc.html" />
+    <link rel="prev" title="USB CONFIG 说明" href="api_config.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -65,15 +65,15 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="api_device.html">设备协议栈</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api_host.html">主机协议栈</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">libusb 主机 API</a><ul>
+<li class="toctree-l1"><a class="reference internal" href="api_port.html">主从驱动</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api_config.html">USB CONFIG 说明</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">libusb 适配层</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#id1">初始化和设备句柄</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id2">同步传输</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id3">设备列表与描述符</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id4">异步传输</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="api_port.html">主从驱动</a></li>
-<li class="toctree-l1"><a class="reference internal" href="api_config.html">USB CONFIG 说明</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Class 指南</span></p>
 <ul>
@@ -163,7 +163,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">libusb 主机 API</li>
+      <li class="breadcrumb-item active">libusb 适配层</li>
       <li class="wy-breadcrumbs-aside">
             <a href="../_sources/api/api_libusb.rst.txt" rel="nofollow"> View page source</a>
       </li>
@@ -173,8 +173,8 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="libusb-api">
-<h1>libusb 主机 API<a class="headerlink" href="#libusb-api" title="Link to this heading"></a></h1>
+  <section id="libusb">
+<h1>libusb 适配层<a class="headerlink" href="#libusb" title="Link to this heading"></a></h1>
 <p>CherryUSB 在 MCU 上通过 <code class="docutils literal notranslate"><span class="pre">platform/libusb/libusb.h</span></code> 提供 libusb 兼容接口。Control 支持同步传输，bulk 和 interrupt 支持同步及异步传输。</p>
 <section id="id1">
 <h2>初始化和设备句柄<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
@@ -218,8 +218,8 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="api_host.html" class="btn btn-neutral float-left" title="主机协议栈" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="api_port.html" class="btn btn-neutral float-right" title="主从驱动" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="api_config.html" class="btn btn-neutral float-left" title="USB CONFIG 说明" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../class/class_cdc.html" class="btn btn-neutral float-right" title="CDC" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>
