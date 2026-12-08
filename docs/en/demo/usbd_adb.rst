@@ -1,7 +1,7 @@
 ADB Device
 =================
 
-The adb device demo refers to the `demo/adb/usbd_adb_template.c` template. It adapts to **cherrysh** (`platform/demo/adb/cherrysh_port.c`) and **rt-thread msh** (`platform/rtthread/usbd_adb_shell.c`) by default. You only need to add the following initialization in main.
+For the ADB device example, see ``demo/adb_template.c``. Initialize it as follows.
 
 .. code-block:: C
 
@@ -11,11 +11,19 @@ If using rt-thread, you also need to enable adb device in menuconfig.
 
 .. figure:: img/rtt_adb_shell1.png
 
-Entering ADB
+Using the shell
+---------------
+
+The example supports **cherrysh** and **RT-Thread msh** by default. Supply a platform adapter when using another shell.
+
+.. note:: To use cherrysh, add ``class/adb/usbd_adb_cherrysh.c`` to the build.
+
+Using ADB sync
 --------------
 
-- When using **cherrysh**, automatically enters adb mode after enumeration is completed
-- When using **msh**, you need to input ``adb_enter`` in **msh** to enter adb mode
+The example supports **FatFs** and **RT-Thread DFS** by default. With FatFs, mount the filesystem at ``/`` before initialization. See ``platform/fatfs/vfs_fatfs_port.c``.
+
+.. note:: To use ADB sync with FatFs, add ``class/adb/usbd_adb_sync.c`` and ``platform/fatfs/vfs_fatfs_port.c`` to the build.
 
 Exiting ADB
 --------------

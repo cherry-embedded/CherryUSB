@@ -30,6 +30,8 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统（�
 - 等价于使用 uart tx dma/uart rx dma
 - 收发长度没有限制，用户不需要关心 USB 分包过程（分包过程在 porting 中处理）
 
+除此之外，支持非常丰富的 Class 驱动和第三方组件适配，方便用户快速使用 USB 功能。
+
 ### 易于发挥 USB 性能
 
 考虑到 USB 性能问题，尽量达到 USB 硬件理论带宽，因此，设计的数据收发类接口具备以下优点：
@@ -124,6 +126,9 @@ CherryUSB Host 协议栈当前实现以下功能：
 - 支持 Vendor network 类(RTL8152、AX88772)
 - 支持 USB modeswitch
 - 支持 Android Open Accessory
+- 支持 libusb API
+- 支持作为 USBIP Client(通过 VHCI), 支持作为 USBIP Server
+- 支持 USB WIFI 驱动 for rtw88/rtw89/mt76 with softmac stack, aic8800/bl616 with fullmac stack
 - 支持多主机 USBIP（IP 可以不一样）
 
 同时，CherryUSB Host 协议栈还提供了 lsusb 的功能，借助 shell 插件可以查看所有挂载设备的信息，包括外部 hub 上的设备的信息。
@@ -180,14 +185,14 @@ x 受以下宏影响：
 
 | 控制器 | 支持情况 |
 | --- | --- |
-| OHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持 Cache |
-| EHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持使用 OHCI 作为伴随控制器<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache |
-| xHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速、高速和超高速设备<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache |
-| DWC2（Synopsys） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>设备端支持 Slave、Buffer DMA 和 Descriptor DMA 模式<br>主机端支持 Buffer DMA 和 Descriptor DMA 模式<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持设备端远程唤醒<br>支持 Cache |
+| OHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持 Cache 处理 |
+| EHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持使用 OHCI 作为伴随控制器<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache 处理 |
+| xHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速、高速和超高速设备<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache 处理 |
+| DWC2（Synopsys） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>设备端支持 Slave、Buffer DMA 和 Descriptor DMA 模式<br>主机端支持 Buffer DMA 和 Descriptor DMA 模式<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持设备端远程唤醒<br>支持 Cache 处理 |
 | MUSB（Mentor） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>由于硬件管道数量较少，不支持 Hub<br>不支持设备端远程唤醒<br>仅支持 FIFO 模式，不支持 DMA |
-| FOTG210（Faraday） | 支持控制、批量、中断和等时传输<br>设备端支持 VDMA 模式<br>支持设备端远程唤醒<br>主机端使用 EHCI |
-| CHIPIDEA（Synopsys） | 支持控制、批量、中断和等时传输<br>支持设备端远程唤醒<br>主机端使用 EHCI |
-| CDNS2（Cadence） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持设备端远程唤醒 |
+| FOTG210（Faraday） | 支持控制、批量、中断和等时传输<br>设备端支持 VDMA 模式<br>支持设备端远程唤醒<br>主机端使用 EHCI <br>支持 Cache 处理|
+| CHIPIDEA（Synopsys） | 支持控制、批量、中断和等时传输<br>支持设备端远程唤醒<br>主机端使用 EHCI <br>支持 Cache 处理|
+| CDNS2（Cadence） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持设备端远程唤醒<br>支持 Cache 处理 |
 | CDNS3（Cadence） | 由于没有开放的 CDNS3 SOC or MCU SDK，暂不支持设备端<br>主机端使用 xHCI |
 | DWC3（Synopsys） | 由于没有开放的 DWC3 SOC or MCU SDK，暂不支持设备端<br>主机端使用 xHCI |
 

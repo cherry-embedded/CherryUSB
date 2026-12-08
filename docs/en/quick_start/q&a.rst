@@ -48,6 +48,8 @@ Additionally, GD cannot use the EPDIS function to close endpoints after reset. U
 
 There may also be other unknown bugs; please test yourself.
 
+.. note:: Starting with v1.7.0, ``dwc2_get_gd_reg()`` provides DWC2 parameter register values in software in place of the hardware register values.
+
 Cannot enumerate after enabling USB_LOG_DBG
 ----------------------------------------------------------------
 
@@ -115,10 +117,12 @@ Check PHY configuration, cache configuration (if any), power supply (recommend s
 USB_ERR_NAK explanation
 ----------------------------------------------------------------
 
-USB_ERR_NAK only exists in DWC2 buffer DMA/slave mode (we don't use slave mode). DWC2 in buffer DMA mode doesn't support hardware handling of NAK interrupts for interrupt transfers, requiring software handling, resulting in very frequent NAK interrupts. Recommend using with timer.
+``USB_ERR_NAK`` occurs in DWC2 buffer DMA or slave mode. CherryUSB uses buffer DMA. In buffer DMA mode, software handles NAK interrupts for interrupt transfers, so they can occur frequently.
+
+**Starting with v1.7.0, the driver schedules these transfers using SOF interrupts and the endpoint's bInterval. Applications no longer need a software timer. Earlier releases scheduled transfers only at 1 ms or 125 µs.**
 DWC2 scatter/gather DMA mode is fully handled by hardware but doesn't support split transfers. In summary, **tasteless to eat, pity to discard**.
 
-USB host connecting USB network adapter issues
+USB host recognizes a network adapter but has no connectivity
 ----------------------------------------------------------------
 
 Manifests as network adapter recognition and IP address allocation but inability to ping. This is because the network adapter itself needs to enable auto-dial, usually requiring AT port settings. Specifically for EC20/ML307 modules.
@@ -133,3 +137,74 @@ Which IPs have data alignment requirements
 
 - When CONFIG_USB_DCACHE_ENABLE is not enabled, only DWC2/WCH/AIC IP requires 4-byte alignment, others need only 1-byte alignment.
 - When CONFIG_USB_DCACHE_ENABLE is enabled, all IPs need alignment to CONFIG_USB_ALIGN_SIZE bytes
+
+Host thread priorities
+-------------------------------------------------
+
+Set the enumeration thread to a lower priority than any USB application thread that submits URBs.
+
+.. _host_urb_lifecycle:
+
+Host URB lifecycle
+-------------------------------------------------
+
+Before v1.7.0, keep the URB from device connection until disconnection, including after cancellation. Starting with v1.7.0, keep it from submission until completion or until cancellation finishes. The data toggle now lives in ``usbh_endpoint``, so the URB can be released after successful cancellation. This change prepares for Linux USB and libusb integration.
+
+Host class resource lifetime
+-------------------------------------------------
+
+Class resources may be released once the class disconnect function returns. Finish all access to those resources before returning. When one thread owns all class resources, use either of the following approaches.
+
+- Wait for the worker to signal a semaphore on exit.
+
+.. code-block:: C
+
+    static usb_osal_sem_t xxx_exit_sem;
+
+    /* Before starting the worker, create a semaphore with an initial count of 0. */
+    xxx_exit_sem = usb_osal_sem_create(0);
+
+    static void xxx_thread(void *arg)
+    {
+        struct usbh_xxx *xxx = arg;
+        int ret;
+
+        while (xxx->hport->connected) {
+            usbh_bulk_urb_fill(&xxx->xxxin_urb, xxx->hport, xxx->bulkin,
+                               buffer, length, timeout, NULL, NULL);
+            ret = usbh_submit_urb(&xxx->xxxin_urb);
+            if (ret < 0) {
+                break;
+            }
+
+            /* Process the received data. */
+        }
+
+        /* Finish any remaining cleanup here. */
+        usb_osal_sem_give(xxx_exit_sem);
+        /* From here, the worker must stop accessing xxx, the URB, and its buffer. */
+        usb_osal_thread_delete(NULL);
+    }
+
+    void usbh_xxx_stop(struct usbh_xxx *xxx)
+    {
+        /* Wait until the worker has finished using the class resources. */
+        usb_osal_sem_take(xxx_exit_sem, USB_OSAL_WAITING_FOREVER);
+    }
+
+- Delete the worker directly when it owns all class resources.
+
+.. code-block:: C
+
+    void usbh_xxx_stop(struct usbh_xxx *xxx)
+    {
+        usb_osal_thread_delete(xxx->thread);
+    }
+
+.. note:: Serial and networking classes already handle this cleanup.
+
+Writing a host class driver
+-------------------------------------------------
+
+- In the class connect and disconnect paths, use USB control transfers for enumeration and class setup. Run non-control transfers from the application or worker.
+- Keep these paths responsive to plug and unplug events by moving other blocking work to the worker.

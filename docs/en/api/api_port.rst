@@ -15,8 +15,9 @@ usb_dc_init
 
 .. code-block:: C
 
-    int usb_dc_init(void);
+    int usb_dc_init(uint8_t busid);
 
+- **busid** USB bus ID
 - **return** Returns 0 for success, other values indicate error
 
 usb_dc_deinit
@@ -26,8 +27,9 @@ usb_dc_deinit
 
 .. code-block:: C
 
-    int usb_dc_deinit(void);
+    int usb_dc_deinit(uint8_t busid);
 
+- **busid** USB bus ID
 - **return** Returns 0 for success, other values indicate error
 
 usbd_set_address
@@ -37,8 +39,9 @@ usbd_set_address
 
 .. code-block:: C
 
-    int usbd_set_address(const uint8_t addr);
+    int usbd_set_address(uint8_t busid, const uint8_t addr);
 
+- **busid** USB bus ID
 - **addr** Device address
 - **return** Returns 0 for success, other values indicate error
 
@@ -49,8 +52,9 @@ usbd_ep_open
 
 .. code-block:: C
 
-    int usbd_ep_open(const struct usb_endpoint_descriptor *ep);
+    int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep);
 
+- **busid** USB bus ID
 - **ep** Endpoint descriptor
 - **return** Returns 0 for success, other values indicate error
 
@@ -61,8 +65,9 @@ usbd_ep_close
 
 .. code-block:: C
 
-    int usbd_ep_close(const uint8_t ep);
+    int usbd_ep_close(uint8_t busid, const uint8_t ep);
 
+- **busid** USB bus ID
 - **ep** Endpoint address
 - **return** Returns 0 for success, other values indicate error
 
@@ -73,8 +78,9 @@ usbd_ep_set_stall
 
 .. code-block:: C
 
-    int usbd_ep_set_stall(const uint8_t ep);
+    int usbd_ep_set_stall(uint8_t busid, const uint8_t ep);
 
+- **busid** USB bus ID
 - **ep** Endpoint address
 - **return** Returns 0 for success, other values indicate error
 
@@ -85,8 +91,9 @@ usbd_ep_clear_stall
 
 .. code-block:: C
 
-    int usbd_ep_clear_stall(const uint8_t ep);
+    int usbd_ep_clear_stall(uint8_t busid, const uint8_t ep);
 
+- **busid** USB bus ID
 - **ep** Endpoint address
 - **return** Returns 0 for success, other values indicate error
 
@@ -97,10 +104,12 @@ usbd_ep_is_stalled
 
 .. code-block:: C
 
-    int usbd_ep_is_stalled(const uint8_t ep, uint8_t *stalled);
+    int usbd_ep_is_stalled(uint8_t busid, const uint8_t ep, uint8_t *stalled);
 
+- **busid** USB bus ID
 - **ep** Endpoint address
-- **return** Returns 1 for stalled, 0 for not stalled
+- **stalled** Output status. A value of 1 means the endpoint is halted, and 0 means it is clear.
+- **return** Returns 0 on success or a negative value on failure
 
 usbd_ep_start_write
 """"""""""""""""""""""""""""""""""""
@@ -154,8 +163,9 @@ usb_hc_init
 
 .. code-block:: C
 
-    int usb_hc_init(void);
+    int usb_hc_init(struct usbh_bus *bus);
 
+- **bus** Current host bus object
 - **return** Returns 0 for success, other values indicate error
 
 usb_hc_deinit
@@ -165,8 +175,9 @@ usb_hc_deinit
 
 .. code-block:: C
 
-    int usb_hc_deinit(void);
+    int usb_hc_deinit(struct usbh_bus *bus);
 
+- **bus** Current host bus object
 - **return** Returns 0 for success, other values indicate error
 
 usbh_roothub_control
@@ -176,8 +187,9 @@ usbh_roothub_control
 
 .. code-block:: C
 
-    int usbh_roothub_control(struct usb_setup_packet *setup, uint8_t *buf);
+    int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, uint8_t *buf);
 
+- **bus** Current host bus object
 - **setup** Request
 - **buf** Reception buffer
 - **return** Returns 0 for success, other values indicate error
@@ -185,7 +197,7 @@ usbh_roothub_control
 usbh_submit_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_submit_urb`` submits a transfer to endpoint ``urb->ep`` on the device associated with ``urb->hport``. **This function is open to users**.
+``usbh_submit_urb`` submits a transfer to endpoint ``urb->ep`` on the device associated with ``urb->hport``. Submit control, bulk, and interrupt requests to the same endpoint one at a time, after the preceding request completes. Submit isochronous requests according to the selected HCD’s queue and frame scheduling capabilities.
 
 .. code-block:: C
 
@@ -206,11 +218,10 @@ Among them, the `urb` structure information is as follows:
 .. code-block:: C
 
     struct usbh_urb {
-        usb_slist_t list;
+        usb_dlist_t list;
         void *hcpriv;
         struct usbh_hubport *hport;
         struct usbh_endpoint *ep;
-        uint8_t data_toggle;
         uint32_t interval;
         struct usb_setup_packet *setup;
         uint8_t *transfer_buffer;
@@ -230,26 +241,27 @@ Among them, the `urb` structure information is as follows:
     #endif
     };
 
+- **list** List node used by the HCD
 - **hcpriv** Host controller driver private member
 - **hport** The hport used by current URB
 - **ep** A pointer to the endpoint used by the URB. Its descriptor is stored in ``ep_desc``.
-- **data_toggle** Current data toggle
-- **interval** URB transfer interval in microseconds. If interval is greater than 1000us, software timer needs to be used for maintenance
+- **interval** Interrupt URB interval in microseconds. ``usbh_int_urb_fill()`` computes it from the device speed and ``ep->ep_desc.bInterval``. The formula is ``bInterval * 1000`` at low or full speed and ``2^(bInterval - 1) * 125`` at high speed or above.
 - **setup** Setup request buffer, used by endpoint 0
 - **transfer_buffer** Transfer data buffer
 - **transfer_buffer_length** Transfer length
 - **transfer_flags** Flags carried during transfer
 - **actual_length** Actual transfer length
-- **timeout** Transfer timeout. If 0, the function is non-blocking and can be used in interrupts
+- **timeout** Synchronous wait time in milliseconds. Use 0 for asynchronous submission.
 - **errorcode** Error code
-- **num_of_iso_packets** Number of ISO frames or microframes
+- **num_of_iso_packets** Number of packets in this isochronous transfer
+- **start_frame** Isochronous start frame. Scheduling details depend on the HCD.
 - **complete** Transfer completion callback function
 - **arg** Parameters carried when transfer completes
-- **iso_packet** ISO data packet
+- **iso_packet** Per-packet parameters and results. Provide an array for compilers that use the pointer member. For compilers that use the trailing array member, allocate extra space for the array with the URB.
 
-.. note:: Set the synchronous wait time according to application requirements. On synchronous timeout, the submit path handles cancellation and cleanup; the caller handles the return result. Asynchronous transfers report their results through the complete callback.
+.. note:: Set the synchronous wait time according to application requirements. On synchronous timeout, the submit path calls ``usbh_kill_urb()`` for cancellation and cleanup, and the caller handles the return result. Asynchronous transfers report their results through the complete callback.
 
-`errorcode` can return the following values:
+``errorcode`` uses the constants defined in ``common/usb_errno.h``. On failure, it stores the negative value of the corresponding constant.
 
 .. code-block:: C
 
@@ -287,7 +299,7 @@ Among them, the `iso_packet` structure information is as follows:
 usbh_kill_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_kill_urb`` cancels the transfer associated with the specified URB. **This function is open to users**.
+``usbh_kill_urb`` cancels the transfer associated with the specified URB. Call it from thread context. The caller cancels an asynchronous request on timeout or shutdown, while the HCD handles cleanup for synchronous submission timeouts.
 
 .. code-block:: C
 
@@ -298,6 +310,6 @@ usbh_kill_urb
 
 Usage: during device disconnection, the enumeration thread cancels the class's in-flight URBs. On synchronous timeout, the submit path handles cancellation and cleanup; the caller handles the submit result.
 
-Cancelling a synchronous request wakes its waiting thread. Cancelling an asynchronous request invokes its error callback. The error callback runs in the kill caller's context and handles the error to end the current transfer; normal success callbacks may submit further transfers as required by the application.
+.. note:: Once cancellation succeeds and all associated callbacks finish, the caller can reuse or free the URB and buffers. If the HCD reports completion during cancellation, the callback may receive ``-USB_ERR_SHUTDOWN`` in the thread that called ``usbh_kill_urb()``.
 
 During disconnection, stop application submissions, cancel in-flight requests, terminate the associated worker threads, then release application objects. The caller manages the application memory for URBs and data buffers.

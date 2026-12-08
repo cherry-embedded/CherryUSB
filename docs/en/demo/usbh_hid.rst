@@ -30,7 +30,6 @@ This section mainly introduces the use of Host HID class.
 
         /* test with only one buffer, if you have more hid class, modify by yourself */
 
-        /* Suggest you to use timer for int transfer and use ep interval */
         usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0, usbh_hid_callback, hid_class);
         ret = usbh_submit_urb(&hid_class->intin_urb);
         if (ret < 0) {
@@ -43,13 +42,6 @@ This section mainly introduces the use of Host HID class.
     }
 
 - Of course, you can also not use asynchronous operations, but use synchronous operations with timeout.
-- HID uses interrupt transfer, so normally we need to set a timer based on **bInterval** to trigger interrupt transfer at regular intervals. This is not used in the demo. If you have precise time requirements, you can choose to use a timer to trigger asynchronous sending.
-- Taking hub communication as an example, a one-time timer is used, but a periodic timer can also be used.
+- HID interrupt transfers are scheduled using the endpoint's ``bInterval``.
 
-.. code-block:: C
-
-    hub->int_timer = usb_osal_timer_create("hubint_tim", USBH_GET_URB_INTERVAL(hub->intin->ep_desc.bInterval, hport->speed) / 1000, hub_int_timeout, hub, 0);
-
-.. note::
-
-    Here `USBH_GET_URB_INTERVAL` is a macro definition used to calculate the URB transfer interval time based on binterval. The unit is us, while the timer minimum is ms, so it needs to be divided by 1000. For intervals less than or equal to 1ms, no timer is needed.
+.. note:: Before v1.7.0, applications used a software timer for intervals longer than 1 ms. ``USBH_GET_URB_INTERVAL`` returns the interval in microseconds. Divide by 1000 when configuring a timer that takes milliseconds.

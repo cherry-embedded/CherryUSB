@@ -13,6 +13,11 @@ Can achieve hardware limit performance. Of course, the hardware needs to theoret
 - HPM Series (Device can reach 42MB/S, Host 44MB/S, already reached hardware limit)
 - BL Series (Device 32MB/S, Host 25MB/S, already reached hardware limit)
 - STM32F4 Full-speed (Device 900KB/S, Host 1.12MB/S, already reached hardware limit)
+- WCH USBHS (46 MB/s in high-speed device mode and 400 MB/s in SuperSpeed device mode)
+
+.. figure:: img/wch_hs_speed.jpg
+.. figure:: img/wch_ss_speed.png
+.. figure:: img/wch_ss_ch372_speed.png
 
 Device speed test demo: cdc_acm_template.c with log disabled, script uses `tools/test_srcipts/test_cdc_speed.py`
 Host speed test demo: usb_host.c with TEST_USBH_CDC_SPEED=1

@@ -71,3 +71,18 @@ OpenSource based on CherryUSB
     * - f1c200s_library
       - lhdjply
       - https://gitee.com/lhdjply/f1c200s_library
+    * - MuseCube
+      - dydcyy-gh
+      - https://github.com/dydcyy-gh/MuseCube
+    * - zmk
+      - OpenSiFli
+      - https://github.com/OpenSiFli/zmk
+    * - esp-hosted-mcu
+      - espressif
+      - https://github.com/espressif/esp-hosted-mcu
+    * - ds5dongle-bl618-opensource
+      - sqlCRT
+      - https://github.com/sqlCRT/ds5dongle-bl618-opensource
+    * - zephyr-components
+      - YuzukiHD
+      - https://github.com/YuzukiHD/zephyr-components

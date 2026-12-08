@@ -50,7 +50,7 @@ USB Network Card Connection Process
 
 The following example shows the LWIP connection process.
 
-ECM, NCM, RNDIS, ASIX and RTL8152 create their workers inside the class before calling the platform `usbh_xxx_run`; platforms do not create these threads. `CONFIG_USBHOST_NET_THREAD_PRIO` and `CONFIG_USBHOST_NET_THREAD_STACKSIZE` configure their priority and stack size, defaulting to 20 and 2048 bytes.
+ECM, NCM, RNDIS, ASIX and RTL8152 create their workers inside the class before calling the platform `usbh_xxx_run`; platforms do not create these threads. `CONFIG_USBHOST_NET_PRIO` and `CONFIG_USBHOST_NET_STACKSIZE` configure their priority and stack size, defaulting to 20 and 2048 bytes.
 
 - For ECM, the class creates `usbh_cdc_ecm_thread` internally, calls `usbh_cdc_ecm_run` to register the netif after thread creation succeeds, and then starts its timer. The timer submits asynchronous INTR requests; the completion callback parses link state and speed. The thread waits for notifications, receives packets, and calls `usbh_cdc_ecm_link_up(bool up)` to update the netif and DHCP. Disconnect cancels transfers and deletes the thread before calling stop to release the network interface.
 

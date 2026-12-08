@@ -178,3 +178,74 @@ v1.6.0
 - Added TI XMC, Infineon Edge E8x port support
 - DWC2 adds usbd_dwc2_get_system_clock to replace SystemCoreClock; removes __UNALIGNED_UINT32_READ and __UNALIGNED_UINT32_WRITE macros; setup count set to 1; first setup read moved to USB_OTG_GINTSTS_ENUMDNE interrupt
 - DWC2/EHCI adds root hub speed setting
+
+v1.6.1
+---------------------------
+
+- Device: **Added the USB auxiliary display driver.**
+- Device: **Reworked the DFU driver.**
+- Host: **Reworked HID report descriptor parsing.**
+- Host: **Changed hub thread shutdown to use a message queue in place of a mutex.**
+- Host: **Fixed descriptor length parsing.**
+- Port: **HPMicro uses the SUTW semaphore from the ISR for SETUP handling.**
+- Port: DWC2 protects host channel frame configuration with a critical section.
+- Platform: Added the `rt` prefix to RT-Thread files.
+- **Bundled the cherryrb and cherrymp components.**
+- Bug fixes and security checks.
+
+v1.7.0
+---------------------------
+
+- **Added driver registration APIs so that different USB controller IPs can be used in the same project.**
+- **Set the default enumeration thread priority to 29 and the USB application priority to ``CONFIG_USBHOST_PSC_PRIO - 1``. USB application threads run at a higher priority than the enumeration thread to address contention between URB submission and cancellation.**
+- **Fixed security issues and critical-section handling.**
+- **Fixed host resource races among ``usbh_submit_urb()``, ``usbh_kill_urb()``, interrupt handlers, and disconnection. Unified completion, timeout, and cancellation handling in the ``*_urb_waitup()`` paths.**
+- **Changed the host URB endpoint from ``struct usb_endpoint_descriptor`` to ``struct usbh_endpoint`` in preparation for Linux USB and libusb integration.**
+- **Moved ``data_toggle`` from the URB to ``struct usbh_endpoint`` in preparation for Linux USB and libusb integration. See** :ref:`host_urb_lifecycle` **for the updated lifetime rules.**
+- Device: **Added the CDC NCM class driver.**
+- Device: **Added the TMC class driver.**
+- Device: **Added USB 3.0 requests and configuration.**
+- Device: **Reworked ADB with shell and sync support. ADB now requires an OS.**
+- Device: **Added ``usbd_audio_get_volume_range()`` and switched volume reads and writes to ``float``.**
+- Device: Added APIs for querying speed and endpoint information.
+- Device: **Added POSIX-style ``usb_vfs`` APIs.**
+- Device: MSC supports SCSI READ CAPACITY (16) and reports unsupported commands as failed in place of aborting.
+- Device: **Added the gs_usb driver.**
+- Host: **Reworked the audio driver and APIs. Volume is configured from 0 to 100, and up to eight audio sample rates are supported by default.**
+- Host: **Reworked network drivers, added link monitoring, resolved resource races on disconnection, and capped the receive length at 16 KiB.**
+- Host: **Added serial RX flow control.**
+- Host: **Resolved the resource race between serial disconnection and close.**
+- Host: **Consolidated RNDIS response handling in ``usbh_rndis_parse_resp()``.**
+- Host: Added Android RNDIS interface class matching for ``0xEF/0x04/0x01``.
+- Host: Fixed the missing ``hport->intf`` in the HID API.
+- Host: Release the hub port only on disconnect.
+- Host: **Release class resources immediately when ``*_connect()`` fails.**
+- Port: **Added Renesas device support.**
+- Port: **Added ESP32-S31 and ESP32-H4 support.**
+- Port: **Added N32H49X and N32H7XX USBHS support.**
+- Port: **Added N32H4x FSDEV support for N32H47x_48x and N32H49x.**
+- Port: **Removed the legacy WCH drivers and reworked USBFS and USBHS host and device support.**
+- Port: **Added WCH USB 3.0 host and device support.**
+- Port: **Added DWC2 device descriptor DMA support.**
+- Port: Consolidated cache maintenance in ``usbh_submit_urb()``.
+- Port: Moved some glue files into vendor-specific directories.
+- Port: Fixed EHCI cache maintenance for SETUP packets, QHs, and qTDs.
+- Port: **Fixed ``usbd_ep_close()`` for OUT endpoints by asserting global NAK before disabling the endpoint.**
+- Port: **Added SiFli-specific MUSB pipe allocation and fixed incorrect EP0 interrupt disabling and FIFO flushing in ``usbh_kill_urb()``.**
+- Port: Changed low-level APIs from weak definitions to external declarations so missing implementations are caught at link time.
+- Port: **Extended DWC2 and EHCI endpoint interval scheduling up to 1024 ms. DWC2 now schedules using SOF interrupts. Earlier releases were limited to intervals of 1 ms or less.**
+- Port: **DWC2 split transfers skip microframe Y6. See USB 2.0 section 11.18.4, item 1.**
+- Port: **Added VHCI support.**
+- Platform: **Added ZMK support.**
+- Platform: **Added support for multiple host MSC devices on Zephyr.**
+- Platform: Fixed compatibility with older ESP-IDF FatFs versions.
+- Platform: Fixed compatibility with older RT-Thread drivers.
+- Platform: **Added ADB shell and sync support for RT-Thread.**
+- Platform: **Added libusb support.**
+- Platform: **Added usbipd support.**
+- **Updated demos to configure full-speed, high-speed, and other-speed support in place of ``CONFIG_USB_HS``.**
+- **Video frame descriptor macros now take one frame interval.**
+- Added the ``AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL`` and ``AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL`` macros.
+- Updated the USB throughput test tools.
+- Added WCH, SiFli, and Phytium to CI.
+- Fixed issues in the OS abstraction layer.

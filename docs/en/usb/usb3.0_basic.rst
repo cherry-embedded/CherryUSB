@@ -7,7 +7,7 @@ Introduction
 
 
 Similarities and Differences with USB 2.0
---------------------------
+-----------------------------------------
 
 
 Link Layer

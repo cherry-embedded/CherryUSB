@@ -222,7 +222,8 @@ v1.7.0
 - **设置枚举线程优先级默认为 29，修改所有 USB APP 优先级为 CONFIG_USBHOST_PSC_PRIO - 1，需要大于枚举线程优先级，解决 kill urb 和 submit urb 存在的互斥问题**
 - **修复大量安全漏洞和临界问题**
 - **修复主机驱动 usbh_submit_urb, usbh_kill_urb, isr，断连之间可能存在的资源竞争问题。统一 xxx_urb_waitup 处理（包含完成，超时，取消）**
-- **修改主机驱动 urb ep 类型，从 struct usb_endpoint_descriptor 改为 struct usbh_endpoint，为后续适配 linux 使用**
+- **修改主机驱动 urb ep 类型，从 struct usb_endpoint_descriptor 改为 struct usbh_endpoint，为后续适配 linux usb/libusb 使用**
+- **删除 urb data_toggle，移动到 struct usbh_endpoint，urb 生命周期参考 Q&A 章节，为后续适配 linux usb/libusb 使用**
 - device: **新增 cdc ncm class 驱动**
 - device: **新增 tmc class 驱动**
 - device: **新增 usb3.0 request 和配置**
@@ -256,11 +257,14 @@ v1.7.0
 - port: low level api from weak to extern, 防止用户没有实现而使用 weak api
 - port: **支持 dwc2/ehci 超过 1ms 以上的 binterval，最大可达 1024 ms，之前只支持 1ms 以内，dwc2 调度方式使用 SOF 中断，不再需要借助外部定时器**
 - port: **dwc2 split 传输需要跳过 Y6 微帧，否则无法通信，见 USB 2.0 section 11.18.4, item 1**
+- port: **支持 vhci**
 - platform: **zmk 支持**
 - platform: **zephyr 主机多 msc 设备支持**
 - platform: fix idf fatfs 旧版本兼容
 - platform: 修复 rtthread 驱动旧版本支持
 - platform: **rtthread adb shell 和 sync 支持**
+- platform: **libusb 支持**
+- platform: **usbipd 支持**
 - **demo 删除 CONFIG_USB_HS，新增 config fs，hs 和 other speed 支持**
 - **video 宏中的 frame interval 改成只支持一个**
 - 新增 AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL/AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL 宏

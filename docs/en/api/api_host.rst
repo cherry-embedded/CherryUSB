@@ -19,6 +19,7 @@ CLASS Driver Information Structure
         uint8_t bInterfaceClass;       /* Base device class code */
         uint8_t bInterfaceSubClass;    /* Sub-class, depends on base class. Eg. */
         uint8_t bInterfaceProtocol;    /* Protocol, depends on base class. Eg. */
+        uint8_t bInterfaceNumber;      /* Interface number */
         const uint16_t (*id_table)[2]; /* List of Vendor/Product ID pairs */
         const struct usbh_class_driver *class_driver;
     };
@@ -30,7 +31,13 @@ Endpoint Structure
 
     struct usbh_endpoint {
         struct usb_endpoint_descriptor ep_desc;
+        usb_dlist_t urb_list;
+        uint8_t data_toggle;
     };
+
+An HCD that tracks the data toggle in software stores it in the endpoint. Successive URBs for the same endpoint use the same ``usbh_endpoint`` object and carry that state forward.
+
+After successfully clearing an endpoint halt, the host core resets the data toggle to DATA0 for the complete endpoint address, including the direction bit. For example, clearing a halt on ``0x81`` resets EP1 IN. Successfully setting an alternate setting or configuration resets toggles for the affected interface or configuration.
 
 Interface Altsetting Structure
 """"""""""""""""""""""""""""""""""""
@@ -116,7 +123,6 @@ hub Structure
         struct usbh_endpoint *intin;
         struct usbh_urb intin_urb;
         uint8_t *int_buffer;
-        struct usb_osal_timer *int_timer;
     };
 
 usbh_initialize
@@ -126,12 +132,26 @@ usbh_initialize
 
 .. code-block:: C
 
-    int usbh_initialize(uint8_t busid, uint32_t reg_base, usbh_event_handler_t event_handler);
+    typedef void (*usbh_event_handler_t)(uint8_t busid, uint8_t hub_index, uint8_t hub_port, uint8_t intf, uint8_t event);
+    int usbh_initialize(uint8_t busid, uintptr_t reg_base, usbh_event_handler_t event_handler);
 
-- **busid**  bus id, starting from 0, cannot exceed `CONFIG_USBHOST_MAX_BUS`
+- **busid**  Bus ID from 0 to ``CONFIG_USBHOST_MAX_BUS - 1``
 - **reg_base**  hcd register base address
 - **event_handler**  host event callback function, can be NULL
-- **return**  0 indicates normal, other values indicate error
+- **return** Returns 0 once host initialization has started. The event callback reports subsequent device configuration and interface startup.
+
+The callback arguments ``hub_index`` and ``hub_port`` identify the device's port. ``USBH_EVENT_DEVICE_CONFIGURED`` reports that the device has been configured. ``USBH_EVENT_INTERFACE_START`` and ``USBH_EVENT_INTERFACE_STOP`` identify the interface that started or stopped.
+
+Stopping a bus and looking up a port
+""""""""""""""""""""""""""""""""""""
+
+.. code-block:: C
+
+    int usbh_deinitialize(uint8_t busid);
+    struct usbh_hubport *usbh_find_hubport(uint8_t busid, uint8_t hub_index, uint8_t hub_port);
+    uint8_t usbh_get_hport_active_config_index(struct usbh_hubport *hport);
+
+``usbh_deinitialize()`` stops the specified bus and releases its host resources. ``usbh_find_hubport()`` looks up a device by bus, hub, and port number and returns ``NULL`` if it cannot find it. ``usbh_get_hport_active_config_index()`` is a weak function that selects the configuration descriptor index during enumeration. It returns 0 by default.
 
 usbh_find_class_instance
 """"""""""""""""""""""""""""""""""""
@@ -142,8 +162,41 @@ usbh_find_class_instance
 
     void *usbh_find_class_instance(const char *devname);
 
-- **devname**  class name
-- **return**  class structure handle
+- **devname** Device name registered by the class driver
+- **return** Pointer to the class instance, or ``NULL`` if it cannot be found
+
+usbh_control_transfer
+""""""""""""""""""""""""""""""""""""
+
+Call ``usbh_control_transfer()`` from a thread to send a synchronous control request to EP0 on a connected device. The host core serializes control requests to the same device.
+
+.. code-block:: C
+
+    int usbh_control_transfer(struct usbh_hubport *hport, struct usb_setup_packet *setup, uint8_t *buffer);
+
+- **hport** Hub port object for the connected device
+- **setup** Control request setup packet
+- **buffer** Data-stage buffer with at least ``setup->wLength`` bytes. Pass ``NULL`` for requests without a data stage.
+- **return** Data-stage byte count, 0 for a request with no data stage, or a negative error code
+
+Standard control requests
+""""""""""""""""""""""""""""""""""""
+
+.. code-block:: C
+
+    int usbh_get_string_desc(struct usbh_hubport *hport, uint8_t index, uint8_t *output, uint16_t output_len);
+    int usbh_set_interface(struct usbh_hubport *hport, uint8_t intf, uint8_t altsetting);
+    int usbh_endpoint_set_halt(struct usbh_hubport *hport, uint8_t ep_addr);
+    int usbh_endpoint_clear_halt(struct usbh_hubport *hport, uint8_t ep_addr);
+    int usbh_device_set_feature(struct usbh_hubport *hport, uint16_t feature);
+    int usbh_device_clear_feature(struct usbh_hubport *hport, uint16_t feature);
+
+These functions return 0 on success or a negative value on failure.
+
+- ``usbh_get_string_desc()`` reads the requested string descriptor and writes the string to ``output``.
+- ``usbh_set_interface()`` selects an alternate setting by interface number. Submit subsequent transfers using the endpoint objects for that setting.
+- ``usbh_endpoint_set_halt()`` and ``usbh_endpoint_clear_halt()`` take the complete endpoint address, including its direction bit.
+- ``usbh_device_set_feature()`` and ``usbh_device_clear_feature()`` operate on device-level feature selectors such as ``USB_FEATURE_REMOTE_WAKEUP``.
 
 lsusb
 """"""""""""""""""""""""""""""""""""
@@ -167,19 +220,20 @@ usbh_serial_open
     struct usbh_serial *usbh_serial_open(const char *devname, uint32_t open_flags);
 
 - **devname**  serial path
-- **open_flags**  open flags, refer to `USBH_SERIAL_OFLAG_*` definitions
-- **return**  serial structure handle
+- **open_flags**  Open flags. See ``USBH_SERIAL_O_RDONLY``, ``USBH_SERIAL_O_WRONLY``, ``USBH_SERIAL_O_RDWR``, and ``USBH_SERIAL_O_NONBLOCK``.
+- **return** Serial port handle, or ``NULL`` if opening fails
 
 usbh_serial_close
 """"""""""""""""""""""""""""""""""""
 
-``usbh_serial_close`` closes the serial device.
+``usbh_serial_close()`` closes the serial port and releases the application’s reference. Finish serial I/O before closing the port when the application exits or handles a disconnect.
 
 .. code-block:: C
 
-    void usbh_serial_close(struct usbh_serial *serial);
+    int usbh_serial_close(struct usbh_serial *serial);
 
-- **serial**  serial structure handle
+- **serial** Serial port handle
+- **return** Returns 0 on success or a negative value on failure
 
 usbh_serial_control
 """"""""""""""""""""""""""""""""""""
@@ -192,7 +246,7 @@ usbh_serial_control
 
 - **serial**  serial structure handle
 - **cmd**  control command, refer to `USBH_SERIAL_CMD_*` definitions
-- **arg**  control parameter pointer
+- **arg**  Use ``struct usbh_serial_termios *`` to set or get port attributes and ``uint32_t *`` for modem status commands
 - **return**  0 indicates normal, other values indicate error
 
 usbh_serial_write
@@ -214,7 +268,7 @@ usbh_serial_write
 usbh_serial_read
 """"""""""""""""""""""""""""""""""""
 
-``usbh_serial_read`` reads data from the serial port. **If baud rate is not set, this API is not allowed to be used. After setting baud rate, rx reception will be enabled internally and data will be written to ringbuf**.
+``usbh_serial_read()`` reads from the receive ring buffer. Set the baud rate with ``USBH_SERIAL_CMD_SET_ATTR`` to start internal reception. In blocking mode, an empty buffer waits for up to ``rx_timeout`` milliseconds, with 0 meaning an indefinite wait. With ``USBH_SERIAL_O_NONBLOCK``, the function returns the data currently available, or 0 if the buffer is empty.
 
 .. code-block:: C
 
@@ -230,7 +284,7 @@ usbh_serial_read
 usbh_serial_cdc_write_async
 """"""""""""""""""""""""""""""""""""
 
-``usbh_serial_cdc_write_async`` asynchronously writes data to the serial port. **If baud rate is set, this API is not allowed to be used**.
+``usbh_serial_cdc_write_async()`` submits one asynchronous CDC Bulk OUT transfer. Use it after opening the port and before setting a baud rate through the serial attributes.
 
 .. code-block:: C
 
@@ -239,7 +293,7 @@ usbh_serial_cdc_write_async
 - **serial**  serial structure handle
 - **buffer**  data buffer pointer
 - **buflen**  length of data to send
-- **complete**  data write completion callback function
+- **complete**  Transmit completion callback, required
 - **arg**  callback function parameter
 - **return**  0 indicates normal, other values indicate error
 
@@ -248,7 +302,7 @@ usbh_serial_cdc_write_async
 usbh_serial_cdc_read_async
 """"""""""""""""""""""""""""""""""""
 
-``usbh_serial_cdc_read_async`` asynchronously reads data from the serial port. **If baud rate is set, this API is not allowed to be used. After setting baud rate, rx reception will be enabled internally and data will be written to ringbuf**.
+``usbh_serial_cdc_read_async()`` submits one asynchronous CDC Bulk IN transfer. Use it after opening the port and before setting a baud rate through the serial attributes.
 
 .. code-block:: C
 
@@ -256,8 +310,8 @@ usbh_serial_cdc_read_async
 
 - **serial**  serial structure handle
 - **buffer**  data buffer pointer
-- **buflen**  maximum length of data to read, up to 16K at a time. Must be a multiple of wMaxPacketSize
-- **complete**  data read completion callback function
+- **buflen**  Receive buffer length, as a multiple of the endpoint’s maximum packet size. The current implementation submits at most one maximum-size packet per call.
+- **complete**  Receive completion callback, required
 - **arg**  callback function parameter
 - **return**  0 indicates normal, other values indicate error
 
@@ -265,6 +319,8 @@ usbh_serial_cdc_read_async
 
 HID
 -----------------
+
+The platform receives the active HID instance through ``usbh_hid_run()``. Use ``usbh_hid_get_report_descriptor()`` to read the report descriptor and ``usbh_hid_get_report()`` or ``usbh_hid_set_report()`` for report control requests. Receive continuous input reports through the interrupt URB for ``intin``, and clean up in ``usbh_hid_stop()``.
 
 MSC
 -----------------
@@ -293,7 +349,7 @@ usbh_msc_scsi_write10
 - **msc_class**  msc structure handle
 - **start_sector**  starting sector
 - **buffer**  data buffer pointer
-- **nsectors**  number of sectors to write
+- **nsectors**  Number of sectors to write, up to 65535 per call. The transmit buffer must hold at least ``nsectors * msc_class->blocksize`` bytes.
 - **return**  returns 0 for normal, other values indicate error
 
 usbh_msc_scsi_read10
@@ -303,15 +359,17 @@ usbh_msc_scsi_read10
 
 .. code-block:: C
 
-    int usbh_msc_scsi_read10(struct usbh_msc *msc_class, uint32_t start_sector, uint8_t *buffer, uint32_t nsectors);
+    int usbh_msc_scsi_read10(struct usbh_msc *msc_class, uint32_t start_sector, const uint8_t *buffer, uint32_t nsectors);
 
 - **msc_class**  msc structure handle
 - **start_sector**  starting sector
-- **buffer**  data buffer pointer
-- **nsectors**  number of sectors to read
+- **buffer** Writable receive buffer with at least ``nsectors * msc_class->blocksize`` bytes
+- **nsectors** Number of sectors to read, up to 65535 per call
 - **return**  returns 0 for normal, other values indicate error
 
 NETWORK
 -----------------
 
-Already integrated with lwIP protocol stack or other network protocol stacks, use socket API.
+CDC ECM, CDC NCM, and RNDIS use the ``usbh_cdc_ecm_*``, ``usbh_cdc_ncm_*``, and ``usbh_rndis_*`` interfaces respectively. The drivers expose ``*_run()`` and ``*_stop()`` hooks for startup and shutdown, use ``*_link_up()`` to report link state, and deliver received frames to the network stack through ``*_eth_input()``. To send, obtain a buffer with ``*_get_eth_txbuf()``, fill it with an Ethernet frame, and call ``*_eth_output()``.
+
+After integrating lwIP or another network stack that supports sockets, the application can use the socket API.

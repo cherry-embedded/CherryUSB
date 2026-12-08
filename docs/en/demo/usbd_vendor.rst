@@ -15,9 +15,9 @@ This section mainly introduces how to write a vendor device driver.
 
 - Example as follows
 
-case1 demonstrates processing of host IN data, copying data to *data and specifying the length of *len. The protocol stack will automatically send to the host without requiring users to manually call send API.
+case1 demonstrates processing of host IN data, copying data to ``*data`` and specifying the length of ``*len``. The protocol stack will automatically send to the host without requiring users to manually call send API.
 
-case2 demonstrates processing of host OUT data. When this function is executed, it means all data has been received and can directly read data from *data with length *len.
+case2 demonstrates processing of host OUT data. When this function is executed, it means all data has been received and can directly read data from ``*data`` with length ``*len``.
 
 .. code-block:: C
 

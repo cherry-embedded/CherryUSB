@@ -15,8 +15,9 @@ usb_dc_init
 
 .. code-block:: C
 
-    int usb_dc_init(void);
+    int usb_dc_init(uint8_t busid);
 
+- **busid** USB 总线编号
 - **return** 返回 0 表示正确，其他表示错误
 
 usb_dc_deinit
@@ -26,8 +27,9 @@ usb_dc_deinit
 
 .. code-block:: C
 
-    int usb_dc_deinit(void);
+    int usb_dc_deinit(uint8_t busid);
 
+- **busid** USB 总线编号
 - **return** 返回 0 表示正确，其他表示错误
 
 usbd_set_address
@@ -37,8 +39,9 @@ usbd_set_address
 
 .. code-block:: C
 
-    int usbd_set_address(const uint8_t addr);
+    int usbd_set_address(uint8_t busid, const uint8_t addr);
 
+- **busid** USB 总线编号
 - **addr** 设备地址
 - **return** 返回 0 表示正确，其他表示错误
 
@@ -49,8 +52,9 @@ usbd_ep_open
 
 .. code-block:: C
 
-    int usbd_ep_open(const struct usb_endpoint_descriptor *ep);
+    int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep);
 
+- **busid** USB 总线编号
 - **ep** 端点描述符
 - **return** 返回 0 表示正确，其他表示错误
 
@@ -61,8 +65,9 @@ usbd_ep_close
 
 .. code-block:: C
 
-    int usbd_ep_close(const uint8_t ep);
+    int usbd_ep_close(uint8_t busid, const uint8_t ep);
 
+- **busid** USB 总线编号
 - **ep** 端点地址
 - **return** 返回 0 表示正确，其他表示错误
 
@@ -73,8 +78,9 @@ usbd_ep_set_stall
 
 .. code-block:: C
 
-    int usbd_ep_set_stall(const uint8_t ep);
+    int usbd_ep_set_stall(uint8_t busid, const uint8_t ep);
 
+- **busid** USB 总线编号
 - **ep** 端点地址
 - **return** 返回 0 表示正确，其他表示错误
 
@@ -85,8 +91,9 @@ usbd_ep_clear_stall
 
 .. code-block:: C
 
-    int usbd_ep_clear_stall(const uint8_t ep);
+    int usbd_ep_clear_stall(uint8_t busid, const uint8_t ep);
 
+- **busid** USB 总线编号
 - **ep** 端点地址
 - **return** 返回 0 表示正确，其他表示错误
 
@@ -97,10 +104,12 @@ usbd_ep_is_stalled
 
 .. code-block:: C
 
-    int usbd_ep_is_stalled(const uint8_t ep, uint8_t *stalled);
+    int usbd_ep_is_stalled(uint8_t busid, const uint8_t ep, uint8_t *stalled);
 
+- **busid** USB 总线编号
 - **ep** 端点地址
-- **return** 返回 1 表示 stalled，0 表示没有 stall
+- **stalled** 输出端点状态，1 表示已 HALT，0 表示未 HALT
+- **return** 返回 0 表示查询成功，负值表示失败
 
 usbd_ep_start_write
 """"""""""""""""""""""""""""""""""""
@@ -154,8 +163,9 @@ usb_hc_init
 
 .. code-block:: C
 
-    int usb_hc_init(void);
+    int usb_hc_init(struct usbh_bus *bus);
 
+- **bus** 当前主机总线对象
 - **return** 返回 0 表示正确，其他表示错误
 
 usb_hc_deinit
@@ -165,8 +175,9 @@ usb_hc_deinit
 
 .. code-block:: C
 
-    int usb_hc_deinit(void);
+    int usb_hc_deinit(struct usbh_bus *bus);
 
+- **bus** 当前主机总线对象
 - **return** 返回 0 表示正确，其他表示错误
 
 usbh_roothub_control
@@ -176,8 +187,9 @@ usbh_roothub_control
 
 .. code-block:: C
 
-    int usbh_roothub_control(struct usb_setup_packet *setup, uint8_t *buf);
+    int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, uint8_t *buf);
 
+- **bus** 当前主机总线对象
 - **setup** 请求
 - **buf** 接收缓冲区
 - **return** 返回 0 表示正确，其他表示错误
@@ -185,7 +197,7 @@ usbh_roothub_control
 usbh_submit_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_submit_urb`` 向 ``urb->hport`` 对应设备的 ``urb->ep`` 端点提交传输。不允许向一个 ep 连续提交多个不同的urb。 **此函数对用户开放**。
+``usbh_submit_urb`` 向 ``urb->hport`` 对应设备的 ``urb->ep`` 端点提交传输。同一控制、批量或中断端点的请求按完成顺序提交。等时传输根据所选 HCD 的队列和帧调度能力提交。 **此函数对用户开放**。
 
 .. code-block:: C
 
@@ -194,23 +206,22 @@ usbh_submit_urb
 - **urb** USB 请求块，包含端口、端点、setup、buffer、长度、timeout 和完成回调等参数
 - **return** 返回 0 表示成功，负值表示错误；同步和异步的成功含义如下
 
-每次调用 ``usbh_submit_urb()`` 前，都要调用对应的 ``usbh_control_urb_fill()``、``usbh_bulk_urb_fill()``、``usbh_int_urb_fill()`` 等 fill 函数填写本次请求参数，包括完成回调中的再次提交。URB 在首次使用前初始化；控制传输包含 setup 包，interrupt 传输包含 interval。
+每次调用 ``usbh_submit_urb()`` 前，都要调用对应的 ``usbh_control_urb_fill()``、 ``usbh_bulk_urb_fill()``、 ``usbh_int_urb_fill()`` 等 fill 函数填写本次请求参数，包括完成回调中的再次提交。
 
 - **同步传输**：``timeout > 0``，``complete = NULL``。调用线程等待完成或超时，返回 0 表示成功，实际长度读取 ``urb->actual_length``。
 - **异步传输**：``timeout = 0``，设置 ``complete`` 和 ``arg``。返回 0 表示提交成功；完成后调用 ``complete(arg, nbytes)``，非负值为实际长度，负值为错误。正常传输完成回调在 USB ISR 中执行，适合简短处理、继续提交或通知工作线程。
 
-每笔在途请求独占其 URB 和 buffer，相关 setup、buffer、arg 在传输及收尾期间保持有效。完成后调用对应的 fill 函数填写下一笔传输参数，再次提交。``hcpriv`` 由 HCD 维护。
+每笔在途请求独占其 URB 和 buffer，相关 setup、buffer、arg 在传输及收尾期间保持有效。完成后调用对应的 fill 函数填写下一笔传输参数，再次提交。 ``hcpriv`` 由 HCD 维护。
 
 其中， `urb` 结构体信息如下：
 
 .. code-block:: C
 
     struct usbh_urb {
-        usb_slist_t list;
+        usb_dlist_t list;
         void *hcpriv;
         struct usbh_hubport *hport;
         struct usbh_endpoint *ep;
-        uint8_t data_toggle;
         uint32_t interval;
         struct usb_setup_packet *setup;
         uint8_t *transfer_buffer;
@@ -230,26 +241,27 @@ usbh_submit_urb
     #endif
     };
 
+- **list** HCD 使用的链表节点
 - **hcpriv** 主机控制器驱动私有成员
 - **hport** 当前 urb 使用的 hport
 - **ep** 指向当前 URB 使用的端点对象，描述符位于 ``ep_desc`` 成员
-- **data_toggle** 当前 data toggle
-- **interval** urb 传输间隔，单位 us，根据 ``ep->ep_desc.bInterval`` 字段计算(bInterval 从 v1.7.0 开始最大支持全速 255，高速 10，旧版本则全速1，高速1，2，3，4)
+- **interval** 中断 URB 的传输间隔，单位为 μs。``usbh_int_urb_fill()`` 根据设备速度和 ``ep->ep_desc.bInterval`` 计算。低速和全速为 ``bInterval * 1000``，高速及以上为 ``2^(bInterval - 1) * 125``。
 - **setup** setup 请求缓冲区，端点0使用
 - **transfer_buffer** 传输的数据缓冲区
 - **transfer_buffer_length** 传输长度
 - **transfer_flags** 传输时携带的 flag
 - **actual_length** 实际传输长度
-- **timeout** 传输超时时间，为 0 该函数则为非阻塞，可在中断中使用，timeout 和 complete 不能同时开启
+- **timeout** 同步传输的等待时间，单位为 ms。设为 0 时异步提交。
 - **errorcode** 错误码
-- **num_of_iso_packets** iso 帧或者微帧个数
+- **num_of_iso_packets** 本次等时传输的包数
+- **start_frame** 等时传输的起始帧字段，具体调度方式由 HCD 决定
 - **complete** 传输完成回调函数
 - **arg** 传输完成时携带的参数
-- **iso_packet** iso 数据包
+- **iso_packet** 逐包参数和结果。使用指针字段的编译器需要提供数组，使用末尾数组字段的编译器需要为 URB 额外分配对应的数组空间。
 
-.. note:: 同步传输按业务要求设置等待时间；同步超时时由 submit 路径负责取消和收尾，上层处理 submit 的返回结果。异步传输通过 complete 回调通知结果。
+.. note:: 同步传输按业务要求设置等待时间；同步超时时由 submit 路径负责调用  ``usbh_kill_urb`` 取消和收尾，上层处理 submit 的返回结果。异步传输通过 complete 回调通知结果。
 
-`errorcode` 可以返回以下值：
+``errorcode`` 使用 ``common/usb_errno.h`` 中定义的错误码，失败时保存对应常量的负值。
 
 .. code-block:: C
 
@@ -287,7 +299,7 @@ usbh_submit_urb
 usbh_kill_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_kill_urb`` 取消指定 URB 的传输。不可以在中断和回调中调用，通常只在 disconnect 和超时时调用。 **此函数对用户开放**。
+``usbh_kill_urb`` 取消指定 URB 的传输。在线程上下文调用；异步传输由调用方在超时或停止时取消，同步提交超时由 HCD 收尾。 **此函数对用户开放**。
 
 .. code-block:: C
 
@@ -296,8 +308,4 @@ usbh_kill_urb
 - **urb** 此前提交的同一个 USB 请求块
 - **return** 返回 0 表示取消调用成功，负值表示错误
 
-使用场景：枚举线程处理设备断连时取消 class 的在途 URB；同步传输超时时由 submit 路径负责取消和收尾，上层处理 submit 的返回结果。
-
-取消同步请求时唤醒等待线程，取消异步请求时执行错误回调。错误回调在 kill 调用者上下文执行，只处理报错并结束本次传输；正常成功回调按业务需要继续提交。
-
-断连处理按停止业务提交、取消在途请求、结束相关工作线程、释放应用对象的顺序进行。URB 和数据 buffer 的应用内存由调用方管理。
+.. note:: 取消成功并完成相关回调后，可复用或释放 URB 和缓冲区。HCD 在取消路径通知完成时，回调可能在调用 ``usbh_kill_urb()`` 的线程内收到 ``-USB_ERR_SHUTDOWN``。

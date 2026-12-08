@@ -98,7 +98,5 @@ This demo mainly demonstrates CDC ACM functionality. Reference the `demo/cdc_acm
     }
 
 - Note that we set the length to 2048 for testing ZLP functionality. In actual use, the receive length should use CDC_MAX_MPS. See :ref:`usb_ext` for specific reasons.
-- For performance testing, use tools/test_srcipts/test_cdc_speed.py and remove the print statements in `usbd_cdc_acm_bulk_out` and `usbd_cdc_acm_bulk_in` before testing, otherwise it will affect the test results.
 
-
-In addition, for CDC ACM with OS, we usually use asynchronous read and store data in a ringbuffer, and use synchronous write with semaphore.
+.. note:: In an RTOS, a common CDC ACM pattern is to receive asynchronously into a ring buffer and use a semaphore to wait for transmit completion.

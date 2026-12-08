@@ -13,7 +13,7 @@ Based on Bouffalolab Series Chips (Official SDK Support)
     * - Repo url
       - USB IP
       - Version
-    * - https://github.com/CherryUSB/cherryusb_bouffalolab
+    * - https://github.com/bouffalolab/bouffalo_sdk
       - FOTG210
       - less than latest
 
@@ -27,11 +27,11 @@ Based on HPMicro Series Chips (Official SDK Support)
     * - Repo url
       - USB IP
       - Version
-    * - https://github.com/CherryUSB/cherryusb_hpmicro
+    * - https://github.com/hpmicro/hpm_sdk
       - CHIPIDEA
       - less than latest
 
-Based on esp32s2/s3/p4 Series Chips (Official SDK Support)
+Based on Espressif Series Chips (Official SDK Support)
 -------------------------------------------------------------------------------
 
 .. list-table::
@@ -104,8 +104,8 @@ Based on Artinchip Series Chips (Official SDK Support)
       - AIC/EHCI/OHCI
       - less than latest
 
-Based on Kendryte canmv-k230 Chip (Official SDK Support)
----------------------------------------------------------
+Based on Kendryte K230 Series Chips (Official SDK Support)
+----------------------------------------------------------
 
 .. list-table::
     :widths: 10 10 10
@@ -114,9 +114,37 @@ Based on Kendryte canmv-k230 Chip (Official SDK Support)
     * - Repo url
       - USB IP
       - Version
-    * - https://github.com/CherryUSB/k230_sdk
+    * - https://www.kendryte.com/k230_rtos/zh/main/userguide/how_to_build.html
       - DWC2
       - less than latest
+
+Based on SiFli Series Chips (Official SDK Support)
+--------------------------------------------------------
+
+.. list-table::
+    :widths: 10 10 10
+    :header-rows: 1
+
+    * - Repo url
+      - USB IP
+      - Version
+    * - https://github.com/OpenSiFli/SiFli-SDK
+      - MUSB
+      - less than latest
+
+Based on WCH Series Chips
+-------------------------
+
+.. list-table::
+    :widths: 10 10 10
+    :header-rows: 1
+
+    * - Repository
+      - USB IP
+      - CherryUSB version
+    * - https://github.com/CherryUSB/cherryusb_wch and https://github.com/CherryUSB/wch-support-cherryusb
+      - WCH USBHS/USBFS/USBSS
+      - Later than v1.6.1
 
 Based on NXP MCX Series Chips
 -------------------------------------
@@ -132,20 +160,6 @@ Based on NXP MCX Series Chips
       - CHIPIDEA/kinetis
       - less than latest
 
-Based on SiFli SF32 Series Chips (Official SDK Support)
---------------------------------------------------------
-
-.. list-table::
-    :widths: 10 10 10
-    :header-rows: 1
-
-    * - Repo url
-      - USB IP
-      - Version
-    * - https://github.com/OpenSiFli/SiFli-SDK
-      - MUSB
-      - less than latest
-
 Based on RP2040/RP2035 Chips (Official SDK Support Coming Soon)
 --------------------------------------------------------------------------
 
@@ -159,11 +173,6 @@ Based on RP2040/RP2035 Chips (Official SDK Support Coming Soon)
     * - https://github.com/CherryUSB/pico-examples  https://github.com/CherryUSB/pico-sdk
       - RP2040
       - less than latest
-
-Based on Actionstech Series Chips (Official SDK Support)
------------------------------------------------------------
-
-Not opensource, please contact to Actionstech official
 
 Based on ST Series Chips
 ---------------------------
@@ -311,3 +320,65 @@ The first 6 steps are the same as device side. Note that host driver only suppor
 - Start thread
 
 .. figure:: img/stm32_18.png
+
+Based on Sophgo Series Chips (Official SDK Support)
+---------------------------------------------------
+
+.. list-table::
+    :widths: 10 10 10
+    :header-rows: 1
+
+    * - Repository
+      - USB IP
+      - CherryUSB version
+    * - https://github.com/CherryUSB/cvi_alios_open
+      - DWC2
+      - v0.7.0
+
+Based on Bekencorp Series Chips (Official SDK Support)
+------------------------------------------------------
+
+.. list-table::
+    :widths: 10 10 10
+    :header-rows: 1
+
+    * - Repository
+      - USB IP
+      - CherryUSB version
+    * - https://github.com/bekencorp/bk_idk_ai
+      - MUSB
+      - v0.7.0
+
+Based on Actionstech Series Chips (Official SDK Support)
+-----------------------------------------------------------
+
+Contact Actions Technology for SDK access.
+
+Based on Nuvoton Series Chips (Official SDK Support)
+----------------------------------------------------
+
+Contact Nuvoton for SDK access.
+
+Based on Allwinner Series Chips (Official SDK Support)
+------------------------------------------------------
+
+Contact AllwinnerTech for SDK access. Its documentation includes CherryUSB examples for both platforms.
+
+- F101 FreeRTOS: https://docs.allwinnertech.com/docs/soc/f101-freertos/software/usb/cherryusb-getting-started
+- F102 Melis: https://docs.allwinnertech.com/docs/soc/f102-melis/software/usb/cherryusb-getting-started
+
+Based on ListenAI Series Chips (Official SDK Support)
+------------------------------------------------------
+
+The ListenAI ARCS Mini SDK includes MUSB support and uses an earlier CherryUSB version.
+
+.. list-table::
+    :widths: 10 10 10
+    :header-rows: 1
+
+    * - Repository
+      - USB IP
+      - CherryUSB version
+    * - https://cloud.listenai.com/CSKG836746/arcs-sdk/public/arcs_mini
+      - MUSB
+      - Earlier than the latest version

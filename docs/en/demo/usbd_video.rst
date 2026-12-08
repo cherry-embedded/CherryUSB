@@ -46,7 +46,7 @@ The demo includes **video_static_yuyv_template**, **video_static_mjpeg_template*
 
 
 - Use `usbd_video_stream_start_write` to transfer data. The final **do_copy** option indicates whether to copy data to packet_buffer.
-If copy is not selected, header information will be directly filled in the original image data and sent directly, achieving zero copy functionality.
+  If copy is not selected, header information will be directly filled in the original image data and sent directly, achieving zero copy functionality.
 
 - Because static data is provided and cannot be modified, a new frame_buffer needs to be allocated for image transmission. In actual camera integration scenarios, dynamic data is used and the camera's data buffer can be used directly.
 

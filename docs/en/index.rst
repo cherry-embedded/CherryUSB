@@ -24,6 +24,8 @@ To facilitate user interaction with USB interfaces, considering users' familiari
 - Equivalent to using UART TX DMA/UART RX DMA
 - No length restrictions on transmission/reception; users don't need to worry about USB packetization (porting drivers handle packetization)
 
+Except for this, CherryUSB supports a wide range of Class drivers and third-party component adaptations, allowing users to quickly utilize USB functionality.
+
 **Easy to Achieve USB Performance**
 
 Considering USB performance requirements to reach theoretical USB hardware bandwidth, the designed data transmission interface has the following advantages:
@@ -57,8 +59,8 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    quick_start/transplant
    quick_start/rtthread
    quick_start/q&a
-   quick_start/migration
    quick_start/opensource
+   quick_start/usb_speed
 
 .. toctree::
    :maxdepth: 1
@@ -79,6 +81,7 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    api/api_host
    api/api_port
    api/api_config
+   api/api_libusb
 
 .. toctree::
    :maxdepth: 1
@@ -118,6 +121,9 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    demo/usb_otg
    demo/usbd_vendor
    demo/usbh_vendor
+   demo/usbh_libusb
+   demo/usbip_client
+   demo/usbip_server
 
 .. toctree::
    :maxdepth: 1
@@ -145,6 +151,7 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
    :caption: Release Notes
 
    version
+   migration
 
 .. toctree::
    :maxdepth: 1
