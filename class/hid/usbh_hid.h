@@ -74,8 +74,8 @@ struct usbh_hid {
     struct usbh_hubport *hport;
     struct usbh_endpoint *intin;  /* INTR IN endpoint */
     struct usbh_endpoint *intout; /* INTR OUT endpoint */
-    struct usbh_urb intin_urb;    /* INTR IN urb */
-    struct usbh_urb intout_urb;   /* INTR OUT urb */
+    struct usbh_urb intin_urb;
+    struct usbh_urb intout_urb;
 
     uint16_t report_size;
 

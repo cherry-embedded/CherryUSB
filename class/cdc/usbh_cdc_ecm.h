@@ -18,9 +18,9 @@ struct usbh_cdc_ecm {
     struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
     struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
     struct usbh_endpoint *intin;   /* Interrupt IN endpoint */
-    struct usbh_urb bulkout_urb;             /* Bulk out endpoint */
-    struct usbh_urb bulkin_urb;              /* Bulk IN endpoint */
-    struct usbh_urb intin_urb;               /* Interrupt IN endpoint */
+    struct usbh_urb bulkout_urb;
+    struct usbh_urb bulkin_urb;
+    struct usbh_urb intin_urb;
 
     uint8_t ctrl_intf; /* Control interface number */
     uint8_t data_intf; /* Data interface number */

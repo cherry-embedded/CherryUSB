@@ -13,8 +13,8 @@ struct usbh_msc {
     struct usbh_hubport *hport;
     struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
     struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
-    struct usbh_urb bulkin_urb;              /* Bulk IN urb */
-    struct usbh_urb bulkout_urb;             /* Bulk OUT urb */
+    struct usbh_urb bulkin_urb;
+    struct usbh_urb bulkout_urb;
 
     uint8_t intf; /* Data interface number */
     uint8_t sdchar;
