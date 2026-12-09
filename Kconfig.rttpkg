@@ -585,12 +585,14 @@ if PKG_USING_CHERRYUSB
 
     choice
         prompt "Version"
-        default PKG_USING_CHERRYUSB_V010601
+        default PKG_USING_CHERRYUSB_V010700
         help
             Select the package version
 
         config PKG_USING_CHERRYUSB_LATEST_VERSION
             bool "latest"
+        config PKG_USING_CHERRYUSB_V010700
+            bool "v1.7.0"
         config PKG_USING_CHERRYUSB_V010601
             bool "v1.6.1"
         config PKG_USING_CHERRYUSB_V010600
