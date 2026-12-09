@@ -220,6 +220,7 @@ v1.7.0
 - Host: Fixed the missing ``hport->intf`` in the HID API.
 - Host: Release the hub port only on disconnect.
 - Host: **Release class resources immediately when ``*_connect()`` fails.**
+- Host: **Updated HID report parsing to include mouse and keyboard support.**
 - Port: **Added Renesas device support.**
 - Port: **Added ESP32-S31 and ESP32-H4 support.**
 - Port: **Added N32H49X and N32H7XX USBHS support.**

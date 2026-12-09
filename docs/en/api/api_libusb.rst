@@ -8,10 +8,10 @@ Initialization and device handles
 
 Enable the libusb host adapter in Kconfig and let the host manage the default context.
 
-1. Call ``usbh_initialize()``. The host initializes libusb before starting the first bus and forwards events to the application callback. Users do not need to call ``libusb_init()`` and ``libusb_exit()``.
+1. Call ``usbh_initialize()``. The host initializes libusb before starting the first bus and forwards events to the application callback. Users do not need to call ``libusb_init()``.
 2. After enumeration, open the device with ``libusb_open_device_with_vid_pid(ctx, vid, pid)``. It returns ``NULL`` if no device matches or the handle cannot be allocated.
 3. Before a bulk or interrupt transfer, call ``libusb_claim_interface()`` for the interface that owns the endpoint. Claims coordinate access between libusb handles, and endpoints come from the interface's default alternate setting. When sharing a device with a CherryUSB class driver, coordinate access to the same endpoint in the application.
-4. After all transfers on the handle have finished, call ``libusb_release_interface()`` and ``libusb_close()``, then stop the associated buses with ``usbh_deinitialize()``. The host exits libusb after stopping the last bus in automatic mode. In manual mode, call ``libusb_exit()``.
+4. After all transfers on the handle have finished, call ``libusb_release_interface()`` and ``libusb_close()``, then stop the associated buses with ``usbh_deinitialize()``. Users do not need to call ``libusb_exit()``.
 
 Synchronous transfers
 ---------------------

@@ -150,43 +150,80 @@ delete:
 #endif
 
 #ifdef CONFIG_TEST_USBH_HID
-USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t hid_buffer[128];
+#define HID_BUFFER_SIZE 1024
 
-void usbh_hid_callback(void *arg, int nbytes)
+static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t hid_buffer[CONFIG_USBHOST_MAX_HID_CLASS][USB_ALIGN_UP(HID_BUFFER_SIZE, CONFIG_USB_ALIGN_SIZE)];
+
+static void usbh_hid_print_report(const struct usbh_hid_report_info *report_info, const uint8_t *buffer, uint16_t nbytes)
 {
-    struct usbh_hid *hid_class = (struct usbh_hid *)arg;
+    struct usbh_hid_mouse_data mouse;
+    struct usbh_hid_keyboard_data keyboard;
+    bool decoded = false;
 
-    if (nbytes < 0) {
-        USB_LOG_ERR("int transfer error: %d\r\n", nbytes);
-        return;
+    if (report_info && usbh_hid_get_mouse_data(report_info, buffer, nbytes, &mouse) == 0) {
+        USB_LOG_RAW("Mouse b:%x x:%d y:%d w:%d\r\n",
+                    (unsigned int)mouse.buttons, (int)mouse.x, (int)mouse.y, (int)mouse.wheel);
+        decoded = true;
     }
-
-    if (nbytes > 0) {
-        for (int i = 0; i < nbytes; i++) {
-            USB_LOG_RAW("0x%02x ", hid_buffer[i]);
+    if (report_info && usbh_hid_get_keyboard_data(report_info, buffer, nbytes, &keyboard) == 0) {
+        char buf[64];
+        int n = snprintf(buf, sizeof(buf), "Keyboard m:%02x k:", keyboard.modifiers);
+        for (uint16_t u = 0; u < sizeof(keyboard.keys) * 8; u++) {
+            if (keyboard.keys[u >> 3] & (1U << (u & 7)))
+                n += snprintf(buf + n, sizeof(buf) - n, " %02x", u);
         }
-        USB_LOG_RAW("nbytes:%d\r\n", (unsigned int)nbytes);
+        if (keyboard.rollover)
+            snprintf(buf + n, sizeof(buf) - n, " RO");
+        USB_LOG_RAW("%s\r\n", buf);
+
+        decoded = true;
     }
-    usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0, usbh_hid_callback, hid_class);
-    usbh_submit_urb(&hid_class->intin_urb);
+    if (!decoded) {
+        for (int i = 0; i < nbytes; i++) {
+            USB_LOG_RAW("0x%02x ", buffer[i]);
+        }
+        USB_LOG_RAW("nbytes:%u\r\n", (unsigned int)nbytes);
+    }
 }
 
 static void usbh_hid_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
 {
-    int ret;
     struct usbh_hid *hid_class = (struct usbh_hid *)CONFIG_USB_OSAL_THREAD_GET_ARGV;
+    struct usbh_urb *urb = &hid_class->intin_urb;
+    usb_osal_sem_t stopped = hid_class->user_data;
+    struct usbh_hid_report_info *report_info = NULL;
+    uint8_t *buffer = hid_buffer[hid_class->minor];
+    uint16_t packet_size = USB_GET_MAXPACKETSIZE(hid_class->intin->ep_desc.wMaxPacketSize);
+    int ret;
 
-    /* test with only one buffer, if you have more hid class, modify by yourself */
-
-    usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0, usbh_hid_callback, hid_class);
-    ret = usbh_submit_urb(&hid_class->intin_urb);
-    if (ret < 0) {
-        goto delete;
+    /* Reuse the DMA buffer after parsing the report descriptor. */
+    if (hid_class->report_size && hid_class->report_size <= HID_BUFFER_SIZE) {
+        ret = usbh_hid_get_report_descriptor(hid_class, buffer, hid_class->report_size);
+        if (ret != hid_class->report_size ||
+            usbh_hid_parse_report_descriptor(buffer, hid_class->report_size, &report_info) < 0) {
+            USB_LOG_WRN("HID report descriptor unavailable, showing raw reports\r\n");
+        }
+    } else {
+        USB_LOG_WRN("Unsupported HID report descriptor size: %u, showing raw reports\r\n",
+                    (unsigned int)hid_class->report_size);
     }
-    // clang-format off
-delete:
+
+    while (hid_class->hport->connected) {
+        usbh_int_urb_fill(urb, hid_class->hport, hid_class->intin, buffer,
+                          packet_size, 0xffffffff, NULL, NULL);
+        ret = usbh_submit_urb(urb);
+        if (ret < 0) {
+            USB_LOG_ERR("int transfer error: %d\r\n", ret);
+            break;
+        }
+        if (urb->actual_length) {
+            usbh_hid_print_report(report_info, buffer, urb->actual_length);
+        }
+    }
+
+    usbh_hid_free_report(report_info);
+    usb_osal_sem_give(stopped);
     usb_osal_thread_delete(NULL);
-    // clang-format on
 }
 #endif
 
@@ -380,11 +417,37 @@ void usbh_serial_stop(struct usbh_serial *serial)
 #ifdef CONFIG_TEST_USBH_HID
 void usbh_hid_run(struct usbh_hid *hid_class)
 {
-    usb_osal_thread_create("usbh_hid", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_hid_thread, hid_class);
+    usb_osal_sem_t stopped;
+    uint16_t packet_size;
+
+    if (!hid_class->intin) {
+        return;
+    }
+    packet_size = USB_GET_MAXPACKETSIZE(hid_class->intin->ep_desc.wMaxPacketSize);
+    if (!packet_size || packet_size > HID_BUFFER_SIZE) {
+        return;
+    }
+
+    stopped = usb_osal_sem_create(0);
+    if (!stopped) {
+        return;
+    }
+    hid_class->user_data = stopped;
+    if (!usb_osal_thread_create("usbh_hid", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_hid_thread, hid_class)) {
+        hid_class->user_data = NULL;
+        usb_osal_sem_delete(stopped);
+    }
 }
 
 void usbh_hid_stop(struct usbh_hid *hid_class)
 {
+    usb_osal_sem_t stopped = hid_class->user_data;
+
+    if (stopped) {
+        usb_osal_sem_take(stopped, USB_OSAL_WAITING_FOREVER);
+        usb_osal_sem_delete(stopped);
+        hid_class->user_data = NULL;
+    }
 }
 #endif
 
