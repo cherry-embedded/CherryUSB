@@ -241,6 +241,7 @@ v1.7.0
 - host: rndis 驱动增加 Android RNDIS class code (0xEF/0x04/0x01) 匹配规则
 - host: 修复 hid API 漏掉的 **hport->intf**
 - host: only release hport in disconnect
+- host: **更新 hid 报告解析，增加 mouse，keyboard 解析**
 - host: **class xxx_connect 失败时直接释放资源，不等到断开处理**
 - port: **renesas 从机支持**
 - port: **esp32s31，esp32h4 支持**

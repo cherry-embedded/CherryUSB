@@ -43,4 +43,6 @@ Linux 客户端验证
 
 服务端使用设备已枚举的配置，并支持该配置内的 alternate setting。固件通过 ``CONFIG_USBHOST_USBIPD_URBS`` 和 ``CONFIG_USBHOST_USBIPD_MAX_TRANSFER`` 配置请求槽数量和每笔最大传输长度，默认分别为 32 和 4 KiB。
 
+下面演示接入 FT232 测试回环功能：
+
 .. figure:: img/usbip_server.png

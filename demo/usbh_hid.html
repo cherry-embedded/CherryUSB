@@ -93,7 +93,12 @@
 <li class="toctree-l1"><a class="reference internal" href="usbd_adb.html">ADB Device</a></li>
 <li class="toctree-l1"><a class="reference internal" href="usbd_mtp.html">MTP Device</a></li>
 <li class="toctree-l1"><a class="reference internal" href="usbh_serial.html">Serial Host</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">HID Host</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">HID Host</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#id1">读取报告描述符</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id2">同步接收</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#report-id">解码报告和校验 Report ID</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="usbh_msc.html">MSC Host</a></li>
 <li class="toctree-l1"><a class="reference internal" href="usbh_net.html">Network Host</a></li>
 <li class="toctree-l1"><a class="reference internal" href="usbh_bluetooth.html">BTBLE Host</a></li>
@@ -171,48 +176,44 @@
              
   <section id="hid-host">
 <h1>HID Host<a class="headerlink" href="#hid-host" title="Link to this heading"></a></h1>
-<p>本节主要介绍 Host HID 类的使用。</p>
-<ul class="simple">
-<li><p>HID 枚举完成回调中创建一次性线程</p></li>
-</ul>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbh_hid_run</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">)</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="n">usb_osal_thread_create</span><span class="p">(</span><span class="s">&quot;usbh_hid&quot;</span><span class="p">,</span><span class="w"> </span><span class="mi">2048</span><span class="p">,</span><span class="w"> </span><span class="n">CONFIG_USBHOST_PSC_PRIO</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">usbh_hid_thread</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="p">);</span>
-<span class="p">}</span>
-
-<span class="kt">void</span><span class="w"> </span><span class="nf">usbh_hid_stop</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">)</span>
-<span class="p">{</span>
-<span class="p">}</span>
-</pre></div>
-</div>
-<ul class="simple">
-<li><p>这里我们使用 usbh_submit_urb 的异步操作，在中断中处理数据并继续接收下一次数据。</p></li>
-</ul>
-<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">usbh_hid_thread</span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">argument</span><span class="p">)</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">ret</span><span class="p">;</span>
-<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">argument</span><span class="p">;</span>
-<span class="w">    </span><span class="p">;</span>
-
-<span class="w">    </span><span class="cm">/* test with only one buffer, if you have more hid class, modify by yourself */</span>
-
-<span class="w">    </span><span class="cm">/* Suggest you to use timer for int transfer and use ep interval */</span>
-<span class="w">    </span><span class="n">usbh_int_urb_fill</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">intin_urb</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">intin</span><span class="p">,</span><span class="w"> </span><span class="n">hid_buffer</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">intin</span><span class="o">-&gt;</span><span class="n">ep_desc</span><span class="p">.</span><span class="n">wMaxPacketSize</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">usbh_hid_callback</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="p">);</span>
-<span class="w">    </span><span class="n">ret</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">usbh_submit_urb</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">intin_urb</span><span class="p">);</span>
+<p><code class="docutils literal notranslate"><span class="pre">demo/usb_host.c</span></code> 中的 HID Host 例程在定义 <code class="docutils literal notranslate"><span class="pre">CONFIG_TEST_USBH_HID</span></code> 时启用。接入 HID 设备后，枚举完成回调 <code class="docutils literal notranslate"><span class="pre">usbh_hid_run()</span></code> 为每个带 Interrupt IN 端点的 HID 接口创建接收线程。线程读取并解析报告描述符，然后循环接收报告。鼠标和键盘报告打印解码结果，Custom HID 等其他报告打印原始字节。</p>
+<section id="id1">
+<h2>读取报告描述符<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
+<p>用 <code class="docutils literal notranslate"><span class="pre">usbh_hid_get_report_descriptor()</span></code> 读取 <code class="docutils literal notranslate"><span class="pre">hid_class-&gt;report_size</span></code> 字节的报告描述符。确认读到了完整描述符后，调用 <code class="docutils literal notranslate"><span class="pre">usbh_hid_parse_report_descriptor()</span></code>，通过最后一个参数传入 <code class="docutils literal notranslate"><span class="pre">&amp;report_info</span></code>，其中 <code class="docutils literal notranslate"><span class="pre">report_info</span></code> 的类型是 <code class="docutils literal notranslate"><span class="pre">struct</span> <span class="pre">usbh_hid_report_info</span> <span class="pre">*</span></code>。</p>
+<p>解析成功后，可对同一接口后续收到的报告复用 <code class="docutils literal notranslate"><span class="pre">report_info</span></code>。解析失败时输出指针为 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>，例程继续打印原始报告。例程为每个接口准备独立的 DMA 缓冲区，解析结束后用同一缓冲区接收 Interrupt IN 报告。</p>
+</section>
+<section id="id2">
+<h2>同步接收<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<p>每次接收前调用 <code class="docutils literal notranslate"><span class="pre">usbh_int_urb_fill()</span></code> 填写 URB。例程使用 <code class="docutils literal notranslate"><span class="pre">0xffffffff``（``USB_OSAL_WAITING_FOREVER</span></code>）作为等待时间，完成回调和回调参数都传 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>。传输成功后从 <code class="docutils literal notranslate"><span class="pre">urb-&gt;actual_length</span></code> 读取实际字节数，解码和打印都在接收线程执行。</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">hport</span><span class="o">-&gt;</span><span class="n">connected</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">usbh_int_urb_fill</span><span class="p">(</span><span class="n">urb</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="n">hid_class</span><span class="o">-&gt;</span><span class="n">intin</span><span class="p">,</span><span class="w"> </span><span class="n">buffer</span><span class="p">,</span>
+<span class="w">                      </span><span class="n">packet_size</span><span class="p">,</span><span class="w"> </span><span class="n">USB_OSAL_WAITING_FOREVER</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="w">    </span><span class="n">ret</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">usbh_submit_urb</span><span class="p">(</span><span class="n">urb</span><span class="p">);</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ret</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="k">goto</span><span class="w"> </span><span class="n">delete</span><span class="p">;</span>
+<span class="w">        </span><span class="k">break</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="c1">// clang-format off</span>
-<span class="nl">delete</span><span class="p">:</span>
-<span class="w">    </span><span class="n">usb_osal_thread_delete</span><span class="p">(</span><span class="nb">NULL</span><span class="p">);</span>
-<span class="w">    </span><span class="c1">// clang-format on</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">urb</span><span class="o">-&gt;</span><span class="n">actual_length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">usbh_hid_print_report</span><span class="p">(</span><span class="n">report_info</span><span class="p">,</span><span class="w"> </span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="n">urb</span><span class="o">-&gt;</span><span class="n">actual_length</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">packet_size</span></code> 由 Interrupt IN 端点的 <code class="docutils literal notranslate"><span class="pre">wMaxPacketSize</span></code> 通过 <code class="docutils literal notranslate"><span class="pre">USB_GET_MAXPACKETSIZE()</span></code> 得到。设备断开时，HID 类取消传输，接收线程调用 <code class="docutils literal notranslate"><span class="pre">usbh_hid_free_report(report_info)</span></code> 并通知 <code class="docutils literal notranslate"><span class="pre">usbh_hid_stop()</span></code>，后者等线程退出后清理信号量。</p>
+<p>应用也可以使用有限超时进行同步接收，或将 <code class="docutils literal notranslate"><span class="pre">timeout</span></code> 设为 0 并提供回调进行异步接收。异步传输的正常完成回调在 USB 中断中执行，耗时的解码和打印应放在线程中处理。</p>
+<p>HID 中断传输按端点的 <strong>bInterval</strong> 调度。</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>在 v1.7.0 版本之前，超过 1 ms 的间隔由应用使用软件定时器处理。<code class="docutils literal notranslate"><span class="pre">USBH_GET_URB_INTERVAL</span></code> 返回的单位为微秒，配置以毫秒为单位的定时器时需换算。</p>
+</div>
+</section>
+<section id="report-id">
+<h2>解码报告和校验 Report ID<a class="headerlink" href="#report-id" title="Link to this heading"></a></h2>
 <ul class="simple">
-<li><p>当然，也可以不使用异步操作，而是使用 timeout 的同步操作。</p></li>
-<li><p>HID 使用的是中断传输，需要根据 <strong>bInterval</strong> 来设置传输间隔。在 v1.7.0 版本之前，超过 1ms 的需要用户自行使用软件定时器处理。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_hid_get_mouse_data()</span></code> 按描述符解码按键、X/Y、滚轮和横向滚动。<code class="docutils literal notranslate"><span class="pre">fields</span></code> 表示本次报告包含的字段，<code class="docutils literal notranslate"><span class="pre">relative</span></code> 标明以相对值报告的轴。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_hid_get_keyboard_data()</span></code> 返回修饰键、按键 Usage 位图和 rollover 状态。支持键码数组和 NKRO 位图。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">usbh_hid_get_input_report_id()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_hid_get_output_report_id()</span></code> 分别校验 Input 和 Output 报告。传入现有报告的完整缓冲区和实际长度，包含设备使用的 Report ID 前缀。成功时返回 ID，无 Report ID 时返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>。报告类型与 ID 不匹配时返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_NOTSUPP</span></code>，缓冲区无效或过短时返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_INVAL</span></code>。已构造好的 Output 报告可通过 <code class="docutils literal notranslate"><span class="pre">usbh_hid_set_report()</span></code> 发起控制传输。</p></li>
 </ul>
+</section>
 </section>
 
 

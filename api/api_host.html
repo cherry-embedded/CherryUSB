@@ -77,7 +77,12 @@
 <li class="toctree-l3"><a class="reference internal" href="#id6">停止总线与查询端口</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-find-class-instance">usbh_find_class_instance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-control-transfer">usbh_control_transfer</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id7">标准控制请求</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-get-string-desc">usbh_get_string_desc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-set-interface">usbh_set_interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-endpoint-set-halt">usbh_endpoint_set_halt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-endpoint-clear-halt">usbh_endpoint_clear_halt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-device-set-feature">usbh_device_set_feature</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-device-clear-feature">usbh_device_clear_feature</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#lsusb">lsusb</a></li>
 </ul>
 </li>
@@ -91,7 +96,25 @@
 <li class="toctree-l3"><a class="reference internal" href="#usbh-serial-cdc-read-async">usbh_serial_cdc_read_async</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#hid">HID</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#hid">HID</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-report-descriptor">usbh_hid_get_report_descriptor</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-set-idle">usbh_hid_set_idle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-idle">usbh_hid_get_idle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-set-protocol">usbh_hid_set_protocol</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-protocol">usbh_hid_get_protocol</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-set-report">usbh_hid_set_report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-report">usbh_hid_get_report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-parse-report-descriptor">usbh_hid_parse_report_descriptor</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-free-report">usbh_hid_free_report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-input-report-id">usbh_hid_get_input_report_id</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-output-report-id">usbh_hid_get_output_report_id</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-mouse-data">usbh_hid_get_mouse_data</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-get-keyboard-data">usbh_hid_get_keyboard_data</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-run">usbh_hid_run</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#usbh-hid-stop">usbh_hid_stop</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#lshid">lshid</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#msc">MSC</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-msc-scsi-init">usbh_msc_scsi_init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usbh-msc-scsi-write10">usbh_msc_scsi_write10</a></li>
@@ -371,22 +394,78 @@
 <li><p><strong>return</strong> 成功时返回数据阶段的字节数，无数据阶段返回 0，失败返回负值。</p></li>
 </ul>
 </section>
-<section id="id7">
-<h3>标准控制请求<a class="headerlink" href="#id7" title="Link to this heading"></a></h3>
+<section id="usbh-get-string-desc">
+<h3>usbh_get_string_desc<a class="headerlink" href="#usbh-get-string-desc" title="Link to this heading"></a></h3>
+<p>读取指定字符串描述符。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_get_string_desc</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">output</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">output_len</span><span class="p">);</span>
-<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_set_interface</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">altsetting</span><span class="p">);</span>
-<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_endpoint_set_halt</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep_addr</span><span class="p">);</span>
-<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_endpoint_clear_halt</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep_addr</span><span class="p">);</span>
-<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_device_set_feature</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">feature</span><span class="p">);</span>
-<span class="kt">int</span><span class="w"> </span><span class="nf">usbh_device_clear_feature</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">feature</span><span class="p">);</span>
 </pre></div>
 </div>
-<p>这些接口成功时返回 0，失败时返回负值。</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">usbh_get_string_desc()</span></code> 读取指定字符串描述符并将字符串写入 <code class="docutils literal notranslate"><span class="pre">output</span></code>。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">usbh_set_interface()</span></code> 按接口号选择 alternate setting，后续提交使用该 alternate setting 中的端点对象。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">usbh_endpoint_set_halt()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_endpoint_clear_halt()</span></code> 操作包含方向位的完整端点地址。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">usbh_device_set_feature()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_device_clear_feature()</span></code> 操作设备级 feature selector，例如 <code class="docutils literal notranslate"><span class="pre">USB_FEATURE_REMOTE_WAKEUP</span></code>。</p></li>
+<li><p><strong>hport</strong> 设备所在的 Hub 端口。</p></li>
+<li><p><strong>index</strong> 字符串描述符索引，当前请求使用语言 ID <code class="docutils literal notranslate"><span class="pre">0x0409</span></code>。</p></li>
+<li><p><strong>output / output_len</strong> 输出缓冲区和容量（字节）。实现只复制每个 UTF-16LE 码元的低字节。如需当作 C 字符串使用，缓冲区需额外留一个字节存放结尾的 <code class="docutils literal notranslate"><span class="pre">NUL</span></code>。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-set-interface">
+<h3>usbh_set_interface<a class="headerlink" href="#usbh-set-interface" title="Link to this heading"></a></h3>
+<p>发送标准 <code class="docutils literal notranslate"><span class="pre">SET_INTERFACE</span></code> 请求。成功后，后续传输使用所选 alternate setting 中的端点对象。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_set_interface</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">intf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">altsetting</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hport</strong> 设备所在的 Hub 端口。</p></li>
+<li><p><strong>intf</strong> USB 接口号。</p></li>
+<li><p><strong>altsetting</strong> 要选择的 alternate setting 编号。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-endpoint-set-halt">
+<h3>usbh_endpoint_set_halt<a class="headerlink" href="#usbh-endpoint-set-halt" title="Link to this heading"></a></h3>
+<p>对指定端点发送 <code class="docutils literal notranslate"><span class="pre">SET_FEATURE(ENDPOINT_HALT)</span></code>。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_endpoint_set_halt</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep_addr</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hport</strong> 设备所在的 Hub 端口。</p></li>
+<li><p><strong>ep_addr</strong> 包含方向位的完整端点地址。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-endpoint-clear-halt">
+<h3>usbh_endpoint_clear_halt<a class="headerlink" href="#usbh-endpoint-clear-halt" title="Link to this heading"></a></h3>
+<p>对指定端点发送 <code class="docutils literal notranslate"><span class="pre">CLEAR_FEATURE(ENDPOINT_HALT)</span></code>。成功后 Host Core 将该端点的 data toggle 重置为 DATA0。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_endpoint_clear_halt</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ep_addr</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hport</strong> 设备所在的 Hub 端口。</p></li>
+<li><p><strong>ep_addr</strong> 包含方向位的完整端点地址。例如 <code class="docutils literal notranslate"><span class="pre">0x81</span></code> 表示 EP1 IN。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-device-set-feature">
+<h3>usbh_device_set_feature<a class="headerlink" href="#usbh-device-set-feature" title="Link to this heading"></a></h3>
+<p>发送设备级 <code class="docutils literal notranslate"><span class="pre">SET_FEATURE</span></code> 请求。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_device_set_feature</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">feature</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hport</strong> 设备所在的 Hub 端口。</p></li>
+<li><p><strong>feature</strong> 设备级 feature selector，例如 <code class="docutils literal notranslate"><span class="pre">USB_FEATURE_REMOTE_WAKEUP</span></code>。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-device-clear-feature">
+<h3>usbh_device_clear_feature<a class="headerlink" href="#usbh-device-clear-feature" title="Link to this heading"></a></h3>
+<p>发送设备级 <code class="docutils literal notranslate"><span class="pre">CLEAR_FEATURE</span></code> 请求。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_device_clear_feature</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hubport</span><span class="w"> </span><span class="o">*</span><span class="n">hport</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">feature</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hport</strong> 设备所在的 Hub 端口。</p></li>
+<li><p><strong>feature</strong> 设备级 feature selector，例如 <code class="docutils literal notranslate"><span class="pre">USB_FEATURE_REMOTE_WAKEUP</span></code>。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
 </ul>
 </section>
 <section id="lsusb">
@@ -511,6 +590,206 @@
 <section id="hid">
 <h2>HID<a class="headerlink" href="#hid" title="Link to this heading"></a></h2>
 <p>平台通过 <code class="docutils literal notranslate"><span class="pre">usbh_hid_run()</span></code> 获取已启动的 HID 实例。用 <code class="docutils literal notranslate"><span class="pre">usbh_hid_get_report_descriptor()</span></code> 读取报告描述符，通过 <code class="docutils literal notranslate"><span class="pre">usbh_hid_get_report()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">usbh_hid_set_report()</span></code> 发送控制报告请求。连续的输入报告通过 <code class="docutils literal notranslate"><span class="pre">intin</span></code> 对应的中断 URB 接收，停止时在 <code class="docutils literal notranslate"><span class="pre">usbh_hid_stop()</span></code> 收尾。</p>
+<p>HID 类控制请求见 <a class="reference external" href="https://www.usb.org/sites/default/files/hid1_11.pdf#page=61">USB HID 1.11 第 7.2 节</a>。</p>
+<section id="usbh-hid-get-report-descriptor">
+<h3>usbh_hid_get_report_descriptor<a class="headerlink" href="#usbh-hid-get-report-descriptor" title="Link to this heading"></a></h3>
+<p>在线程中发送标准 <code class="docutils literal notranslate"><span class="pre">GET_DESCRIPTOR</span></code> 请求，读取 HID 报告描述符。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_report_descriptor</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">buflen</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>buffer / buflen</strong> 接收缓冲区和请求长度（字节）。完整读取时使用 <code class="docutils literal notranslate"><span class="pre">hid_class-&gt;report_size</span></code>。</p></li>
+<li><p><strong>return</strong> 实际读取的字节数，失败时返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-set-idle">
+<h3>usbh_hid_set_idle<a class="headerlink" href="#usbh-hid-set-idle" title="Link to this heading"></a></h3>
+<p>在线程中发送 HID 类请求 <code class="docutils literal notranslate"><span class="pre">SET_IDLE</span></code>，设置 Interrupt IN 在数据无变化时重复上报的间隔。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_set_idle</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">report_id</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">duration</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>report_id</strong> 要设置的 Input Report ID。<code class="docutils literal notranslate"><span class="pre">0</span></code> 对接口的所有 Input 报告生效。</p></li>
+<li><p><strong>duration</strong> 单位为 4 ms。<code class="docutils literal notranslate"><span class="pre">0</span></code> 表示仅在报告内容变化时上报。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-idle">
+<h3>usbh_hid_get_idle<a class="headerlink" href="#usbh-hid-get-idle" title="Link to this heading"></a></h3>
+<p>在线程中发送 HID 类请求 <code class="docutils literal notranslate"><span class="pre">GET_IDLE</span></code>。当前实现的请求使用 Report ID <code class="docutils literal notranslate"><span class="pre">0</span></code>。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_idle</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>buffer</strong> 指向一个可写字节，用于接收 idle duration，单位为 4 ms。</p></li>
+<li><p><strong>return</strong> 读到 idle duration 时返回 <code class="docutils literal notranslate"><span class="pre">1</span></code>。未收到数据时返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，传输失败时返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-set-protocol">
+<h3>usbh_hid_set_protocol<a class="headerlink" href="#usbh-hid-set-protocol" title="Link to this heading"></a></h3>
+<p>在线程中发送 HID 类请求 <code class="docutils literal notranslate"><span class="pre">SET_PROTOCOL</span></code>，切换支持 Boot Protocol 的接口的协议。按描述符解码时使用 Report Protocol。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_set_protocol</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">protocol</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>protocol</strong> <code class="docutils literal notranslate"><span class="pre">HID_PROTOCOL_BOOT</span></code> 或 <code class="docutils literal notranslate"><span class="pre">HID_PROTOCOL_REPORT</span></code>。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-protocol">
+<h3>usbh_hid_get_protocol<a class="headerlink" href="#usbh-hid-get-protocol" title="Link to this heading"></a></h3>
+<p>在线程中发送 HID 类请求 <code class="docutils literal notranslate"><span class="pre">GET_PROTOCOL</span></code>，读取接口当前使用的协议。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_protocol</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">protocol</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>protocol</strong> 指向一个可写字节，用于接收 <code class="docutils literal notranslate"><span class="pre">HID_PROTOCOL_BOOT</span></code> 或 <code class="docutils literal notranslate"><span class="pre">HID_PROTOCOL_REPORT</span></code>。</p></li>
+<li><p><strong>return</strong> 读到协议值时返回 <code class="docutils literal notranslate"><span class="pre">1</span></code>。未收到数据时返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，传输失败时返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-set-report">
+<h3>usbh_hid_set_report<a class="headerlink" href="#usbh-hid-set-report" title="Link to this heading"></a></h3>
+<p>在线程中通过 EP0 发送 HID 类请求 <code class="docutils literal notranslate"><span class="pre">SET_REPORT</span></code>，例如设置键盘 LED。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_set_report</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">report_type</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">report_id</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">buflen</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>report_type</strong> 设备支持的报告类型，例如 <code class="docutils literal notranslate"><span class="pre">HID_REPORT_OUTPUT</span></code> 或 <code class="docutils literal notranslate"><span class="pre">HID_REPORT_FEATURE</span></code>。</p></li>
+<li><p><strong>report_id</strong> 报告 ID。无编号报告传入 <code class="docutils literal notranslate"><span class="pre">0</span></code>。</p></li>
+<li><p><strong>buffer / buflen</strong> 待发送的数据和字节数。</p></li>
+<li><p><strong>return</strong> 数据阶段传输的字节数，失败时返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-report">
+<h3>usbh_hid_get_report<a class="headerlink" href="#usbh-hid-get-report" title="Link to this heading"></a></h3>
+<p>在线程中通过 EP0 发送 HID 类请求 <code class="docutils literal notranslate"><span class="pre">GET_REPORT</span></code>，读取一份报告。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_report</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">report_type</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">report_id</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">buflen</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> HID 接口实例。</p></li>
+<li><p><strong>report_type</strong> 设备支持的报告类型，例如 <code class="docutils literal notranslate"><span class="pre">HID_REPORT_INPUT</span></code> 或 <code class="docutils literal notranslate"><span class="pre">HID_REPORT_FEATURE</span></code>。</p></li>
+<li><p><strong>report_id</strong> 报告 ID。无编号报告传入 <code class="docutils literal notranslate"><span class="pre">0</span></code>。</p></li>
+<li><p><strong>buffer / buflen</strong> 接收缓冲区和请求长度（字节）。</p></li>
+<li><p><strong>return</strong> 实际读取的字节数，失败时返回负值。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-parse-report-descriptor">
+<h3>usbh_hid_parse_report_descriptor<a class="headerlink" href="#usbh-hid-parse-report-descriptor" title="Link to this heading"></a></h3>
+<p>在线程中解析报告描述符。同一接口后续收到的报告可以复用解析结果。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_parse_report_descriptor</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">report_data</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">report_size</span><span class="p">,</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_report_info</span><span class="w"> </span><span class="o">**</span><span class="n">report</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>report_data / report_size</strong> 完整的报告描述符和实际字节数。</p></li>
+<li><p><strong>report</strong> 输出参数，传入 <code class="docutils literal notranslate"><span class="pre">&amp;report_info</span></code>，其中 <code class="docutils literal notranslate"><span class="pre">report_info</span></code> 是 <code class="docutils literal notranslate"><span class="pre">struct</span> <span class="pre">usbh_hid_report_info</span> <span class="pre">*</span></code>。复用这个指针前，先释放当前持有的解析对象。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，调用方持有 <code class="docutils literal notranslate"><span class="pre">*report</span></code>。失败返回负值，有效的输出参数会被置为 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-free-report">
+<h3>usbh_hid_free_report<a class="headerlink" href="#usbh-hid-free-report" title="Link to this heading"></a></h3>
+<p>在线程中释放报告项、Usage 表和解析对象。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbh_hid_free_report</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_report_info</span><span class="w"> </span><span class="o">*</span><span class="n">report_info</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>report_info</strong> 解析返回的指针。允许传入 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-input-report-id">
+<h3>usbh_hid_get_input_report_id<a class="headerlink" href="#usbh-hid-get-input-report-id" title="Link to this heading"></a></h3>
+<p>根据描述符校验已收到的 Input 报告，并返回其 Report ID。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_input_report_id</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_report_info</span><span class="w"> </span><span class="o">*</span><span class="n">report_info</span><span class="p">,</span>
+<span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">report_buf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">report_len</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>report_info</strong> 该接口的解析结果。</p></li>
+<li><p><strong>report_buf / report_len</strong> 完整报告和字节数。设备使用 Report ID 时包含首字节 ID。</p></li>
+<li><p><strong>return</strong> 成功返回 ID，无编号报告返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>。描述符中缺少对应类型和 ID 时返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_NOTSUPP</span></code>。参数无效或报告太短时返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_INVAL</span></code>。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-output-report-id">
+<h3>usbh_hid_get_output_report_id<a class="headerlink" href="#usbh-hid-get-output-report-id" title="Link to this heading"></a></h3>
+<p>根据描述符校验已构造的 Output 报告，并返回其 Report ID。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_output_report_id</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_report_info</span><span class="w"> </span><span class="o">*</span><span class="n">report_info</span><span class="p">,</span>
+<span class="w">                                  </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">report_buf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">report_len</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>report_info</strong> 该接口的解析结果。</p></li>
+<li><p><strong>report_buf / report_len</strong> 完整报告和字节数。设备使用 Report ID 时包含首字节 ID。</p></li>
+<li><p><strong>return</strong> 成功返回 ID，无编号报告返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>。描述符中缺少对应类型和 ID 时返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_NOTSUPP</span></code>。参数无效或报告太短时返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_INVAL</span></code>。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-mouse-data">
+<h3>usbh_hid_get_mouse_data<a class="headerlink" href="#usbh-hid-get-mouse-data" title="Link to this heading"></a></h3>
+<p>按同一接口的报告描述符解码当前鼠标 Input 报告。应用可按需要合并不同 Report ID 的状态。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_mouse_data</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_report_info</span><span class="w"> </span><span class="o">*</span><span class="n">report_info</span><span class="p">,</span>
+<span class="w">                            </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">report_buf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">report_len</span><span class="p">,</span>
+<span class="w">                            </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_mouse_data</span><span class="w"> </span><span class="o">*</span><span class="n">mouse</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>report_info</strong> 该接口的解析结果。</p></li>
+<li><p><strong>report_buf / report_len</strong> 完整 Input 报告和实际字节数。若使用 Report ID，包含首字节 ID。</p></li>
+<li><p><strong>mouse</strong> 输出结构。<code class="docutils literal notranslate"><span class="pre">buttons</span></code> 的 bit 0 对应 Button Usage 1。<code class="docutils literal notranslate"><span class="pre">x</span></code>、<code class="docutils literal notranslate"><span class="pre">y</span></code>、<code class="docutils literal notranslate"><span class="pre">wheel</span></code> 和 <code class="docutils literal notranslate"><span class="pre">pan</span></code> 是解码后的轴值。<code class="docutils literal notranslate"><span class="pre">fields</span></code> 标记本次报告中实际包含的字段，<code class="docutils literal notranslate"><span class="pre">relative</span></code> 标记相对轴。两个掩码均使用 <code class="docutils literal notranslate"><span class="pre">USBH_HID_MOUSE_*</span></code> 定义。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>。参数无效或报告太短返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_INVAL</span></code>，没有可解码的鼠标字段返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_NOTSUPP</span></code>，轴值超出 <code class="docutils literal notranslate"><span class="pre">int32_t</span></code> 范围返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_RANGE</span></code>。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-get-keyboard-data">
+<h3>usbh_hid_get_keyboard_data<a class="headerlink" href="#usbh-hid-get-keyboard-data" title="Link to this heading"></a></h3>
+<p>按同一接口的报告描述符解码当前键盘 Input 报告。支持键码数组和 NKRO 位图。应用可按需要合并不同 Report ID 的状态。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_hid_get_keyboard_data</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_report_info</span><span class="w"> </span><span class="o">*</span><span class="n">report_info</span><span class="p">,</span>
+<span class="w">                               </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">report_buf</span><span class="p">,</span><span class="w"> </span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">report_len</span><span class="p">,</span>
+<span class="w">                               </span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid_keyboard_data</span><span class="w"> </span><span class="o">*</span><span class="n">keyboard</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>report_info</strong> 该接口的解析结果。</p></li>
+<li><p><strong>report_buf / report_len</strong> 完整 Input 报告和实际字节数。若使用 Report ID，包含首字节 ID。</p></li>
+<li><p><strong>keyboard</strong> 输出结构。<code class="docutils literal notranslate"><span class="pre">modifiers</span></code> 使用 <code class="docutils literal notranslate"><span class="pre">HID_MODIFIER_*</span></code> 掩码。普通按键 Usage <code class="docutils literal notranslate"><span class="pre">n</span></code> 对应 <code class="docutils literal notranslate"><span class="pre">keys[n</span> <span class="pre">/</span> <span class="pre">8]</span></code> 的第 <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">%</span> <span class="pre">8</span></code> 位。收到错误 Usage <code class="docutils literal notranslate"><span class="pre">0x01</span></code> 至 <code class="docutils literal notranslate"><span class="pre">0x03</span></code> 时，<code class="docutils literal notranslate"><span class="pre">rollover</span></code> 为真。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>。参数无效或报告太短返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_INVAL</span></code>，没有可解码的键盘字段返回 <code class="docutils literal notranslate"><span class="pre">-USB_ERR_NOTSUPP</span></code>。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-run">
+<h3>usbh_hid_run<a class="headerlink" href="#usbh-hid-run" title="Link to this heading"></a></h3>
+<p>HID 接口枚举完成后由类驱动调用的弱函数。平台可重写此函数来启动接收线程。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbh_hid_run</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> 已注册的 HID 接口实例。</p></li>
+</ul>
+</section>
+<section id="usbh-hid-stop">
+<h3>usbh_hid_stop<a class="headerlink" href="#usbh-hid-stop" title="Link to this heading"></a></h3>
+<p>HID 接口断开时由类驱动调用的弱函数。类驱动先取消接口的中断 URB，平台在此等待应用线程退出并清理资源。返回后类驱动释放 HID 实例。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">usbh_hid_stop</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_hid</span><span class="w"> </span><span class="o">*</span><span class="n">hid_class</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>hid_class</strong> 正在断开的 HID 接口实例。</p></li>
+</ul>
+</section>
+<section id="lshid">
+<h3>lshid<a class="headerlink" href="#lshid" title="Link to this heading"></a></h3>
+<p>Shell 命令，读取并打印指定 HID 接口的报告描述符解析结果。先将此命令注册到 Shell，再运行例如 <code class="docutils literal notranslate"><span class="pre">lshid</span> <span class="pre">/dev/input0</span></code>。</p>
+<div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">lshid</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>argc / argv</strong> 命令行参数，<code class="docutils literal notranslate"><span class="pre">argv[1]</span></code> 是 HID 设备路径。</p></li>
+<li><p><strong>return</strong> 成功返回 <code class="docutils literal notranslate"><span class="pre">0</span></code>，失败返回负值。</p></li>
+</ul>
+<p>完整接收和解码流程见 <a class="reference internal" href="../demo/usbh_hid.html"><span class="doc">HID Host 例程</span></a>。</p>
+</section>
 </section>
 <section id="msc">
 <h2>MSC<a class="headerlink" href="#msc" title="Link to this heading"></a></h2>

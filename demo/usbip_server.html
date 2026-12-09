@@ -207,6 +207,7 @@ lsusb<span class="w"> </span>-t
 </div>
 <p>操作键鼠或读取 U 盘，随后以 <code class="docutils literal notranslate"><span class="pre">usbip</span> <span class="pre">port</span></code> 输出中的本地端口号执行 <code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">usbip</span> <span class="pre">detach</span> <span class="pre">-p</span> <span class="pre">&lt;port&gt;</span></code>。也可拔掉板端物理设备，观察客户端断连。</p>
 <p>服务端使用设备已枚举的配置，并支持该配置内的 alternate setting。固件通过 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBHOST_USBIPD_URBS</span></code> 和 <code class="docutils literal notranslate"><span class="pre">CONFIG_USBHOST_USBIPD_MAX_TRANSFER</span></code> 配置请求槽数量和每笔最大传输长度，默认分别为 32 和 4 KiB。</p>
+<p>下面演示接入 FT232 测试回环功能：</p>
 <figure class="align-default">
 <img alt="../_images/usbip_server.png" src="../_images/usbip_server.png" />
 </figure>
