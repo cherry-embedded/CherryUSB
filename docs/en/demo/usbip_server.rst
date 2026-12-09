@@ -43,4 +43,6 @@ Use the keyboard or mouse, or read from the USB flash drive. To detach, run ``su
 
 The server uses the configuration selected during enumeration and supports alternate settings within that configuration. ``CONFIG_USBHOST_USBIPD_URBS`` sets the number of request slots, which defaults to 32. ``CONFIG_USBHOST_USBIPD_MAX_TRANSFER`` sets the maximum length per transfer, which defaults to 4 KiB.
 
+For example, the following shows a loopback test with an FT232 device:
+
 .. figure:: img/usbip_server.png

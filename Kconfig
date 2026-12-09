@@ -345,10 +345,6 @@ if CHERRYUSB
                 bool "ch32_usbss"
         endchoice
 
-        config CHERRYUSB_HOST_VHCI
-            bool "Enable vhci for usbip client"
-            default n
-
         config CHERRYUSB_HOST_LIBUSB
             bool "Enable libusb host adapter"
             select USBHOST_LIBUSB
@@ -454,6 +450,14 @@ if CHERRYUSB
         config CHERRYUSB_HOST_AOA
             bool
             prompt "Enable usb aoa driver"
+            default n
+
+        config CHERRYUSB_HOST_VHCI
+            bool "Enable vhci for usbip client, only support lwip"
+            default n
+
+        config CHERRYUSB_HOST_USBIPD
+            bool "Enable usbip server, only support lwip"
             default n
 
         config USBHOST_SERIAL

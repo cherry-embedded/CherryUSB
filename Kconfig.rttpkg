@@ -359,18 +359,14 @@ if PKG_USING_CHERRYUSB
                 bool "ch32_usbss"
         endchoice
 
-        config PKG_CHERRYUSB_HOST_VHCI
-            bool "Enable vhci for usbip client"
-            default n
-
         config PKG_CHERRYUSB_HOST_LIBUSB
             bool "Enable libusb host adapter"
-            select USBHOST_LIBUSB
+            select CONFIG_USBHOST_LIBUSB
             default n
             help
               Build the adapter and enable CONFIG_USBHOST_LIBUSB for the host stack.
 
-        config USBHOST_LIBUSB
+        config CONFIG_USBHOST_LIBUSB
             bool
 
         config PKG_CHERRYUSB_HOST_CDC_ACM
@@ -469,6 +465,16 @@ if PKG_USING_CHERRYUSB
             bool
             prompt "Enable usb gsm driver for 4g module"
             select CONFIG_USBHOST_SERIAL
+            default n
+
+        config PKG_CHERRYUSB_HOST_VHCI
+            bool "Enable vhci for usbip client, only support lwip"
+            select RT_USING_LWIP
+            default n
+
+        config PKG_CHERRYUSB_HOST_USBIPD
+            bool "Enable usbip server, only support lwip"
+            select RT_USING_LWIP
             default n
 
         config CONFIG_USBHOST_SERIAL
