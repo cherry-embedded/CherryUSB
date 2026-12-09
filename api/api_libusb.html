@@ -182,10 +182,10 @@
 <h2>初始化和设备句柄<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
 <p>在 Kconfig 中启用 libusb 主机适配层后，由主机自动管理默认上下文。</p>
 <ol class="arabic simple">
-<li><p>调用 <code class="docutils literal notranslate"><span class="pre">usbh_initialize()</span></code>。第一条主机总线启动前会初始化 libusb，设备事件仍会转交给应用注册的回调。用户不需要调用 <code class="docutils literal notranslate"><span class="pre">libusb_init()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">libusb_exit()</span></code>。</p></li>
+<li><p>调用 <code class="docutils literal notranslate"><span class="pre">usbh_initialize()</span></code>。第一条主机总线启动前会初始化 libusb，设备事件仍会转交给应用注册的回调。用户不需要调用 <code class="docutils literal notranslate"><span class="pre">libusb_init()</span></code>。</p></li>
 <li><p>设备枚举完成后，通过 <code class="docutils literal notranslate"><span class="pre">libusb_open_device_with_vid_pid(ctx,</span> <span class="pre">vid,</span> <span class="pre">pid)</span></code> 打开设备。未找到匹配设备或无法分配句柄时返回 <code class="docutils literal notranslate"><span class="pre">NULL</span></code>。</p></li>
 <li><p>传输 bulk 或 interrupt 数据前，调用 <code class="docutils literal notranslate"><span class="pre">libusb_claim_interface()</span></code> 认领端点所属的接口。认领用于协调 libusb 句柄，端点取自该接口的默认 alternate setting。与 CherryUSB 类驱动共用设备时，由应用安排同一端点的访问顺序。</p></li>
-<li><p>等待句柄上的传输结束后，调用 <code class="docutils literal notranslate"><span class="pre">libusb_release_interface()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">libusb_close()</span></code>，再调用 <code class="docutils literal notranslate"><span class="pre">usbh_deinitialize()</span></code> 停止相关总线。自动管理模式在最后一条总线停止后退出 libusb。手动管理模式由应用调用 <code class="docutils literal notranslate"><span class="pre">libusb_exit()</span></code>。</p></li>
+<li><p>等待句柄上的传输结束后，调用 <code class="docutils literal notranslate"><span class="pre">libusb_release_interface()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">libusb_close()</span></code>，再调用 <code class="docutils literal notranslate"><span class="pre">usbh_deinitialize()</span></code> 停止相关总线。用户不需要调用 <code class="docutils literal notranslate"><span class="pre">libusb_exit()</span></code>。</p></li>
 </ol>
 </section>
 <section id="id2">

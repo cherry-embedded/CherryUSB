@@ -8,10 +8,10 @@ CherryUSB 在 MCU 上通过 ``platform/libusb/libusb.h`` 提供 libusb 兼容接
 
 在 Kconfig 中启用 libusb 主机适配层后，由主机自动管理默认上下文。
 
-1. 调用 ``usbh_initialize()``。第一条主机总线启动前会初始化 libusb，设备事件仍会转交给应用注册的回调。用户不需要调用 ``libusb_init()`` 和 ``libusb_exit()``。
+1. 调用 ``usbh_initialize()``。第一条主机总线启动前会初始化 libusb，设备事件仍会转交给应用注册的回调。用户不需要调用 ``libusb_init()``。
 2. 设备枚举完成后，通过 ``libusb_open_device_with_vid_pid(ctx, vid, pid)`` 打开设备。未找到匹配设备或无法分配句柄时返回 ``NULL``。
 3. 传输 bulk 或 interrupt 数据前，调用 ``libusb_claim_interface()`` 认领端点所属的接口。认领用于协调 libusb 句柄，端点取自该接口的默认 alternate setting。与 CherryUSB 类驱动共用设备时，由应用安排同一端点的访问顺序。
-4. 等待句柄上的传输结束后，调用 ``libusb_release_interface()`` 和 ``libusb_close()``，再调用 ``usbh_deinitialize()`` 停止相关总线。自动管理模式在最后一条总线停止后退出 libusb。手动管理模式由应用调用 ``libusb_exit()``。
+4. 等待句柄上的传输结束后，调用 ``libusb_release_interface()`` 和 ``libusb_close()``，再调用 ``usbh_deinitialize()`` 停止相关总线。用户不需要调用 ``libusb_exit()``。
 
 同步传输
 --------
