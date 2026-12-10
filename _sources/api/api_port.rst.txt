@@ -244,7 +244,7 @@ usbh_submit_urb
 - **list** HCD 使用的链表节点
 - **hcpriv** 主机控制器驱动私有成员
 - **hport** 当前 urb 使用的 hport
-- **ep** 指向当前 URB 使用的端点对象，描述符位于 ``ep_desc`` 成员
+- **ep** 指向当前 URB 使用的端点对象
 - **interval** 中断 URB 的传输间隔，单位为 μs。``usbh_int_urb_fill()`` 根据设备速度和 ``ep->ep_desc.bInterval`` 计算。低速和全速为 ``bInterval * 1000``，高速及以上为 ``2^(bInterval - 1) * 125``。
 - **setup** setup 请求缓冲区，端点0使用
 - **transfer_buffer** 传输的数据缓冲区
@@ -259,7 +259,7 @@ usbh_submit_urb
 - **arg** 传输完成时携带的参数
 - **iso_packet** 逐包参数和结果。使用指针字段的编译器需要提供数组，使用末尾数组字段的编译器需要为 URB 额外分配对应的数组空间。
 
-.. note:: 同步传输按业务要求设置等待时间；同步超时时由 submit 路径负责调用  ``usbh_kill_urb`` 取消和收尾，上层处理 submit 的返回结果。异步传输通过 complete 回调通知结果。
+.. note:: 同步传输按业务要求设置等待时间, 如果超时则 submit 内部会调用  ``usbh_kill_urb`` 取消和收尾，上层处理 submit 的返回结果。异步传输则通过 complete 回调通知结果。
 
 ``errorcode`` 使用 ``common/usb_errno.h`` 中定义的错误码，失败时保存对应常量的负值。
 
