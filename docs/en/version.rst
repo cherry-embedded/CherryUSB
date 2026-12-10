@@ -197,9 +197,9 @@ v1.7.0
 ---------------------------
 
 - **Added driver registration APIs so that different USB controller IPs can be used in the same project.**
-- **Set the default enumeration thread priority to 29 and the USB application priority to ``CONFIG_USBHOST_PSC_PRIO - 1``. USB application threads run at a higher priority than the enumeration thread to address contention between URB submission and cancellation.**
-- **Fixed security issues and critical-section handling.**
-- **Fixed host resource races among ``usbh_submit_urb()``, ``usbh_kill_urb()``, interrupt handlers, and disconnection. Unified completion, timeout, and cancellation handling in the ``*_urb_waitup()`` paths.**
+- **Set the default enumeration thread priority to 29 and the USB application priority to ``CONFIG_USBHOST_PSC_PRIO - 1``. USB application threads run at a higher priority than the enumeration thread to address contention between URB submission and cancellation.**, more details refer to :ref:`host_competition`
+- **Fixed security issues and critical-section handling.**, more details refer to :ref:`host_competition`
+- **Fixed host resource races among ``usbh_submit_urb()``, ``usbh_kill_urb()``, interrupt handlers, and disconnection. Unified completion, timeout, and cancellation handling in the ``*_urb_waitup()`` paths.**, more details refer to :ref:`host_competition`
 - **Changed the host URB endpoint from ``struct usb_endpoint_descriptor`` to ``struct usbh_endpoint`` in preparation for Linux USB and libusb integration.**
 - **Moved ``data_toggle`` from the URB to ``struct usbh_endpoint`` in preparation for Linux USB and libusb integration. See** :ref:`host_urb_lifecycle` **for the updated lifetime rules.**
 - Device: **Added the CDC NCM class driver.**
@@ -234,7 +234,7 @@ v1.7.0
 - Port: **Fixed ``usbd_ep_close()`` for OUT endpoints by asserting global NAK before disabling the endpoint.**
 - Port: **Added SiFli-specific MUSB pipe allocation and fixed incorrect EP0 interrupt disabling and FIFO flushing in ``usbh_kill_urb()``.**
 - Port: Changed low-level APIs from weak definitions to external declarations so missing implementations are caught at link time.
-- Port: **Extended DWC2 and EHCI endpoint interval scheduling up to 1024 ms. DWC2 now schedules using SOF interrupts. Earlier releases were limited to intervals of 1 ms or less.**
+- Port: **Extended DWC2 and EHCI endpoint interval with hardware scheduling. Earlier releases were limited to intervals of 1 ms or less, and do not need external timers.**
 - Port: **DWC2 split transfers skip microframe Y6. See USB 2.0 section 11.18.4, item 1.**
 - Port: **Added VHCI support.**
 - Platform: **Added ZMK support.**

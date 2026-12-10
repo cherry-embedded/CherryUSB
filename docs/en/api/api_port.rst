@@ -244,7 +244,7 @@ Among them, the `urb` structure information is as follows:
 - **list** List node used by the HCD
 - **hcpriv** Host controller driver private member
 - **hport** The hport used by current URB
-- **ep** A pointer to the endpoint used by the URB. Its descriptor is stored in ``ep_desc``.
+- **ep** A pointer to the endpoint used by the URB.
 - **interval** Interrupt URB interval in microseconds. ``usbh_int_urb_fill()`` computes it from the device speed and ``ep->ep_desc.bInterval``. The formula is ``bInterval * 1000`` at low or full speed and ``2^(bInterval - 1) * 125`` at high speed or above.
 - **setup** Setup request buffer, used by endpoint 0
 - **transfer_buffer** Transfer data buffer
