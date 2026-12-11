@@ -193,8 +193,8 @@ x 受以下宏影响：
 | FOTG210（Faraday） | 支持控制、批量、中断和等时传输<br>设备端支持 VDMA 模式<br>支持设备端远程唤醒<br>主机端使用 EHCI <br>支持 Cache 处理|
 | CHIPIDEA（Synopsys） | 支持控制、批量、中断和等时传输<br>支持设备端远程唤醒<br>主机端使用 EHCI <br>支持 Cache 处理|
 | CDNS2（Cadence） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持设备端远程唤醒<br>支持 Cache 处理 |
-| CDNS3（Cadence） | 由于没有开放的 CDNS3 SOC or MCU SDK，暂不支持设备端<br>主机端使用 xHCI |
-| DWC3（Synopsys） | 由于没有开放的 DWC3 SOC or MCU SDK，暂不支持设备端<br>主机端使用 xHCI |
+| CDNS3（Cadence） | 支持控制、批量、中断和等时传输<br>主机端使用 xHCI<br>支持 Cache 处理 |
+| DWC3（Synopsys） | Device in todo(因为没有硬件支持裸机开发) <br>主机端使用 xHCI |
 
 ## Resources
 

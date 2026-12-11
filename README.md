@@ -193,8 +193,8 @@ Only standard and commercial USB IP are listed.
 | FOTG210 (Faraday) | Support control, bulk, intr, iso<br>Support device vdma mode<br>Support device remote wakeup<br>Host is EHCI <br>Support cache process|
 | CHIPIDEA (Synopsys) | Support control, bulk, intr, iso<br>Support device remote wakeup<br>Host is EHCI <br>Support cache process|
 | CDNS2 (Cadence) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high speed<br>Support device remote wakeup <br>Support cache process|
-| CDNS3 (Cadence) | Do not support device because of no CDNS3 SOC or MCU opensource SDK<br>Host is xHCI |
-| DWC3 (Synopsys) | Do not support device because of no DWC3 SOC or MCU opensource SDK<br>Host is xHCI |
+| CDNS3 (Cadence) | Support control, bulk, intr, iso<br>Host is xHCI <br>Support cache process|
+| DWC3 (Synopsys) | Device in todo because of no hardware to develop in baremental <br>Host is xHCI |
 
 ## Resources
 

@@ -119,7 +119,7 @@ USB_ERR_NAK explanation
 
 ``USB_ERR_NAK`` occurs in DWC2 buffer DMA or slave mode. CherryUSB uses buffer DMA. In buffer DMA mode, software handles NAK interrupts for interrupt transfers, so they can occur frequently.
 
-**Starting with v1.7.0, the driver schedules these transfers using SOF interrupts and the endpoint's bInterval. Applications no longer need a software timer. Earlier releases scheduled transfers only at 1 ms or 125 µs.**
+**Starting with v1.7.0, the driver schedules these transfers using SOF interrupts and the endpoint's bInterval. Applications no longer need a software timer. Earlier releases scheduled transfers only at 1 ms or 125 us.**
 DWC2 scatter/gather DMA mode is fully handled by hardware but doesn't support split transfers. In summary, **tasteless to eat, pity to discard**.
 
 USB host recognizes a network adapter but has no connectivity
@@ -208,3 +208,37 @@ Writing a host class driver
 
 - In the class connect and disconnect paths, use USB control transfers for enumeration and class setup. Run non-control transfers from the application or worker.
 - Keep these paths responsive to plug and unplug events by moving other blocking work to the worker.
+
+.. _host_competition:
+
+Host-Side Race Conditions: v1.6.1 to v1.7.0
+-------------------------------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 38 38
+
+   * - Race
+     - Behaviour in v1.6.1
+     - Behaviour in v1.7.0
+   * - EP0 setup packet rewritten concurrently
+     - Every class wrote the single per-port setup buffer, so a later writer overwrote an earlier request
+     - Each caller owns its packet; the core copies it while holding the port lock
+   * - Validation and registration not atomic
+     - Link check, busy check, and channel allocation all ran outside the lock, so two threads could both pass
+     - All four steps share one critical section, and the busy test also covers an already-bound channel
+   * - Cancel entry read a stale channel handle
+     - The handle was tested outside the lock and dereferenced inside, racing with interrupt-side release
+     - Both the test and the load moved into the critical section
+   * - Duplicate completion on cancel
+     - The result was overwritten unconditionally and the callback fired unconditionally, even after the ISR had completed the transfer
+     - Only an in-flight transfer is rewritten, and the callback has a single exit point
+   * - Timeout field serving two roles
+     - Transfer duration and the sync/async mode shared one field; the thread cleared it while the ISR read it
+     - Duration is read into a local variable and timeout state moved to the channel
+   * - EHCI cancel versus hardware progress
+     - Busy-waited for the doorbell with interrupts masked, no serialisation, walked the list to find the node
+     - Serialised by a mutex, waits asynchronously, and takes the node directly from the channel
+   * - Kill on disconnect interrupts submit
+     - When the submit path checks for a successful connection and prepares to configure the hardware, it can be preempted by a kill in the psc thread, leading to the use of freed resources
+     - The psc thread priority is set to the lowest
