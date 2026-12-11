@@ -74,6 +74,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#urb">主机 urb 的生命周期</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#class">主机 class 变量生命周期的处理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id4">主机 class 驱动编写注意事项</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#v1-6-1-v1-7-0">主机侧竞争问题归纳：v1.6.1 → v1.7.0</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="opensource.html">基于 CherryUSB 的开源项目</a></li>
@@ -387,6 +388,48 @@ DWC2 scatter/gather dma 模式下则全部由硬件处理，但是不支持 spli
 <li><p>禁止在 class 驱动中调用非控制传输的请求，class 驱动只做枚举相关功能</p></li>
 <li><p>禁止在 class 驱动中使用除了控制传输的阻塞功能，否则影响插拔时效</p></li>
 </ul>
+</section>
+<section id="v1-6-1-v1-7-0">
+<span id="host-competition"></span><h2>主机侧竞争问题归纳：v1.6.1 → v1.7.0<a class="headerlink" href="#v1-6-1-v1-7-0" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 38.0%" />
+<col style="width: 38.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>竞争点</p></th>
+<th class="head"><p>v1.6.1 的表现</p></th>
+<th class="head"><p>v1.7.0 的处理</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>EP0 请求包被并发改写</p></td>
+<td><p>各 class 都写同一份端口共享的 setup 缓冲，后写覆盖前写</p></td>
+<td><p>调用方各自持有请求包，入口在持锁状态下拷贝</p></td>
+</tr>
+<tr class="row-odd"><td><p>提交路径的检查与登记脱节</p></td>
+<td><p>连接判断、忙判断、通道分配均在锁外，两个线程可同时通过</p></td>
+<td><p>四步合并进同一临界区，判据补上”通道已绑定”</p></td>
+</tr>
+<tr class="row-even"><td><p>取消入口读到失效通道</p></td>
+<td><p>锁外判空、锁内解引用，可与中断释放并发</p></td>
+<td><p>判空与取值全部移入临界区</p></td>
+</tr>
+<tr class="row-odd"><td><p>取消路径的重复完成</p></td>
+<td><p>无条件改写结果并无条件回调，ISR 已完成也再回调一次</p></td>
+<td><p>只对在途传输改写结果，回调收敛到单一出口</p></td>
+</tr>
+<tr class="row-even"><td><p>超时字段一字段两用</p></td>
+<td><p>时长与”同步/异步”标记共用，线程清零与 ISR 判读竞争</p></td>
+<td><p>时长只读入局部变量，超时状态改为通道私有</p></td>
+</tr>
+<tr class="row-odd"><td><p>EHCI 取消与硬件推进的时序</p></td>
+<td><p>关中断忙等门铃完成，无串行化，遍历链表查找节点</p></td>
+<td><p>加互斥串行化，改异步等待，直接按通道取节点</p></td>
+</tr>
+</tbody>
+</table>
 </section>
 </section>
 
