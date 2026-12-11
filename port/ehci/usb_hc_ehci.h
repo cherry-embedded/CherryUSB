@@ -44,10 +44,10 @@
 #endif
 
 struct ehci_qtd_hw {
-    struct ehci_qtd hw;
-#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE) && (CONFIG_USB_ALIGN_SIZE == 64)
-    uint8_t pad[32];
-#endif
+    union {
+        struct ehci_qtd hw;
+        uint8_t pad[USB_ALIGN_UP(sizeof(struct ehci_qtd), CONFIG_USB_EHCI_ALIGN_SIZE)];
+    };
     bool inuse;
     struct usbh_urb *urb;
     uintptr_t bufaddr;
@@ -55,10 +55,10 @@ struct ehci_qtd_hw {
 } __attribute__((aligned(CONFIG_USB_EHCI_ALIGN_SIZE)));
 
 struct ehci_qh_hw {
-    struct ehci_qh hw;
-#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
-    uint16_t pad[16];
-#endif
+    union {
+        struct ehci_qh hw;
+        uint8_t pad[USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE)];
+    };
     bool inuse;
     bool is_timeout;
     uint32_t first_qtd;
@@ -67,7 +67,10 @@ struct ehci_qh_hw {
 } __attribute__((aligned(CONFIG_USB_EHCI_ALIGN_SIZE)));
 
 struct ehci_itd_hw {
-    struct ehci_itd hw;
+    union {
+        struct ehci_itd hw;
+        uint8_t pad[USB_ALIGN_UP(sizeof(struct ehci_itd), CONFIG_USB_EHCI_ALIGN_SIZE)];
+    };
     struct usbh_urb *urb;
     uint16_t start_frame;
     uint8_t mf_unmask;
