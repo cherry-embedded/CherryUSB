@@ -425,8 +425,8 @@
 <h2>v1.7.0<a class="headerlink" href="#v1-7-0" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p><strong>新增注册驱动 API，从这个版本开始可以同时使用多个不同的 USBIP</strong></p></li>
-<li><p><strong>设置枚举线程优先级默认为 29，修改所有 USB APP 优先级为 CONFIG_USBHOST_PSC_PRIO - 1，需要大于枚举线程优先级，解决 kill urb 和 submit urb 存在的互斥问题</strong></p></li>
-<li><p><strong>修复大量安全漏洞和临界问题</strong></p></li>
+<li><p><strong>设置枚举线程优先级默认为 29，修改所有 USB APP 优先级为 CONFIG_USBHOST_PSC_PRIO - 1，需要大于枚举线程优先级，解决 kill urb 和 submit urb 存在的互斥问题</strong>。细节说明参考 <a class="reference internal" href="quick_start/q%26a.html#host-competition"><span class="std std-ref">主机侧竞争问题归纳：v1.6.1 → v1.7.0</span></a> 章节</p></li>
+<li><p><strong>修复大量安全漏洞和临界问题</strong>。细节说明参考 <a class="reference internal" href="quick_start/q%26a.html#host-competition"><span class="std std-ref">主机侧竞争问题归纳：v1.6.1 → v1.7.0</span></a> 章节</p></li>
 <li><p><strong>修复主机驱动 usbh_submit_urb, usbh_kill_urb, isr，断连之间可能存在的资源竞争问题。统一 xxx_urb_waitup 处理（包含完成，超时，取消）</strong>。细节说明参考 <a class="reference internal" href="quick_start/q%26a.html#host-competition"><span class="std std-ref">主机侧竞争问题归纳：v1.6.1 → v1.7.0</span></a> 章节</p></li>
 <li><p><strong>修改主机驱动 urb ep 类型，从 struct usb_endpoint_descriptor 改为 struct usbh_endpoint，为后续适配 linux usb/libusb 使用</strong></p></li>
 <li><p><strong>删除 urb data_toggle，移动到 struct usbh_endpoint，urb 生命周期参考 Q&amp;A 章节，为后续适配 linux usb/libusb 使用</strong></p></li>
