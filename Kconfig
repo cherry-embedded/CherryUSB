@@ -493,7 +493,7 @@ if CHERRYUSB
         config USBHOST_PSC_PRIO
             int
             prompt "Set hubport change thread priority, 0 is the max priority"
-            default 0
+            default 29
 
         config USBHOST_PSC_STACKSIZE
             int
