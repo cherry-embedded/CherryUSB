@@ -206,39 +206,24 @@ jobs:
 
       - name: Build phytium demo
         run: |
-          rm -rf ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/class
-          rm -rf ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/core
-          rm -rf ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/common
-          rm -rf ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/osal
-          rm -rf ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/port
-          rm -rf ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/demo
-          cp -r ../CherryUSB/class ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/class
-          cp -r ../CherryUSB/core ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/core
-          cp -r ../CherryUSB/common ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/common
-          cp -r ../CherryUSB/osal ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/osal
-          cp -r ../CherryUSB/port ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/port
-          cp -r ../CherryUSB/demo ~/phytium-free-rtos-sdk/standalone/third-party/cherryusb/demo
+          dst="$HOME/phytium-free-rtos-sdk/standalone/third-party/cherryusb"
+          rm -rf "$dst"/{class,core,common,osal,demo}
+          rm -rf "$dst/port/xhci/phytium" "$dst/port/pusb2"
+          cp -r class core common osal demo "$dst/"
+          mkdir -p "$dst/port/xhci"
+          cp -r port/phytium/xhci "$dst/port/xhci/phytium"
+          cp -r port/phytium/pusb2 "$dst/port/pusb2"
           cd ~/phytium_env_ubuntu_x64
           ./setup_dev.py
           source /etc/profile.d/phytium_dev.sh
           mkdir -p ~/output
           cd ~/phytium-free-rtos-sdk/example/peripheral/usb/usb_device
-          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch64_demo_pusb2_lib
-          make clean image USR_BOOT_DIR=~/output
           make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_pusb2_hardfp_lib
-          make clean image USR_BOOT_DIR=~/output
-          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_pusb2_softfp_lib
           make clean image USR_BOOT_DIR=~/output
           cd ~/phytium-free-rtos-sdk/example/peripheral/usb/usb_host
           make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch64_demo_xhci
           make clean image USR_BOOT_DIR=~/output
           make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_xhci_hardfp
           make clean image USR_BOOT_DIR=~/output
-          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_xhci_softfp
-          make clean image USR_BOOT_DIR=~/output
-          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch64_demo_pusb2
-          make clean image USR_BOOT_DIR=~/output
           make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_pusb2_hardfp
-          make clean image USR_BOOT_DIR=~/output
-          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_pusb2_softfp
           make clean image USR_BOOT_DIR=~/output

@@ -64,10 +64,6 @@ if CHERRYUSB
                 bool "chipidea_custom"
             config CHERRYUSB_DEVICE_KINETIS_MCX
                 bool "kinetis_mcx"
-            config CHERRYUSB_DEVICE_KINETIS_MM32
-                bool "kinetis_mm32"
-            config CHERRYUSB_DEVICE_KINETIS_CUSTOM
-                bool "kinetis_custom"
             config CHERRYUSB_DEVICE_BL
                 bool "bouffalo"
             config CHERRYUSB_DEVICE_HPM
@@ -86,6 +82,12 @@ if CHERRYUSB
                 bool "ch32_usbss"
             config CHERRYUSB_DEVICE_PUSB2
                 bool "pusb2"
+            config CHERRYUSB_DEVICE_CDNS2_CUSTOM
+                bool "cdns2_custom"
+            config CHERRYUSB_DEVICE_CDNS3_CUSTOM
+                bool "cdns3_custom"
+            config CHERRYUSB_DEVICE_DWC3_CUSTOM
+                bool "dwc3_custom"
         endchoice
 
         config CHERRYUSB_DEVICE_CDC_ACM
@@ -299,6 +301,16 @@ if CHERRYUSB
                 bool "ehci_mcx"
             config CHERRYUSB_HOST_EHCI_CUSTOM
                 bool "ehci_custom"
+            config CHERRYUSB_HOST_OHCI_LPC
+                bool "ohci_lpc"
+            config CHERRYUSB_HOST_OHCI_CUSTOM
+                bool "ohci_custom"
+            config CHERRYUSB_HOST_XHCI_ROCKCHIP
+                bool "xhci_rockchip"
+            config CHERRYUSB_HOST_XHCI_PHYTIUM
+                bool "xhci_phytium"
+            config CHERRYUSB_HOST_XHCI_CUSTOM
+                bool "xhci_custom"
             config CHERRYUSB_HOST_DWC2_ST
                 bool "dwc2_st"
             config CHERRYUSB_HOST_DWC2_ESP
@@ -325,12 +337,12 @@ if CHERRYUSB
                 bool "musb_sifli"
             config CHERRYUSB_HOST_MUSB_CUSTOM
                 bool "musb_custom"
+            config CHERRYUSB_HOST_CDNS2_CUSTOM
+                bool "cdns2_custom"
+            config CHERRYUSB_HOST_CDNS3_CUSTOM
+                bool "cdns3_custom"
             config CHERRYUSB_HOST_PUSB2
                 bool "pusb2"
-            config CHERRYUSB_HOST_XHCI_PHYTIUM
-                bool "xhci_phytium"
-            config CHERRYUSB_HOST_XHCI_CUSTOM
-                bool "xhci"
             config CHERRYUSB_HOST_KINETIS_MCX
                 bool "kinetis_mcx"
             config CHERRYUSB_HOST_KINETIS_CUSTOM

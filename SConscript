@@ -84,15 +84,13 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
     if GetDepend(['PKG_CHERRYUSB_DEVICE_CHIPIDEA_MCX']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/chipidea/usb_dc_chipidea.c')
-        src += Glob('port/nxp/usb_glue_mcx.c')
+        src += Glob('port/nxp/chipidea_ehci/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_CHIPIDEA_CUSTOM']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/chipidea/usb_dc_chipidea.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_KINETIS_MCX']):
         src += Glob('port/kinetis/usb_dc_kinetis.c')
         src += Glob('port/kinetis/usb_glue_mcx.c')
-    if GetDepend(['PKG_CHERRYUSB_DEVICE_KINETIS_CUSTOM']):
-        src += Glob('port/kinetis/usb_dc_kinetis.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_BL']):
         src += Glob('port/bouffalolab/usb_dc_bl.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_HPM']):
@@ -111,13 +109,13 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
         else:
             src += Glob('port/ch32/usb_dc_usbfs.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_PUSB2']):
-        path += [cwd + '/port/pusb2/rt-thread']
-        src += Glob('port/pusb2/rt-thread/usb_dc_glue_phytium.c')
+        path += [cwd + '/port/phytium/pusb2/rt-thread']
+        src += Glob('port/phytium/pusb2/rt-thread/usb_dc_glue_phytium.c')
         if GetDepend(['ARCH_ARMV8']):
-            LIBPATH = [cwd + '/port/pusb2']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
             LIBS = ['libpusb2_dc_a64.a']
         if GetDepend(['ARCH_ARM_CORTEX_A']):
-            LIBPATH = [cwd + '/port/pusb2']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
             LIBS = ['libpusb2_dc_a32_softfp_crypto-neon-fp-armv8.a']
     if GetDepend(['PKG_CHERRYUSB_DEVICE_NRF5X']):
         src += Glob('port/nrf5x/usb_dc_nrf5x.c')
@@ -245,7 +243,7 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_MCX']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/ehci/usb_hc_ehci.c')
-        src += Glob('port/nxp/usb_glue_mcx.c')
+        src += Glob('port/nxp/chipidea_ehci/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_CUSTOM']):
         src += Glob('port/ehci/usb_hc_ehci.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_DWC2_ST']):
@@ -288,29 +286,27 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     if GetDepend(['PKG_CHERRYUSB_HOST_MUSB_CUSTOM']):
         src += Glob('port/musb/usb_hc_musb.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_KINETIS_MCX']):
-        src += Glob('port/kinetis/usb_hc_kinetis.c')
-        src += Glob('port/kinetis/usb_glue_mcx.c')
-    if GetDepend(['PKG_CHERRYUSB_HOST_KINETIS_CUSTOM']):
-        src += Glob('port/kinetis/usb_hc_kinetis.c')
+        src += Glob('port/nxp/kinetis/usb_hc_kinetis.c')
+        src += Glob('port/nxp/kinetis/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_PUSB2']):
-        path += [cwd + '/port/pusb2/rt-thread']
-        src += Glob('port/pusb2/rt-thread/usb_hc_glue_phytium.c')
+        path += [cwd + '/port/phytium/pusb2/rt-thread']
+        src += Glob('port/phytium/pusb2/rt-thread/usb_hc_glue_phytium.c')
         if GetDepend(['ARCH_ARMV8']):
-            LIBPATH = [cwd + '/port/pusb2']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
             LIBS = ['libpusb2_hc_a64.a']
         if GetDepend(['ARCH_ARM_CORTEX_A']):
-            LIBPATH = [cwd + '/port/pusb2']
+            LIBPATH = [cwd + '/port/phytium/pusb2']
             LIBS = ['libpusb2_hc_a32_softfp_crypto-neon-fp-armv8.a']
 
-    if GetDepend(['PKG_CHERRYUSB_HOST_XHCI']):
-        path += [cwd + '/port/xhci/phytium/rt-thread']
-        src += Glob('port/xhci/phytium/rt-thread/usb_glue_phytium_plat.c')
-        src += Glob('port/xhci/phytium/rt-thread/usb_glue_phytium.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_XHCI_PHYTIUM']):
+        path += [cwd + '/port/phytium/xhci/rt-thread']
+        src += Glob('port/phytium/xhci/rt-thread/usb_glue_phytium_plat.c')
+        src += Glob('port/phytium/xhci/rt-thread/usb_glue_phytium.c')
         if GetDepend(['ARCH_ARMV8']):
-            LIBPATH = [cwd + '/port/xhci/phytium']
+            LIBPATH = [cwd + '/port/phytium/xhci']
             LIBS = ['libxhci_a64.a']
         if GetDepend(['ARCH_ARM_CORTEX_A']):
-            LIBPATH = [cwd + '/port/xhci/phytium']
+            LIBPATH = [cwd + '/port/phytium/xhci']
             LIBS = ['libxhci_a32_softfp_crypto-neon-fp-armv8.a']
 
     if GetDepend(['PKG_CHERRYUSB_HOST_RP2040']):
