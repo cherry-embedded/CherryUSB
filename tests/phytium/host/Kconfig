@@ -1,0 +1,2 @@
+source "$(SDK_DIR)/../freertos.kconfig"
+source "../../../Kconfig"

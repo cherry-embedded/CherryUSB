@@ -204,10 +204,20 @@ jobs:
           git apply "${{ github.workspace }}/.github/patches/phytium-toolchain-setup-dev.patch"
           ./setup_dev.py
 
-      - name: Build Phytium xHCI host
+      - name: Build Phytium xHCI host, cdns2 host
         working-directory: tests/phytium/host
         run: |
           source /etc/profile.d/phytium_dev.sh
           export FREERTOS_SDK_DIR="$HOME/phytium-free-rtos-sdk"
           make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_xhci_hardfp
+          make all -j"$(nproc)"
+          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_cdns2_hardfp
+          make all -j"$(nproc)"
+
+      - name: Build Phytium cdns2 device
+        working-directory: tests/phytium/device
+        run: |
+          source /etc/profile.d/phytium_dev.sh
+          export FREERTOS_SDK_DIR="$HOME/phytium-free-rtos-sdk"
+          make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_cdns2_hardfp
           make all -j"$(nproc)"
