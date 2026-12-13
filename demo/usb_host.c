@@ -227,158 +227,211 @@ static void usbh_hid_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
 }
 #endif
 
-#ifdef CONFIG_TEST_USBH_MSC
-
-#ifdef CONFIG_TEST_USBH_MSC_FATFS
+#if defined(CONFIG_TEST_USBH_MSC_FATFS) || defined(CONFIG_TEST_USBH_MSC_FATFS_SPEED)
+#define MSC_TEST_FATFS
 #include "ff.h"
-
-#ifdef CONFIG_TEST_USBH_MSC_FATFS_SPEED
-#define WRITE_SIZE_MB (128UL)
-#define WRITE_SIZE    (1024UL * 1024UL * WRITE_SIZE_MB)
-#define BUF_SIZE      (1024UL * 128UL)
-USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t read_write_buffer[BUF_SIZE];
-#else
-USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t read_write_buffer[25 * 100];
 #endif
 
-USB_NOCACHE_RAM_SECTION FATFS fs;
-USB_NOCACHE_RAM_SECTION FIL fnew;
-UINT fnum;
-FRESULT res_sd = 0;
+#if defined(CONFIG_TEST_USBH_MSC_SPEED) || defined(CONFIG_TEST_USBH_MSC_FATFS_SPEED)
+#define MSC_TEST_SPEED
+#include "FreeRTOS.h"
+#include "task.h"
 
-int usb_msc_fatfs_test()
+#define MSC_SPEED_BUFFER_SIZE (64U * 1024U)
+#define MSC_SPEED_TEST_SIZE   (64U * 1024U * 1024U)
+
+static void usbh_msc_print_speed(const char *cmd, uint32_t bytes, uint32_t ticks)
 {
-    const char *tmp_data = "cherryusb fatfs demo...\r\n";
+    uint32_t speed;
 
-    USB_LOG_RAW("data len:%d\r\n", (unsigned int)strlen(tmp_data));
-    for (uint32_t i = 0; i < 100; i++) {
-        memcpy(&read_write_buffer[i * 25], tmp_data, strlen(tmp_data));
+    if (!ticks) {
+        USB_LOG_RAW("MSC %s: elapsed time below one tick\r\n", cmd);
+        return;
     }
 
-    res_sd = f_mount(&fs, "2:", 1);
-    if (res_sd != FR_OK) {
-        USB_LOG_RAW("mount fail,res:%d\r\n", (unsigned int)res_sd);
-        return -1;
-    }
-
-    USB_LOG_RAW("test fatfs write\r\n");
-    res_sd = f_open(&fnew, "2:test.txt", FA_CREATE_ALWAYS | FA_WRITE);
-    if (res_sd == FR_OK) {
-        res_sd = f_write(&fnew, read_write_buffer, sizeof(read_write_buffer), &fnum);
-        if (res_sd == FR_OK) {
-            USB_LOG_RAW("write success, write len:%d\n", fnum);
-        } else {
-            USB_LOG_RAW("write fail\r\n");
-            goto unmount;
-        }
-        f_close(&fnew);
-    } else {
-        USB_LOG_RAW("open fail\r\n");
-        goto unmount;
-    }
-    USB_LOG_RAW("test fatfs read\r\n");
-
-    res_sd = f_open(&fnew, "2:test.txt", FA_OPEN_EXISTING | FA_READ);
-    if (res_sd == FR_OK) {
-        res_sd = f_read(&fnew, read_write_buffer, sizeof(read_write_buffer), &fnum);
-        if (res_sd == FR_OK) {
-            USB_LOG_RAW("read success, read len:%d\n", fnum);
-        } else {
-            USB_LOG_RAW("read fail\r\n");
-            goto unmount;
-        }
-        f_close(&fnew);
-    } else {
-        USB_LOG_RAW("open fail\r\n");
-        goto unmount;
-    }
-
-#ifdef CONFIG_TEST_USBH_MSC_FATFS_SPEED
-    for (uint32_t i = 0; i < BUF_SIZE; i++) {
-        read_write_buffer[i] = i % 256;
-    }
-
-    USB_LOG_RAW("test fatfs write speed\r\n");
-    res_sd = f_open(&fnew, "2:cherryusb_msc_test.bin", FA_OPEN_ALWAYS | FA_WRITE);
-    if (res_sd == FR_OK) {
-        uint32_t write_size = WRITE_SIZE;
-        uint32_t start_time = (uint32_t)xTaskGetTickCount();
-        while (write_size > 0) {
-            res_sd = f_write(&fnew, read_write_buffer, BUF_SIZE, (UINT *)&fnum);
-            if (res_sd != FR_OK) {
-                USB_LOG_RAW("Write file failed, cause: %s\n", res_sd);
-                goto unmount;
-            }
-            write_size -= BUF_SIZE;
-        }
-        if (res_sd == FR_OK) {
-            uint32_t time_ms = xTaskGetTickCount() - start_time;
-            USB_LOG_RAW("Fatfs write speed:%f MB/S\r\n", (WRITE_SIZE_MB * 1000 / (float)time_ms));
-        } else {
-            USB_LOG_RAW("write fail\r\n");
-            goto unmount;
-        }
-        f_close(&fnew);
-    } else {
-        USB_LOG_RAW("open fail\r\n");
-        goto unmount;
-    }
-    USB_LOG_RAW("test fatfs read speed\r\n");
-
-    res_sd = f_open(&fnew, "2:cherryusb_msc_test.bin", FA_OPEN_EXISTING | FA_READ);
-    if (res_sd == FR_OK) {
-        uint32_t write_size = WRITE_SIZE;
-        uint32_t start_time = (uint32_t)xTaskGetTickCount();
-        while (write_size > 0) {
-            res_sd = f_read(&fnew, read_write_buffer, BUF_SIZE, (UINT *)&fnum);
-            if (res_sd != FR_OK) {
-                USB_LOG_RAW("Read file failed, cause: %s\n", res_sd);
-                goto unmount;
-            }
-            write_size -= BUF_SIZE;
-        }
-        if (res_sd == FR_OK) {
-            uint32_t time_ms = xTaskGetTickCount() - start_time;
-            USB_LOG_RAW("Fatfs read speed:%f MB/S\r\n", (WRITE_SIZE_MB * 1000 / (float)time_ms));
-        } else {
-            USB_LOG_RAW("read fail\r\n");
-            goto unmount;
-        }
-        f_close(&fnew);
-    } else {
-        USB_LOG_RAW("open fail\r\n");
-        goto unmount;
-    }
-#endif
-    f_mount(NULL, "2:", 1);
-    return 0;
-unmount:
-    f_mount(NULL, "2:", 1);
-    return -1;
+    speed = (uint64_t)bytes * configTICK_RATE_HZ * 100 / ticks / (1024U * 1024U);
+    USB_LOG_RAW("MSC %s: %u.%02u MiB/s\r\n", cmd, (unsigned int)(speed / 100), (unsigned int)(speed % 100));
 }
 #endif
 
-USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t partition_table[512];
+#if defined(CONFIG_TEST_USBH_MSC) || defined(MSC_TEST_SPEED) || defined(MSC_TEST_FATFS)
+#ifdef MSC_TEST_FATFS
+/* The FatFS disk adapter maps drive 2 to /dev/sda. */
+static USB_NOCACHE_RAM_SECTION FATFS fs;
+static USB_NOCACHE_RAM_SECTION FIL fnew;
 
-static void usbh_msc_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
+#ifdef MSC_TEST_SPEED
+#if FF_USE_LFN
+#define MSC_TEST_FILE "2:cherryusb_msc_test.bin"
+#else
+#define MSC_TEST_FILE "2:msc_test.bin"
+#endif
+
+#define MSC_FILE_SIZE MSC_SPEED_TEST_SIZE
+static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t msc_speed_buffer[MSC_SPEED_BUFFER_SIZE];
+#else
+#define MSC_TEST_FILE "2:test.txt"
+static const char msc_test_data[] = "cherryusb fatfs demo...\r\n";
+#define MSC_FILE_SIZE ((sizeof(msc_test_data) - 1U) * 100U)
+static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t msc_speed_buffer[MSC_FILE_SIZE];
+#endif
+
+static int usbh_msc_fatfs_transfer(bool write, UINT size)
 {
-    int ret;
-    struct usbh_msc *msc_class = (struct usbh_msc *)CONFIG_USB_OSAL_THREAD_GET_ARGV;
+    UINT actual = 0;
+    FRESULT res;
 
-    (void)msc_class;
-
-    /* test with only one buffer, if you have more msc class, modify by yourself */
-#ifndef TEST_USBH_MSC_FATFS
-    ret = usbh_msc_scsi_init(msc_class);
-    if (ret < 0) {
-        USB_LOG_RAW("scsi_init error,ret:%d\r\n", ret);
-        goto delete;
+    if (write) {
+        res = f_write(&fnew, msc_speed_buffer, size, &actual);
+    } else {
+        res = f_read(&fnew, msc_speed_buffer, size, &actual);
     }
-    /* get the partition table */
-    ret = usbh_msc_scsi_read10(msc_class, 0, partition_table, 1);
+    if (res != FR_OK || actual != size) {
+        USB_LOG_ERR("FatFS %s failed, res %d, bytes %u/%u\r\n", write ? "write" : "read", res, actual, size);
+        return -1;
+    }
+    return 0;
+}
+
+#ifdef MSC_TEST_SPEED
+static int usbh_msc_speed_test(bool write)
+{
+    uint32_t ticks = 0;
+    TickType_t start;
+
+    for (uint32_t done = 0; done < MSC_FILE_SIZE;) {
+        UINT size = MIN(MSC_FILE_SIZE - done, sizeof(msc_speed_buffer));
+
+        start = xTaskGetTickCount();
+        if (usbh_msc_fatfs_transfer(write, size) < 0) {
+            return -1;
+        }
+        ticks += (TickType_t)(xTaskGetTickCount() - start);
+        done += size;
+    }
+
+    if (write) {
+        start = xTaskGetTickCount();
+        if (f_sync(&fnew) != FR_OK) {
+            USB_LOG_ERR("FatFS sync failed\r\n");
+            return -1;
+        }
+        ticks += (TickType_t)(xTaskGetTickCount() - start);
+    }
+    usbh_msc_print_speed(write ? "FatFS write" : "FatFS read", MSC_FILE_SIZE, ticks);
+    return 0;
+}
+#endif
+
+int usb_msc_fatfs_test(void)
+{
+    FRESULT res;
+    int ret = -1;
+
+#ifdef MSC_TEST_SPEED
+    for (uint32_t i = 0; i < sizeof(msc_speed_buffer); i++) {
+        msc_speed_buffer[i] = (uint8_t)i;
+    }
+#else
+    for (uint32_t i = 0; i < sizeof(msc_speed_buffer); i += sizeof(msc_test_data) - 1) {
+        memcpy(&msc_speed_buffer[i], msc_test_data, sizeof(msc_test_data) - 1);
+    }
+#endif
+
+    res = f_mount(&fs, "2:", 1);
+    if (res != FR_OK) {
+        USB_LOG_ERR("FatFS mount failed, res %d\r\n", res);
+        goto unmount;
+    }
+
+    for (unsigned i = 0; i < 2; i++) {
+        bool write = i == 0;
+
+        res = f_open(&fnew, MSC_TEST_FILE, write ? (FA_CREATE_ALWAYS | FA_WRITE) : (FA_OPEN_EXISTING | FA_READ));
+        if (res != FR_OK) {
+            USB_LOG_ERR("FatFS open failed, res %d\r\n", res);
+            ret = -1;
+            break;
+        }
+#ifdef MSC_TEST_SPEED
+        ret = usbh_msc_speed_test(write);
+#else
+        ret = usbh_msc_fatfs_transfer(write, MSC_FILE_SIZE);
+#endif
+        res = f_close(&fnew);
+        if (res != FR_OK) {
+            USB_LOG_ERR("FatFS close failed, res %d\r\n", res);
+            ret = -1;
+        }
+        if (ret < 0) {
+            break;
+        }
+#ifndef MSC_TEST_SPEED
+        USB_LOG_RAW("FatFS %s success, %u bytes\r\n", write ? "write" : "read", (unsigned int)MSC_FILE_SIZE);
+#endif
+    }
+
+unmount:
+    f_mount(NULL, "2:", 0);
+    return ret;
+}
+#elif defined(MSC_TEST_SPEED)
+static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t msc_speed_buffer[CONFIG_USBHOST_MAX_MSC_CLASS][MSC_SPEED_BUFFER_SIZE];
+
+static void usbh_msc_speed_test(struct usbh_msc *msc_class)
+{
+    /* Use an unmounted test disk. Write back the data just read from each LBA. */
+    uint8_t *buffer = msc_speed_buffer[msc_class->sdchar - 'a'];
+    uint32_t blocksize = msc_class->blocksize;
+    uint32_t lba = (1024U * 1024U) / blocksize;
+    uint32_t read_ticks = 0;
+    uint32_t write_ticks = 0;
+    uint32_t blocks;
+    int ret;
+
+    if (msc_class->blocknum <= lba) {
+        USB_LOG_ERR("MSC disk too small for speed test\r\n");
+        return;
+    }
+    blocks = MIN(msc_class->blocknum - lba, MSC_SPEED_TEST_SIZE / blocksize);
+    USB_LOG_RAW("MSC sd%c: LBA %u, %u blocks x %u bytes, %u KiB per command\r\n",
+                msc_class->sdchar, (unsigned int)lba, (unsigned int)blocks, (unsigned int)blocksize,
+                (unsigned int)(MSC_SPEED_BUFFER_SIZE / 1024));
+
+    for (uint32_t i = 0; i < blocks;) {
+        uint32_t count = MIN(blocks - i, MSC_SPEED_BUFFER_SIZE / blocksize);
+        TickType_t start = xTaskGetTickCount();
+
+        ret = usbh_msc_scsi_read10(msc_class, lba + i, buffer, count);
+        read_ticks += (TickType_t)(xTaskGetTickCount() - start);
+        if (ret < 0) {
+            USB_LOG_ERR("MSC READ10 failed at LBA %u, ret %d\r\n", (unsigned int)(lba + i), ret);
+            return;
+        }
+
+        start = xTaskGetTickCount();
+        ret = usbh_msc_scsi_write10(msc_class, lba + i, buffer, count);
+        write_ticks += (TickType_t)(xTaskGetTickCount() - start);
+        if (ret < 0) {
+            USB_LOG_ERR("MSC WRITE10 failed at LBA %u, ret %d\r\n", (unsigned int)(lba + i), ret);
+            return;
+        }
+        i += count;
+    }
+
+    usbh_msc_print_speed("READ10", blocks * blocksize, read_ticks);
+    usbh_msc_print_speed("WRITE10", blocks * blocksize, write_ticks);
+}
+#else
+static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t partition_table[4096];
+
+static void usbh_msc_read_partition(struct usbh_msc *msc_class)
+{
+    int ret = usbh_msc_scsi_read10(msc_class, 0, partition_table, 1);
+
     if (ret < 0) {
-        USB_LOG_RAW("scsi_read10 error,ret:%d\r\n", ret);
-        goto delete;
+        USB_LOG_ERR("scsi_read10 error, ret %d\r\n", ret);
+        return;
     }
     for (uint32_t i = 0; i < 512; i++) {
         if (i % 16 == 0) {
@@ -387,14 +440,30 @@ static void usbh_msc_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
         USB_LOG_RAW("%02x ", partition_table[i]);
     }
     USB_LOG_RAW("\r\n");
-#else
-    usb_msc_fatfs_test();
+}
 #endif
 
-    // clang-format off
-delete:
+static void usbh_msc_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
+{
+    struct usbh_msc *msc_class = (struct usbh_msc *)CONFIG_USB_OSAL_THREAD_GET_ARGV;
+
+#ifdef MSC_TEST_FATFS
+    usb_msc_fatfs_test();
+#else
+    int ret = usbh_msc_scsi_init(msc_class);
+
+    if (ret < 0) {
+        USB_LOG_ERR("scsi_init error, ret %d\r\n", ret);
+    } else {
+#ifdef MSC_TEST_SPEED
+        usbh_msc_speed_test(msc_class);
+#else
+        usbh_msc_read_partition(msc_class);
+#endif
+    }
+#endif
+    usb_osal_sem_give(msc_class->user_data);
     usb_osal_thread_delete(NULL);
-    // clang-format on
 }
 #endif
 
@@ -451,14 +520,31 @@ void usbh_hid_stop(struct usbh_hid *hid_class)
 }
 #endif
 
-#ifdef CONFIG_TEST_USBH_MSC
+#if defined(CONFIG_TEST_USBH_MSC) || defined(MSC_TEST_SPEED) || defined(MSC_TEST_FATFS)
 void usbh_msc_run(struct usbh_msc *msc_class)
 {
-    usb_osal_thread_create("usbh_msc", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_msc_thread, msc_class);
+#ifdef MSC_TEST_FATFS
+    if (msc_class->sdchar != 'a') {
+        return;
+    }
+#endif
+    msc_class->user_data = usb_osal_sem_create(0);
+    if (!msc_class->user_data) {
+        return;
+    }
+    if (!usb_osal_thread_create("usbh_msc", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_msc_thread, msc_class)) {
+        usb_osal_sem_delete(msc_class->user_data);
+        msc_class->user_data = NULL;
+    }
 }
 
 void usbh_msc_stop(struct usbh_msc *msc_class)
 {
+    if (msc_class->user_data) {
+        usb_osal_sem_take(msc_class->user_data, USB_OSAL_WAITING_FOREVER);
+        usb_osal_sem_delete(msc_class->user_data);
+        msc_class->user_data = NULL;
+    }
 }
 #endif
 
