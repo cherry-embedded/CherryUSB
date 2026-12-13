@@ -785,6 +785,11 @@ static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
                             audio_class->bcdADC = desc->bcdADC;
                             audio_class->bInCollection = desc->bInCollection;
 
+                            if (cur_iface_count == 0) {
+                                /* Without an IAD, use the validated UAC1 interface collection. */
+                                cur_iface_count = desc->bInCollection + 1;
+                            }
+
                             p_ac_desc = p;
                             ac_desc_length = desc->wTotalLength;
                         } break;

@@ -18,7 +18,7 @@
  *
  *   Interface
  *     - bLength == 9
- *     - bInterfaceNumber starts at 0 and increments by 1
+ *     - bInterfaceNumber is unique and in the range 0..bNumInterfaces-1
  *     - bAlternateSetting starts at 0 and increments by 1 per interface
  *     - bNumEndpoints matches the number of endpoints actually present
  *     - the number of distinct interfaces equals bNumInterfaces
@@ -42,6 +42,9 @@
  *     - CDC control interfaces may use a Union functional descriptor instead of
  *       an IAD; its master must match the current interface and its subordinate
  *       interfaces must exist and differ from the master
+ *     - a legacy UAC1 AudioControl interface may use the AC header
+ *       baInterfaceNr list instead of an IAD; the entries must reference the
+ *       AudioStreaming interfaces that follow the control interface
  *     - other CDC, Audio, Video and RNDIS control interfaces must be covered by
  *       an IAD of the matching function class
  *     - every IAD describes at least two interfaces and sits before its first interface
@@ -83,6 +86,9 @@ extern "C" {
 #endif
 #ifndef AUDIO_SUBCLASS_AUDIOSTREAMING
 #define AUDIO_SUBCLASS_AUDIOSTREAMING  0x02u
+#endif
+#ifndef AUDIO_CONTROL_HEADER
+#define AUDIO_CONTROL_HEADER    0x01u
 #endif
 #ifndef AUDIO_SUBCLASS_MIDISTREAMING
 #define AUDIO_SUBCLASS_MIDISTREAMING   0x03u
@@ -429,6 +435,62 @@ static inline uint8_t usb_desc_check_iad_covers(const struct usb_desc_check_iad 
     return 0u;
 }
 
+/* Legacy UAC1 device without an IAD: the AC header lists the streaming interfaces. */
+static inline uint8_t usb_desc_check_audio_collection(const uint8_t *buffer, uint32_t len,
+                                                      const struct usb_desc_check_iface *ifs,
+                                                      uint8_t num_iface, uint8_t ctrl)
+{
+    uint32_t off = (uint32_t)ifs[ctrl].off + USB_DESC_CHECK_IF_LEN;
+    uint8_t bl;
+    uint8_t type;
+    uint8_t count;
+    uint8_t i;
+    uint8_t j;
+
+    while ((off + 2u) <= len) {
+        bl = buffer[off];
+        type = buffer[off + 1u];
+        if ((bl < 3u) || ((off + (uint32_t)bl) > len)) {
+            return 0u;
+        }
+        if (type == USB_DESCRIPTOR_TYPE_INTERFACE) {
+            return 0u;
+        }
+        if ((type == USB_CS_DESCRIPTOR_TYPE_INTERFACE) && (bl >= 8u) &&
+            (buffer[off + 2u] == AUDIO_CONTROL_HEADER)) {
+            if (usb_desc_check_rd_u16(&buffer[off + 3u]) != 0x0100u) {
+                return 0u;
+            }
+            count = buffer[off + 7u];
+            if ((count == 0u) || ((uint32_t)bl < (8u + (uint32_t)count))) {
+                return 0u;
+            }
+            for (i = 0u; i < count; i++) {
+                uint8_t n = buffer[off + 8u + i];
+
+                if (((uint16_t)n <= (uint16_t)ctrl) ||
+                    ((uint16_t)n > ((uint16_t)ctrl + (uint16_t)count)) ||
+                    (n >= num_iface)) {
+                    return 0u;
+                }
+                if ((ifs[n].off <= ifs[ctrl].off) ||
+                    (ifs[n].cls != USB_CLASS_AUDIO) ||
+                    (ifs[n].sub != AUDIO_SUBCLASS_AUDIOSTREAMING)) {
+                    return 0u;
+                }
+                for (j = 0u; j < i; j++) {
+                    if (buffer[off + 8u + j] == n) {
+                        return 0u;
+                    }
+                }
+            }
+            return 1u;
+        }
+        off += (uint32_t)bl;
+    }
+    return 0u;
+}
+
 static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *buffer,
                                                  uint32_t len, uint32_t *err_offset)
 {
@@ -539,24 +601,16 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                 }
             }
 
-            if (if_seen == 0u) {
-                if (n != 0u) {
+            if (n >= num_iface) {
+                return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
+            }
+            if ((if_seen == 0u) || (n != if_num)) {
+                if (alt_next[n] != 0u) {
                     return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
                 }
                 if_seen = 1u;
-                if_num  = n;
-                if_cnt  = 1u;
-            } else if (n != if_num) {
-                if (n != (uint8_t)(if_num + 1u)) {
-                    return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
-                }
                 if_cnt++;
                 if_num = n;
-            } else {
-            }
-
-            if ((n >= num_iface) || (if_cnt > USB_DESC_CHECK_MAX_IFACE)) {
-                return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
             }
 
             if ((alt_next[n] == 0xFFu) || (alt != alt_next[n])) {
@@ -730,10 +784,14 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
         if ((ifs[i].cls == USB_CLASS_CDC) && (ifs[i].cdc_union != 0u)) {
             continue;
         }
-        if (usb_desc_check_iad_covers(iads, iad_cnt, ifs, i) == 0u) {
-            return usb_desc_check_fail(usb_desc_check_group_err(ifs[i].cls),
-                                       ifs[i].off, err_offset);
+        if (usb_desc_check_iad_covers(iads, iad_cnt, ifs, i) != 0u) {
+            continue;
         }
+        if ((ifs[i].cls == USB_CLASS_AUDIO) && (ifs[i].sub == AUDIO_SUBCLASS_AUDIOCONTROL) &&
+            (ifs[i].proto == 0u) && (usb_desc_check_audio_collection(buffer, len, ifs, num_iface, i) != 0u)) {
+            continue;
+        }
+        return usb_desc_check_fail(usb_desc_check_group_err(ifs[i].cls), ifs[i].off, err_offset);
     }
 
     return USB_DESC_CHECK_OK;
