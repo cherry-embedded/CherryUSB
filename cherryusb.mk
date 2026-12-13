@@ -166,7 +166,7 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE)),)
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_CHIPIDEA_MCX)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/chipidea/usb_dc_chipidea.c \
-            $(cherryusb_dir)/port/nxp/usb_glue_mcx.c
+            $(cherryusb_dir)/port/nxp/chipidea_ehci/usb_glue_mcx.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_KINETIS_MCX)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/kinetis/usb_dc_kinetis.c \
@@ -188,6 +188,14 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE)),)
             $(cherryusb_dir)/port/aic/usb_dc_aic_ll.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_RP2040)),)
         cherryusb_srcs += $(cherryusb_dir)/port/rp2040/usb_dc_rp2040.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_CDNS2_PHYTIUM)),)
+        cherryusb_srcs += \
+            $(cherryusb_dir)/port/cdns2/usb_dc_cdns2.c \
+            $(cherryusb_dir)/port/cdns2/usb_glue_phytium.c
+        cherryusb_incs += $(cherryusb_dir)/port/cdns2
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_CDNS2_CUSTOM)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/cdns2/usb_dc_cdns2.c
+        cherryusb_incs += $(cherryusb_dir)/port/cdns2
     endif
 endif
 
@@ -313,7 +321,7 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_EHCI_MCX)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/ehci/usb_hc_ehci.c \
-            $(cherryusb_dir)/port/nxp/usb_glue_mcx.c
+            $(cherryusb_dir)/port/nxp/chipidea_ehci/usb_glue_mcx.c
         cherryusb_incs += \
             $(cherryusb_dir)/port/ehci \
             $(cherryusb_dir)/port/chipidea
@@ -360,14 +368,24 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
             $(cherryusb_dir)/port/musb/usb_glue_bk.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_KINETIS_MCX)),)
         cherryusb_srcs += \
-            $(cherryusb_dir)/port/kinetis/usb_hc_kinetis.c \
-            $(cherryusb_dir)/port/kinetis/usb_glue_mcx.c
+            $(cherryusb_dir)/port/nxp/kinetis/usb_hc_kinetis.c \
+            $(cherryusb_dir)/port/nxp/kinetis/usb_glue_mcx.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_KINETIS_CUSTOM)),)
         cherryusb_srcs += \
-            $(cherryusb_dir)/port/kinetis/usb_hc_kinetis.c \
-            $(cherryusb_dir)/port/kinetis/usb_glue_mcx.c
+            $(cherryusb_dir)/port/nxp/kinetis/usb_hc_kinetis.c \
+            $(cherryusb_dir)/port/nxp/kinetis/usb_glue_mcx.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_RP2040)),)
         cherryusb_srcs += $(cherryusb_dir)/port/rp2040/usb_hc_rp2040.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_XHCI_PHYTIUM)),)
+        cherryusb_srcs += \
+            $(cherryusb_dir)/port/xhci/usb_hc_xhci.c \
+            $(cherryusb_dir)/port/xhci/usb_glue_phytium.c
+        cherryusb_incs += $(cherryusb_dir)/port/xhci
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_CDNS2_PHYTIUM)),)
+        cherryusb_srcs += \
+            $(cherryusb_dir)/port/cdns2/usb_hc_cdns2.c \
+            $(cherryusb_dir)/port/cdns2/usb_glue_phytium.c
+        cherryusb_incs += $(cherryusb_dir)/port/cdns2
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_VHCI)),)
         cherryusb_srcs += \
