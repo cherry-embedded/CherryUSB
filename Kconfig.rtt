@@ -520,6 +520,61 @@ if RT_USING_CHERRYUSB
         config CONFIG_USBHOST_PLATFORM_RTL8152
             bool
 
+        config CONFIG_USBHOST_MAX_RHPORTS
+            int
+            prompt "Maximum number of root hub ports"
+            default 1
+
+        config CONFIG_USBHOST_MAX_EXTHUBS
+            int
+            prompt "Maximum number of external hubs"
+            default 1
+
+        config CONFIG_USBHOST_MAX_EHPORTS
+            int
+            prompt "Maximum number of ports per external hub"
+            default 4
+
+        config CONFIG_USBHOST_MAX_INTERFACES
+            int
+            prompt "Maximum number of interfaces per configuration"
+            default 8
+
+        config CONFIG_USBHOST_MAX_INTF_ALTSETTINGS
+            int
+            prompt "Maximum number of alternate settings per interface"
+            default 2
+
+        config CONFIG_USBHOST_MAX_ENDPOINTS
+            int
+            prompt "Maximum number of endpoints per alternate setting"
+            default 4
+
+        config CONFIG_USBHOST_MAX_SERIAL_CLASS
+            int
+            prompt "Maximum number of serial class instances"
+            default 4
+
+        config CONFIG_USBHOST_MAX_HID_CLASS
+            int
+            prompt "Maximum number of HID class instances"
+            default 4
+
+        config CONFIG_USBHOST_MAX_MSC_CLASS
+            int
+            prompt "Maximum number of MSC class instances"
+            default 2
+
+        config CONFIG_USBHOST_MAX_AUDIO_CLASS
+            int
+            prompt "Maximum number of audio class instances"
+            default 1
+
+        config CONFIG_USBHOST_MAX_VIDEO_CLASS
+            int
+            prompt "Maximum number of video class instances"
+            default 1
+
         config CONFIG_USBHOST_PSC_PRIO
             int
             prompt "Set hubport change thread priority, 0 is the max priority"
