@@ -118,9 +118,43 @@ struct usbh_class_driver {
 
 struct usbh_endpoint {
     struct usb_endpoint_descriptor ep_desc;
+    struct usb_endpoint_companion_descriptor ss_ep_comp;
     usb_dlist_t urb_list;
     uint8_t data_toggle;
 };
+
+static inline uint16_t usbh_endpoint_max_packet(const struct usbh_endpoint *ep)
+{
+    return USB_GET_MAXPACKETSIZE(ep->ep_desc.wMaxPacketSize);
+}
+
+/* Zero-based Max Burst Size for the xHCI endpoint context. */
+static inline uint8_t usbh_endpoint_max_burst(const struct usbh_endpoint *ep)
+{
+    uint8_t type = USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes);
+
+    if (type == USB_ENDPOINT_TYPE_CONTROL) {
+        return 0;
+    }
+    if (type == USB_ENDPOINT_TYPE_BULK || ep->ss_ep_comp.bLength) {
+        return ep->ss_ep_comp.bMaxBurst;
+    }
+    return USB_GET_MULT(ep->ep_desc.wMaxPacketSize);
+}
+
+/* Maximum bytes per service interval for interrupt and isochronous endpoints. */
+static inline uint16_t usbh_endpoint_max_periodic_payload(const struct usbh_endpoint *ep)
+{
+    uint8_t type = USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes);
+
+    if (type != USB_ENDPOINT_TYPE_INTERRUPT && type != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+        return 0;
+    }
+    if (ep->ss_ep_comp.bLength) {
+        return ep->ss_ep_comp.wBytesPerInterval;
+    }
+    return usbh_endpoint_max_packet(ep) * (USB_GET_MULT(ep->ep_desc.wMaxPacketSize) + 1);
+}
 
 struct usbh_interface_altsetting {
     struct usb_interface_descriptor intf_desc;

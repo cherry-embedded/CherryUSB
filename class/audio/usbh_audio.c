@@ -306,8 +306,6 @@ int usbh_audio_open(struct usbh_audio *audio_class, uint32_t samp_freq, uint8_t 
 {
     struct usb_setup_packet setup;
     struct usbh_endpoint *ep;
-    uint8_t mult;
-    uint16_t mps;
     int ret;
     uint8_t intf = 0xff;
     uint8_t altsetting = 0xff;
@@ -371,13 +369,11 @@ freq_found:
         }
     }
 
-    mult = (ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_MASK) >> USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_SHIFT;
-    mps = ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_MASK;
     if (ep->ep_desc.bEndpointAddress & 0x80) {
-        audio_class->isoin_mps = mps * (mult + 1);
+        audio_class->isoin_mps = usbh_endpoint_max_periodic_payload(ep);
         USBH_EP_INIT(audio_class->isoin, ep);
     } else {
-        audio_class->isoout_mps = mps * (mult + 1);
+        audio_class->isoout_mps = usbh_endpoint_max_periodic_payload(ep);
         USBH_EP_INIT(audio_class->isoout, ep);
     }
 

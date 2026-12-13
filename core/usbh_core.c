@@ -318,6 +318,10 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
                     memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].ep[cur_ep].ep_desc, ep_desc, USB_SIZEOF_ENDPOINT_DESC);
                     cur_ep++;
                     break;
+                case USB_DESCRIPTOR_TYPE_SUPERSPEED_ENDPOINT_COMPANION:
+                    memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].ep[cur_ep - 1].ss_ep_comp,
+                           p, USB_SIZEOF_ENDPOINT_COMPANION_DESC);
+                    break;
 
                 default:
                     break;

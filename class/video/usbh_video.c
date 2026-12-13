@@ -155,8 +155,6 @@ int usbh_video_open(struct usbh_video *video_class,
 {
     struct usb_setup_packet setup;
     struct usbh_endpoint *ep;
-    uint8_t mult;
-    uint16_t mps;
     int ret;
     bool found = false;
     uint8_t formatidx = 0;
@@ -268,10 +266,8 @@ dev_found:
         }
 
         ep = &video_class->hport->config.intf[video_class->data_intf].altsetting[altsetting].ep[0];
-        mult = (ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_MASK) >> USB_MAXPACKETSIZE_ADDITIONAL_TRANSCATION_SHIFT;
-        mps = ep->ep_desc.wMaxPacketSize & USB_MAXPACKETSIZE_MASK;
         if (ep->ep_desc.bEndpointAddress & 0x80) {
-            video_class->isoin_mps = mps * (mult + 1);
+            video_class->isoin_mps = usbh_endpoint_max_periodic_payload(ep);
             USBH_EP_INIT(video_class->isoin, ep);
         } else {
             return -USB_ERR_NODEV;
