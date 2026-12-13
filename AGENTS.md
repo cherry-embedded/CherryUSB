@@ -23,6 +23,13 @@ API 声明以当前 `core/usbd_core.h`、`core/usbh_core.h`、`common/usb_dc.h`�
 - 类型与宏：结构体、枚举及类型别名沿用当前模块的命名方式，不统一改为 `typedef` 或添加 `_t`；宏和枚举常量通常使用大写下划线及模块前缀，配置宏沿用 `CONFIG_USBDEV_`、`CONFIG_USBHOST_` 等现有前缀。USB 协议字段及已有接口保留原有名称，如 `bLength`、`bmRequestType`。
 - 修改范围：保持现有 API 名称和相邻代码风格，只格式化本次改动涉及的代码，不对无关代码批量排版或重命名。
 
+## 寄存器定义
+
+- 参考 `port/musb/usb_musb_reg.h`，在 `usb_<ip>_reg.h` 中用 `struct <ip>_regs` 描述寄存器块。按硬件偏移排列成员，注释标明十六进制偏移，保留区用 `reserved<起始偏移>` 补齐。
+- 按硬件访问宽度使用 `volatile uint8_t`、`volatile uint16_t`、`volatile uint32_t`。重复的寄存器组用结构体数组，同一地址的不同视图用联合体。不同芯片布局通过条件编译定义同名结构体，共用寄存器保持相同的成员访问方式。
+- 成员名使用小写，位宏按 `<IP>_<成员名>_<字段名>` 大写命名。单个位使用 `(1U << n)`，多位字段定义 `_SHIFT` 和 `_MASK`，不使用通用 `FIELD_PREP`、`FIELD_GET` 宏或 C 位域。
+- 将控制器基址转换为寄存器结构体指针，直接通过成员读写，避免使用 `HWREG` 一类地址访问宏或手算成员偏移。修改后用 `offsetof` 和 `sizeof` 验证各布局的偏移、访问宽度及数组步长。
+
 ## 环境
 
 - MCU、RTOS、单核抢占式调度。

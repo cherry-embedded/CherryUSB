@@ -7,14 +7,7 @@
 #include "usbh_hub.h"
 #include "usb_musb_reg.h"
 
-#define HWREG(x) \
-    (*((volatile uint32_t *)(x)))
-#define HWREGH(x) \
-    (*((volatile uint16_t *)(x)))
-#define HWREGB(x) \
-    (*((volatile uint8_t *)(x)))
-
-#define USB_BASE (bus->hcd.reg_base)
+#define MUSB_REGS ((struct musb_regs *)(uintptr_t)bus->hcd.reg_base)
 
 #if defined(CONFIG_USB_MUSB_SIFLI) && (defined(SF32LB52X) || defined(SF32LB56X))
 #define MUSB_SIFLI_EP_MAP
@@ -24,137 +17,6 @@
 #define MUSB_OUT_SLOT_NUM (3)
 #define MUSB_EP_SLOT_NUM  (MUSB_IN_SLOT_NUM + MUSB_OUT_SLOT_NUM)
 #endif
-
-#if defined(CONFIG_USB_MUSB_SUNXI)
-#define MUSB_FADDR_OFFSET 0x98
-#define MUSB_POWER_OFFSET 0x40
-#define MUSB_TXIS_OFFSET  0x44
-#define MUSB_RXIS_OFFSET  0x46
-#define MUSB_TXIE_OFFSET  0x48
-#define MUSB_RXIE_OFFSET  0x4A
-#define MUSB_IS_OFFSET    0x4C
-#define MUSB_IE_OFFSET    0x50
-#define MUSB_EPIDX_OFFSET 0x42
-
-#define MUSB_IND_TXMAP_OFFSET      0x80
-#define MUSB_IND_TXCSRL_OFFSET     0x82
-#define MUSB_IND_TXCSRH_OFFSET     0x83
-#define MUSB_IND_RXMAP_OFFSET      0x84
-#define MUSB_IND_RXCSRL_OFFSET     0x86
-#define MUSB_IND_RXCSRH_OFFSET     0x87
-#define MUSB_IND_RXCOUNT_OFFSET    0x88
-#define MUSB_IND_TXTYPE_OFFSET     0x8C
-#define MUSB_IND_TXINTERVAL_OFFSET 0x8D
-#define MUSB_IND_RXTYPE_OFFSET     0x8E
-#define MUSB_IND_RXINTERVAL_OFFSET 0x8F
-
-#define MUSB_FIFO_OFFSET 0x00
-
-#define MUSB_DEVCTL_OFFSET 0x41
-
-#define MUSB_TXFIFOSZ_OFFSET  0x90
-#define MUSB_RXFIFOSZ_OFFSET  0x94
-#define MUSB_TXFIFOADD_OFFSET 0x92
-#define MUSB_RXFIFOADD_OFFSET 0x96
-
-#define MUSB_TXFUNCADDR0_OFFSET 0x98
-#define MUSB_TXHUBADDR0_OFFSET  0x9A
-#define MUSB_TXHUBPORT0_OFFSET  0x9B
-#define MUSB_TXFUNCADDRx_OFFSET 0x98
-#define MUSB_TXHUBADDRx_OFFSET  0x9A
-#define MUSB_TXHUBPORTx_OFFSET  0x9B
-#define MUSB_RXFUNCADDRx_OFFSET 0x9C
-#define MUSB_RXHUBADDRx_OFFSET  0x9E
-#define MUSB_RXHUBPORTx_OFFSET  0x9F
-
-#define USB_TXMAP_BASE(ep_idx)      (USB_BASE + MUSB_IND_TXMAP_OFFSET)
-#define USB_TXCSRL_BASE(ep_idx)     (USB_BASE + MUSB_IND_TXCSRL_OFFSET)
-#define USB_TXCSRH_BASE(ep_idx)     (USB_BASE + MUSB_IND_TXCSRH_OFFSET)
-#define USB_RXMAP_BASE(ep_idx)      (USB_BASE + MUSB_IND_RXMAP_OFFSET)
-#define USB_RXCSRL_BASE(ep_idx)     (USB_BASE + MUSB_IND_RXCSRL_OFFSET)
-#define USB_RXCSRH_BASE(ep_idx)     (USB_BASE + MUSB_IND_RXCSRH_OFFSET)
-#define USB_RXCOUNT_BASE(ep_idx)    (USB_BASE + MUSB_IND_RXCOUNT_OFFSET)
-#define USB_TXTYPE_BASE(ep_idx)     (USB_BASE + MUSB_IND_TXTYPE_OFFSET)
-#define USB_TXINTERVAL_BASE(ep_idx) (USB_BASE + MUSB_IND_TXINTERVAL_OFFSET)
-#define USB_RXTYPE_BASE(ep_idx)     (USB_BASE + MUSB_IND_RXTYPE_OFFSET)
-#define USB_RXINTERVAL_BASE(ep_idx) (USB_BASE + MUSB_IND_RXINTERVAL_OFFSET)
-
-#define USB_TXADDR_BASE(ep_idx)    (USB_BASE + MUSB_TXFUNCADDRx_OFFSET)
-#define USB_TXHUBADDR_BASE(ep_idx) (USB_BASE + MUSB_TXHUBADDRx_OFFSET)
-#define USB_TXHUBPORT_BASE(ep_idx) (USB_BASE + MUSB_TXHUBPORTx_OFFSET)
-#define USB_RXADDR_BASE(ep_idx)    (USB_BASE + MUSB_RXFUNCADDRx_OFFSET)
-#define USB_RXHUBADDR_BASE(ep_idx) (USB_BASE + MUSB_RXHUBADDRx_OFFSET)
-#define USB_RXHUBPORT_BASE(ep_idx) (USB_BASE + MUSB_RXHUBPORTx_OFFSET)
-
-#elif defined(CONFIG_USB_MUSB_CUSTOM)
-#include "musb_custom.h"
-#else
-#define MUSB_FADDR_OFFSET 0x00
-#define MUSB_POWER_OFFSET 0x01
-#define MUSB_TXIS_OFFSET  0x02
-#define MUSB_RXIS_OFFSET  0x04
-#define MUSB_TXIE_OFFSET  0x06
-#define MUSB_RXIE_OFFSET  0x08
-#define MUSB_IS_OFFSET    0x0A
-#define MUSB_IE_OFFSET    0x0B
-
-#define MUSB_EPIDX_OFFSET 0x0E
-
-#define MUSB_IND_TXMAP_OFFSET      0x10
-#define MUSB_IND_TXCSRL_OFFSET     0x12
-#define MUSB_IND_TXCSRH_OFFSET     0x13
-#define MUSB_IND_RXMAP_OFFSET      0x14
-#define MUSB_IND_RXCSRL_OFFSET     0x16
-#define MUSB_IND_RXCSRH_OFFSET     0x17
-#define MUSB_IND_RXCOUNT_OFFSET    0x18
-#define MUSB_IND_TXTYPE_OFFSET     0x1A
-#define MUSB_IND_TXINTERVAL_OFFSET 0x1B
-#define MUSB_IND_RXTYPE_OFFSET     0x1C
-#define MUSB_IND_RXINTERVAL_OFFSET 0x1D
-
-#define MUSB_FIFO_OFFSET 0x20
-
-#define MUSB_DEVCTL_OFFSET 0x60
-
-#define MUSB_TXFIFOSZ_OFFSET  0x62
-#define MUSB_RXFIFOSZ_OFFSET  0x63
-#define MUSB_TXFIFOADD_OFFSET 0x64
-#define MUSB_RXFIFOADD_OFFSET 0x66
-
-#define MUSB_TXFUNCADDR0_OFFSET 0x80
-#define MUSB_TXHUBADDR0_OFFSET  0x82
-#define MUSB_TXHUBPORT0_OFFSET  0x83
-#define MUSB_TXFUNCADDRx_OFFSET 0x88
-#define MUSB_TXHUBADDRx_OFFSET  0x8A
-#define MUSB_TXHUBPORTx_OFFSET  0x8B
-#define MUSB_RXFUNCADDRx_OFFSET 0x8C
-#define MUSB_RXHUBADDRx_OFFSET  0x8E
-#define MUSB_RXHUBPORTx_OFFSET  0x8F
-
-#define MUSB_TXMAP0_OFFSET          0x100
-
-// do not use EPIDX
-#define USB_TXMAP_BASE(ep_idx)      (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx)
-#define USB_TXCSRL_BASE(ep_idx)     (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 2)
-#define USB_TXCSRH_BASE(ep_idx)     (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 3)
-#define USB_RXMAP_BASE(ep_idx)      (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 4)
-#define USB_RXCSRL_BASE(ep_idx)     (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 6)
-#define USB_RXCSRH_BASE(ep_idx)     (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 7)
-#define USB_RXCOUNT_BASE(ep_idx)    (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 8)
-#define USB_TXTYPE_BASE(ep_idx)     (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 0x0A)
-#define USB_TXINTERVAL_BASE(ep_idx) (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 0x0B)
-#define USB_RXTYPE_BASE(ep_idx)     (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 0x0C)
-#define USB_RXINTERVAL_BASE(ep_idx) (USB_BASE + MUSB_TXMAP0_OFFSET + 0x10 * ep_idx + 0x0D)
-
-#define USB_TXADDR_BASE(ep_idx)    (USB_BASE + MUSB_TXFUNCADDR0_OFFSET + 0x8 * ep_idx)
-#define USB_TXHUBADDR_BASE(ep_idx) (USB_BASE + MUSB_TXFUNCADDR0_OFFSET + 0x8 * ep_idx + 2)
-#define USB_TXHUBPORT_BASE(ep_idx) (USB_BASE + MUSB_TXFUNCADDR0_OFFSET + 0x8 * ep_idx + 3)
-#define USB_RXADDR_BASE(ep_idx)    (USB_BASE + MUSB_TXFUNCADDR0_OFFSET + 0x8 * ep_idx + 4)
-#define USB_RXHUBADDR_BASE(ep_idx) (USB_BASE + MUSB_TXFUNCADDR0_OFFSET + 0x8 * ep_idx + 6)
-#define USB_RXHUBPORT_BASE(ep_idx) (USB_BASE + MUSB_TXFUNCADDR0_OFFSET + 0x8 * ep_idx + 7)
-#endif
-
-#define USB_FIFO_BASE(ep_idx) (USB_BASE + MUSB_FIFO_OFFSET + 0x4 * ep_idx)
 
 typedef enum {
     USB_EP0_STATE_SETUP = 0x0, /**< SETUP DATA */
@@ -184,29 +46,24 @@ struct musb_hcd {
 #endif
 } g_musb_hcd[CONFIG_USBHOST_MAX_BUS];
 
-/* set the active ep */
-static void musb_set_active_ep(struct usbh_bus *bus, uint8_t ep_index)
-{
-    HWREGB(USB_BASE + MUSB_EPIDX_OFFSET) = ep_index;
-}
-
 static void musb_fifo_flush(struct usbh_bus *bus, uint8_t ep)
 {
     uint8_t ep_idx = ep & 0x7f;
     if (ep_idx == 0) {
-        if ((HWREGB(USB_TXCSRL_BASE(ep_idx)) & (USB_CSRL0_RXRDY | USB_CSRL0_TXRDY)) != 0)
-            HWREGB(USB_TXCSRH_BASE(ep_idx)) |= USB_CSRH0_FLUSH;
+        if ((MUSB_EP(ep_idx)->csrl0 & (MUSB_CSRL0_RXRDY | MUSB_CSRL0_TXRDY)) != 0) {
+            MUSB_EP(ep_idx)->csrh0 |= MUSB_CSRH0_FLUSH;
+        }
     } else {
         if (ep & 0x80) {
-            HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_REQPKT;
-            if (HWREGB(USB_RXCSRL_BASE(ep_idx)) & USB_RXCSRL1_RXRDY) {
-                HWREGB(USB_RXCSRL_BASE(ep_idx)) |= USB_RXCSRL1_FLUSH;
+            MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_REQPKT;
+            if (MUSB_EP(ep_idx)->rxcsrl & MUSB_RXCSRL_RXRDY) {
+                MUSB_EP(ep_idx)->rxcsrl |= MUSB_RXCSRL_FLUSH;
             }
         } else {
-            if (HWREGB(USB_TXCSRL_BASE(ep_idx)) & (USB_TXCSRL1_TXRDY | USB_TXCSRL1_FIFONE)) {
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) |= USB_TXCSRL1_FLUSH;
+            if (MUSB_EP(ep_idx)->txcsrl & (MUSB_TXCSRL_TXRDY | MUSB_TXCSRL_FIFONE)) {
+                MUSB_EP(ep_idx)->txcsrl |= MUSB_TXCSRL_FLUSH;
             }
-            HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_TXCSRL1_TXRDY;
+            MUSB_EP(ep_idx)->txcsrl &= ~MUSB_TXCSRL_TXRDY;
         }
     }
 }
@@ -222,7 +79,7 @@ static void musb_write_packet(struct usbh_bus *bus, uint8_t ep_idx, uint8_t *buf
     if ((uint32_t)buffer & 0x03) {
         buf8 = buffer;
         for (i = 0; i < len; i++) {
-            HWREGB(USB_FIFO_BASE(ep_idx)) = *buf8++;
+            MUSB_REGS->fifo[ep_idx].byte = *buf8++;
         }
     } else {
         count32 = len >> 2;
@@ -231,13 +88,13 @@ static void musb_write_packet(struct usbh_bus *bus, uint8_t ep_idx, uint8_t *buf
         buf32 = (uint32_t *)buffer;
 
         while (count32--) {
-            HWREG(USB_FIFO_BASE(ep_idx)) = *buf32++;
+            MUSB_REGS->fifo[ep_idx].word = *buf32++;
         }
 
         buf8 = (uint8_t *)buf32;
 
         while (count8--) {
-            HWREGB(USB_FIFO_BASE(ep_idx)) = *buf8++;
+            MUSB_REGS->fifo[ep_idx].byte = *buf8++;
         }
     }
 }
@@ -253,7 +110,7 @@ static void musb_read_packet(struct usbh_bus *bus, uint8_t ep_idx, uint8_t *buff
     if ((uint32_t)buffer & 0x03) {
         buf8 = buffer;
         for (i = 0; i < len; i++) {
-            *buf8++ = HWREGB(USB_FIFO_BASE(ep_idx));
+            *buf8++ = MUSB_REGS->fifo[ep_idx].byte;
         }
     } else {
         count32 = len >> 2;
@@ -262,13 +119,13 @@ static void musb_read_packet(struct usbh_bus *bus, uint8_t ep_idx, uint8_t *buff
         buf32 = (uint32_t *)buffer;
 
         while (count32--) {
-            *buf32++ = HWREG(USB_FIFO_BASE(ep_idx));
+            *buf32++ = MUSB_REGS->fifo[ep_idx].word;
         }
 
         buf8 = (uint8_t *)buf32;
 
         while (count8--) {
-            *buf8++ = HWREGB(USB_FIFO_BASE(ep_idx));
+            *buf8++ = MUSB_REGS->fifo[ep_idx].byte;
         }
     }
 }
@@ -277,7 +134,7 @@ static uint32_t musb_get_fifo_size(uint16_t mps, uint16_t *used)
 {
     uint32_t size;
 
-    for (uint8_t i = USB_TXFIFOSZ_SIZE_8; i <= USB_TXFIFOSZ_SIZE_2048; i++) {
+    for (uint8_t i = MUSB_TXFIFOSZ_SIZE_8; i <= MUSB_TXFIFOSZ_SIZE_2048; i++) {
         size = (8 << i);
         if (mps <= size) {
             *used = size;
@@ -286,7 +143,7 @@ static uint32_t musb_get_fifo_size(uint16_t mps, uint16_t *used)
     }
 
     *used = 0;
-    return USB_TXFIFOSZ_SIZE_8;
+    return MUSB_TXFIFOSZ_SIZE_8;
 }
 
 static uint32_t usbh_musb_fifo_config(struct usbh_bus *bus, struct musb_fifo_cfg *cfg, uint32_t offset)
@@ -298,22 +155,22 @@ static uint32_t usbh_musb_fifo_config(struct usbh_bus *bus, struct musb_fifo_cfg
     c_off = offset >> 3;
     c_size = musb_get_fifo_size(cfg->maxpacket, &fifo_used);
 
-    musb_set_active_ep(bus, cfg->ep_num);
+    MUSB_REGS->epidx = cfg->ep_num;
 
     switch (cfg->style) {
         case FIFO_TX:
-            HWREGB(USB_BASE + MUSB_TXFIFOSZ_OFFSET) = c_size & 0x0f;
-            HWREGH(USB_BASE + MUSB_TXFIFOADD_OFFSET) = c_off;
+            MUSB_REGS->txfifosz = c_size & MUSB_TXFIFOSZ_SIZE_MASK;
+            MUSB_REGS->txfifoadd = c_off;
             break;
         case FIFO_RX:
-            HWREGB(USB_BASE + MUSB_RXFIFOSZ_OFFSET) = c_size & 0x0f;
-            HWREGH(USB_BASE + MUSB_RXFIFOADD_OFFSET) = c_off;
+            MUSB_REGS->rxfifosz = c_size & MUSB_RXFIFOSZ_SIZE_MASK;
+            MUSB_REGS->rxfifoadd = c_off;
             break;
         case FIFO_TXRX:
-            HWREGB(USB_BASE + MUSB_TXFIFOSZ_OFFSET) = c_size & 0x0f;
-            HWREGH(USB_BASE + MUSB_TXFIFOADD_OFFSET) = c_off;
-            HWREGB(USB_BASE + MUSB_RXFIFOSZ_OFFSET) = c_size & 0x0f;
-            HWREGH(USB_BASE + MUSB_RXFIFOADD_OFFSET) = c_off;
+            MUSB_REGS->txfifosz = c_size & MUSB_TXFIFOSZ_SIZE_MASK;
+            MUSB_REGS->txfifoadd = c_off;
+            MUSB_REGS->rxfifosz = c_size & MUSB_RXFIFOSZ_SIZE_MASK;
+            MUSB_REGS->rxfifoadd = c_off;
             break;
 
         default:
@@ -325,92 +182,92 @@ static uint32_t usbh_musb_fifo_config(struct usbh_bus *bus, struct musb_fifo_cfg
 
 static void musb_control_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, struct usb_setup_packet *setup, uint8_t *buffer, uint32_t buflen)
 {
-    uint8_t speed = USB_TXTYPE1_SPEED_FULL;
+    uint8_t speed = MUSB_TXTYPE_SPEED_FULL;
 
-    musb_set_active_ep(bus, chidx);
+    MUSB_REGS->epidx = chidx;
 
     if (urb->hport->speed == USB_SPEED_HIGH) {
-        speed = USB_TYPE0_SPEED_HIGH;
+        speed = MUSB_TYPE0_SPEED_HIGH;
     } else if (urb->hport->speed == USB_SPEED_FULL) {
-        speed = USB_TYPE0_SPEED_FULL;
+        speed = MUSB_TYPE0_SPEED_FULL;
     } else if (urb->hport->speed == USB_SPEED_LOW) {
-        speed = USB_TYPE0_SPEED_LOW;
+        speed = MUSB_TYPE0_SPEED_LOW;
     }
 
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
     /* Without multipoint, use FADDR for host target addressing and do not access Hub/FuncAddr regs */
-    HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-    HWREGB(USB_TXTYPE_BASE(chidx)) = speed;
+    MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
+    MUSB_EP(chidx)->txtype = speed;
 #else
-    HWREGB(USB_TXADDR_BASE(chidx)) = urb->hport->dev_addr;
-    HWREGB(USB_TXTYPE_BASE(chidx)) = speed;
-    HWREGB(USB_TXHUBADDR_BASE(chidx)) = 0;
-    HWREGB(USB_TXHUBPORT_BASE(chidx)) = 0;
+    MUSB_HUBCTL(chidx)->txfuncaddr = urb->hport->dev_addr;
+    MUSB_EP(chidx)->txtype = speed;
+    MUSB_HUBCTL(chidx)->txhubaddr = 0;
+    MUSB_HUBCTL(chidx)->txhubport = 0;
 #endif
 
-    HWREGH(USB_BASE + MUSB_TXIE_OFFSET) |= USB_TXIE_EP0;
+    MUSB_REGS->txie |= MUSB_TXIE_EP(0);
 
     musb_write_packet(bus, chidx, (uint8_t *)setup, 8);
-    HWREGB(USB_TXCSRL_BASE(chidx)) = USB_CSRL0_TXRDY | USB_CSRL0_SETUP;
+    MUSB_EP(chidx)->csrl0 = MUSB_CSRL0_TXRDY | MUSB_CSRL0_SETUP;
 }
 
 static void musb_set_data_toggle(struct usbh_bus *bus, uint8_t chidx, const struct usbh_endpoint *ep)
 {
     if (ep->ep_desc.bEndpointAddress & 0x80) {
-        HWREGB(USB_RXCSRH_BASE(chidx)) = (HWREGB(USB_RXCSRH_BASE(chidx)) & ~USB_RXCSRH1_DT) |
-                                         USB_RXCSRH1_DTWE | (ep->data_toggle ? USB_RXCSRH1_DT : 0);
+        MUSB_EP(chidx)->rxcsrh = (MUSB_EP(chidx)->rxcsrh & ~MUSB_RXCSRH_DT) |
+                                 MUSB_RXCSRH_DTWE | (ep->data_toggle ? MUSB_RXCSRH_DT : 0);
     } else {
-        HWREGB(USB_TXCSRH_BASE(chidx)) = (HWREGB(USB_TXCSRH_BASE(chidx)) & ~USB_TXCSRH1_DT) |
-                                         USB_TXCSRH1_DTWE | (ep->data_toggle ? USB_TXCSRH1_DT : 0);
+        MUSB_EP(chidx)->txcsrh = (MUSB_EP(chidx)->txcsrh & ~MUSB_TXCSRH_DT) |
+                                 MUSB_TXCSRH_DTWE | (ep->data_toggle ? MUSB_TXCSRH_DT : 0);
     }
 }
 
 static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
 {
-    uint8_t speed = USB_TXTYPE1_SPEED_FULL;
+    uint8_t speed = MUSB_TXTYPE_SPEED_FULL;
 
-    musb_set_active_ep(bus, chidx);
+    MUSB_REGS->epidx = chidx;
 
     if (urb->hport->speed == USB_SPEED_HIGH) {
-        speed = USB_TXTYPE1_SPEED_HIGH;
+        speed = MUSB_TXTYPE_SPEED_HIGH;
     } else if (urb->hport->speed == USB_SPEED_FULL) {
-        speed = USB_TXTYPE1_SPEED_FULL;
+        speed = MUSB_TXTYPE_SPEED_FULL;
     } else if (urb->hport->speed == USB_SPEED_LOW) {
-        speed = USB_TXTYPE1_SPEED_LOW;
+        speed = MUSB_TXTYPE_SPEED_LOW;
     }
 
     if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
-        HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_RXINTERVAL_BASE(chidx)) = 0;
+        MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
+        MUSB_EP(chidx)->rxtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_RXTYPE_TEP_MASK) | speed | MUSB_RXTYPE_PROTO_BULK;
+        MUSB_EP(chidx)->rxmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->rxinterval = 0;
 #else
-        HWREGB(USB_RXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_RXINTERVAL_BASE(chidx)) = 0;
-        HWREGB(USB_RXHUBADDR_BASE(chidx)) = 0;
-        HWREGB(USB_RXHUBPORT_BASE(chidx)) = 0;
+        MUSB_HUBCTL(chidx)->rxfuncaddr = urb->hport->dev_addr;
+        MUSB_EP(chidx)->rxtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_RXTYPE_TEP_MASK) | speed | MUSB_RXTYPE_PROTO_BULK;
+        MUSB_EP(chidx)->rxmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->rxinterval = 0;
+        MUSB_HUBCTL(chidx)->rxhubaddr = 0;
+        MUSB_HUBCTL(chidx)->rxhubport = 0;
 #endif
-        HWREGB(USB_TXCSRH_BASE(chidx)) &= ~USB_TXCSRH1_MODE;
+        MUSB_EP(chidx)->txcsrh &= ~MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        HWREGB(USB_RXCSRL_BASE(chidx)) = USB_RXCSRL1_REQPKT;
+        MUSB_EP(chidx)->rxcsrl = MUSB_RXCSRL_REQPKT;
 
-        HWREGH(USB_BASE + MUSB_RXIE_OFFSET) |= (1 << chidx);
+        MUSB_REGS->rxie |= MUSB_RXIE_EP(chidx);
     } else {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
-        HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_TXINTERVAL_BASE(chidx)) = 0;
+        MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
+        MUSB_EP(chidx)->txtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_TXTYPE_TEP_MASK) | speed | MUSB_TXTYPE_PROTO_BULK;
+        MUSB_EP(chidx)->txmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->txinterval = 0;
 #else
-        HWREGB(USB_TXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_BULK;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_TXINTERVAL_BASE(chidx)) = 0;
-        HWREGB(USB_TXHUBADDR_BASE(chidx)) = 0;
-        HWREGB(USB_TXHUBPORT_BASE(chidx)) = 0;
+        MUSB_HUBCTL(chidx)->txfuncaddr = urb->hport->dev_addr;
+        MUSB_EP(chidx)->txtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_TXTYPE_TEP_MASK) | speed | MUSB_TXTYPE_PROTO_BULK;
+        MUSB_EP(chidx)->txmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->txinterval = 0;
+        MUSB_HUBCTL(chidx)->txhubaddr = 0;
+        MUSB_HUBCTL(chidx)->txhubport = 0;
 #endif
 
         if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
@@ -418,60 +275,60 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         }
 
         musb_write_packet(bus, chidx, buffer, buflen);
-        HWREGB(USB_TXCSRH_BASE(chidx)) |= USB_TXCSRH1_MODE;
+        MUSB_EP(chidx)->txcsrh |= MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        HWREGB(USB_TXCSRL_BASE(chidx)) = USB_TXCSRL1_TXRDY;
+        MUSB_EP(chidx)->txcsrl = MUSB_TXCSRL_TXRDY;
 
-        HWREGH(USB_BASE + MUSB_TXIE_OFFSET) |= (1 << chidx);
+        MUSB_REGS->txie |= MUSB_TXIE_EP(chidx);
     }
 }
 
 static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
 {
-    uint8_t speed = USB_TXTYPE1_SPEED_FULL;
+    uint8_t speed = MUSB_TXTYPE_SPEED_FULL;
 
-    musb_set_active_ep(bus, chidx);
+    MUSB_REGS->epidx = chidx;
 
     if (urb->hport->speed == USB_SPEED_HIGH) {
-        speed = USB_TXTYPE1_SPEED_HIGH;
+        speed = MUSB_TXTYPE_SPEED_HIGH;
     } else if (urb->hport->speed == USB_SPEED_FULL) {
-        speed = USB_TXTYPE1_SPEED_FULL;
+        speed = MUSB_TXTYPE_SPEED_FULL;
     } else if (urb->hport->speed == USB_SPEED_LOW) {
-        speed = USB_TXTYPE1_SPEED_LOW;
+        speed = MUSB_TXTYPE_SPEED_LOW;
     }
 
     if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
-        HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_RXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
+        MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
+        MUSB_EP(chidx)->rxtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_RXTYPE_TEP_MASK) | speed | MUSB_RXTYPE_PROTO_INT;
+        MUSB_EP(chidx)->rxmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->rxinterval = urb->ep->ep_desc.bInterval;
 #else
-        HWREGB(USB_RXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_RXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_RXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_RXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
-        HWREGB(USB_RXHUBADDR_BASE(chidx)) = 0;
-        HWREGB(USB_RXHUBPORT_BASE(chidx)) = 0;
+        MUSB_HUBCTL(chidx)->rxfuncaddr = urb->hport->dev_addr;
+        MUSB_EP(chidx)->rxtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_RXTYPE_TEP_MASK) | speed | MUSB_RXTYPE_PROTO_INT;
+        MUSB_EP(chidx)->rxmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->rxinterval = urb->ep->ep_desc.bInterval;
+        MUSB_HUBCTL(chidx)->rxhubaddr = 0;
+        MUSB_HUBCTL(chidx)->rxhubport = 0;
 #endif
-        HWREGB(USB_TXCSRH_BASE(chidx)) &= ~USB_TXCSRH1_MODE;
+        MUSB_EP(chidx)->txcsrh &= ~MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        HWREGB(USB_RXCSRL_BASE(chidx)) = USB_RXCSRL1_REQPKT;
+        MUSB_EP(chidx)->rxcsrl = MUSB_RXCSRL_REQPKT;
 
-        HWREGH(USB_BASE + MUSB_RXIE_OFFSET) |= (1 << chidx);
+        MUSB_REGS->rxie |= MUSB_RXIE_EP(chidx);
     } else {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
-        HWREGB(USB_BASE + MUSB_FADDR_OFFSET) = (urb->hport->dev_addr & 0x7F);
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_TXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
+        MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
+        MUSB_EP(chidx)->txtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_TXTYPE_TEP_MASK) | speed | MUSB_TXTYPE_PROTO_INT;
+        MUSB_EP(chidx)->txmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->txinterval = urb->ep->ep_desc.bInterval;
 #else
-        HWREGB(USB_TXADDR_BASE(chidx)) = urb->hport->dev_addr;
-        HWREGB(USB_TXTYPE_BASE(chidx)) = (urb->ep->ep_desc.bEndpointAddress & 0x0f) | speed | USB_TXTYPE1_PROTO_INT;
-        HWREGH(USB_TXMAP_BASE(chidx)) = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        HWREGB(USB_TXINTERVAL_BASE(chidx)) = urb->ep->ep_desc.bInterval;
-        HWREGB(USB_TXHUBADDR_BASE(chidx)) = 0;
-        HWREGB(USB_TXHUBPORT_BASE(chidx)) = 0;
+        MUSB_HUBCTL(chidx)->txfuncaddr = urb->hport->dev_addr;
+        MUSB_EP(chidx)->txtype = (urb->ep->ep_desc.bEndpointAddress & MUSB_TXTYPE_TEP_MASK) | speed | MUSB_TXTYPE_PROTO_INT;
+        MUSB_EP(chidx)->txmaxp = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+        MUSB_EP(chidx)->txinterval = urb->ep->ep_desc.bInterval;
+        MUSB_HUBCTL(chidx)->txhubaddr = 0;
+        MUSB_HUBCTL(chidx)->txhubport = 0;
 #endif
 
         if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
@@ -479,11 +336,11 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         }
 
         musb_write_packet(bus, chidx, buffer, buflen);
-        HWREGB(USB_TXCSRH_BASE(chidx)) |= USB_TXCSRH1_MODE;
+        MUSB_EP(chidx)->txcsrh |= MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        HWREGB(USB_TXCSRL_BASE(chidx)) = USB_TXCSRL1_TXRDY;
+        MUSB_EP(chidx)->txcsrl = MUSB_TXCSRL_TXRDY;
 
-        HWREGH(USB_BASE + MUSB_TXIE_OFFSET) |= (1 << chidx);
+        MUSB_REGS->txie |= MUSB_TXIE_EP(chidx);
     }
 }
 
@@ -495,9 +352,9 @@ static int usbh_reset_port(struct usbh_bus *bus, const uint8_t port)
     extern void musb_sifli_reset_port(struct usbh_bus * bus);
     musb_sifli_reset_port(bus);
 #else
-    HWREGB(USB_BASE + MUSB_POWER_OFFSET) |= USB_POWER_RESET;
+    MUSB_REGS->power |= MUSB_POWER_RESET;
     usb_osal_msleep(200);
-    HWREGB(USB_BASE + MUSB_POWER_OFFSET) &= ~(USB_POWER_RESET);
+    MUSB_REGS->power &= ~(MUSB_POWER_RESET);
     usb_osal_msleep(20);
 #endif
     g_musb_hcd[bus->hcd.hcd_id].port_pe = 1;
@@ -508,12 +365,13 @@ static uint8_t usbh_get_port_speed(struct usbh_bus *bus, const uint8_t port)
 {
     uint8_t speed = USB_SPEED_UNKNOWN;
 
-    if (HWREGB(USB_BASE + MUSB_POWER_OFFSET) & USB_POWER_HSMODE)
+    if (MUSB_REGS->power & MUSB_POWER_HSMODE) {
         speed = USB_SPEED_HIGH;
-    else if (HWREGB(USB_BASE + MUSB_DEVCTL_OFFSET) & USB_DEVCTL_FSDEV)
+    } else if (MUSB_REGS->devctl & MUSB_DEVCTL_FSDEV) {
         speed = USB_SPEED_FULL;
-    else if (HWREGB(USB_BASE + MUSB_DEVCTL_OFFSET) & USB_DEVCTL_LSDEV)
+    } else if (MUSB_REGS->devctl & MUSB_DEVCTL_LSDEV) {
         speed = USB_SPEED_LOW;
+    }
 
     return speed;
 }
@@ -615,9 +473,9 @@ static void musb_save_data_toggle(struct usbh_urb *urb, uint8_t chidx)
     if (ep_type == USB_ENDPOINT_TYPE_BULK || ep_type == USB_ENDPOINT_TYPE_INTERRUPT) {
         /* Packets completed before an error or cancellation still advance the toggle. */
         if (ep_addr & 0x80) {
-            urb->ep->data_toggle = (HWREGB(USB_RXCSRH_BASE(chidx)) & USB_RXCSRH1_DT) != 0;
+            urb->ep->data_toggle = (MUSB_EP(chidx)->rxcsrh & MUSB_RXCSRH_DT) != 0;
         } else {
-            urb->ep->data_toggle = (HWREGB(USB_TXCSRH_BASE(chidx)) & USB_TXCSRH1_DT) != 0;
+            urb->ep->data_toggle = (MUSB_EP(chidx)->txcsrh & MUSB_TXCSRH_DT) != 0;
         }
     }
 }
@@ -684,33 +542,33 @@ int usb_hc_init(struct usbh_bus *bus)
     USB_ASSERT_MSG(offset <= usb_get_musb_ram_size(), "Your fifo config is overflow, please check");
 
     /* Enable USB interrupts */
-    regval = USB_IE_RESET | USB_IE_CONN | USB_IE_DISCON |
-             USB_IE_RESUME | USB_IE_SUSPND |
-             USB_IE_BABBLE | USB_IE_SESREQ | USB_IE_VBUSERR;
+    regval = MUSB_IE_RESET | MUSB_IE_CONN | MUSB_IE_DISCON |
+             MUSB_IE_RESUME | MUSB_IE_SUSPEND |
+             MUSB_IE_BABBLE | MUSB_IE_SESREQ | MUSB_IE_VBUSERR;
 
-    HWREGB(USB_BASE + MUSB_IE_OFFSET) = regval;
-    HWREGH(USB_BASE + MUSB_TXIE_OFFSET) = USB_TXIE_EP0;
-    HWREGH(USB_BASE + MUSB_RXIE_OFFSET) = 0;
+    MUSB_REGS->ie = regval;
+    MUSB_REGS->txie = MUSB_TXIE_EP(0);
+    MUSB_REGS->rxie = 0;
 
-    HWREGB(USB_BASE + MUSB_POWER_OFFSET) |= USB_POWER_HSENAB;
+    MUSB_REGS->power |= MUSB_POWER_HSENAB;
 
-    HWREGB(USB_BASE + MUSB_DEVCTL_OFFSET) |= USB_DEVCTL_SESSION;
+    MUSB_REGS->devctl |= MUSB_DEVCTL_SESSION;
 
 #ifdef CONFIG_USB_MUSB_SUNXI
-    musb_set_active_ep(bus, 0);
-    HWREGB(USB_TXCSRL_BASE(0)) = USB_CSRL0_TXRDY;
+    MUSB_REGS->epidx = 0;
+    MUSB_EP(0)->csrl0 = MUSB_CSRL0_TXRDY;
 #endif
     return 0;
 }
 
 int usb_hc_deinit(struct usbh_bus *bus)
 {
-    HWREGB(USB_BASE + MUSB_IE_OFFSET) = 0;
-    HWREGH(USB_BASE + MUSB_TXIE_OFFSET) = 0;
-    HWREGH(USB_BASE + MUSB_RXIE_OFFSET) = 0;
+    MUSB_REGS->ie = 0;
+    MUSB_REGS->txie = 0;
+    MUSB_REGS->rxie = 0;
 
-    HWREGB(USB_BASE + MUSB_POWER_OFFSET) &= ~USB_POWER_HSENAB;
-    HWREGB(USB_BASE + MUSB_DEVCTL_OFFSET) &= ~USB_DEVCTL_SESSION;
+    MUSB_REGS->power &= ~MUSB_POWER_HSENAB;
+    MUSB_REGS->devctl &= ~MUSB_DEVCTL_SESSION;
 
     for (uint8_t i = 0; i < CONFIG_USB_MUSB_PIPE_NUM; i++) {
         usb_osal_sem_delete(g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem);
@@ -904,10 +762,10 @@ int usbh_submit_urb(struct usbh_urb *urb)
             return -USB_ERR_NOMEM;
         }
 
-        musb_set_active_ep(bus, chidx);
+        MUSB_REGS->epidx = chidx;
 
         if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
-            if ((8 << HWREGB(USB_BASE + MUSB_RXFIFOSZ_OFFSET)) < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+            if ((8 << MUSB_REGS->rxfifosz) < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
                 pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
                 musb_pipe_free(pipe);
                 usb_osal_leave_critical_section(flags);
@@ -915,7 +773,7 @@ int usbh_submit_urb(struct usbh_urb *urb)
                 return -USB_ERR_RANGE;
             }
         } else {
-            if ((8 << HWREGB(USB_BASE + MUSB_TXFIFOSZ_OFFSET)) < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
+            if ((8 << MUSB_REGS->txfifosz) < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
                 pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
                 musb_pipe_free(pipe);
                 usb_osal_leave_critical_section(flags);
@@ -993,14 +851,14 @@ int usbh_kill_urb(struct usbh_urb *urb)
 
     /* URB is not completed yet */
     if (urb->errorcode == -USB_ERR_BUSY) {
-        musb_set_active_ep(bus, pipe->chidx);
+        MUSB_REGS->epidx = pipe->chidx;
 
         if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
-            HWREGH(USB_BASE + MUSB_RXIE_OFFSET) &= ~(1 << pipe->chidx);
-            HWREGH(USB_BASE + MUSB_RXIS_OFFSET) = (1 << pipe->chidx);
+            MUSB_REGS->rxie &= ~MUSB_RXIE_EP(pipe->chidx);
+            MUSB_REGS->rxis = MUSB_RXIS_EP(pipe->chidx);
         } else {
-            HWREGH(USB_BASE + MUSB_TXIE_OFFSET) &= ~(1 << pipe->chidx);
-            HWREGH(USB_BASE + MUSB_TXIS_OFFSET) = (1 << pipe->chidx);
+            MUSB_REGS->txie &= ~MUSB_TXIE_EP(pipe->chidx);
+            MUSB_REGS->txis = MUSB_TXIS_EP(pipe->chidx);
         }
 
         musb_fifo_flush(bus, pipe->chidx | (urb->ep->ep_desc.bEndpointAddress & 0x80));
@@ -1033,21 +891,21 @@ void handle_ep0(struct usbh_bus *bus)
     pipe = (struct musb_pipe *)&g_musb_hcd[bus->hcd.hcd_id].pipe_pool[0];
     urb = pipe->urb;
     if (!urb || urb->errorcode != -USB_ERR_BUSY) {
-        HWREGH(USB_BASE + MUSB_TXIE_OFFSET) &= ~USB_TXIE_EP0;
+        MUSB_REGS->txie &= ~MUSB_TXIE_EP(0);
         return;
     }
 
-    musb_set_active_ep(bus, 0);
-    ep0_status = HWREGB(USB_TXCSRL_BASE(ep_idx));
-    if (ep0_status & USB_CSRL0_STALLED) {
-        HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_CSRL0_STALLED;
+    MUSB_REGS->epidx = 0;
+    ep0_status = MUSB_EP(ep_idx)->csrl0;
+    if (ep0_status & MUSB_CSRL0_STALLED) {
+        MUSB_EP(ep_idx)->csrl0 &= ~MUSB_CSRL0_STALLED;
         pipe->ep0_state = USB_EP0_STATE_SETUP;
         urb->errorcode = -USB_ERR_STALL;
         musb_urb_waitup(urb);
         return;
     }
-    if (ep0_status & USB_CSRL0_ERROR) {
-        HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_CSRL0_ERROR;
+    if (ep0_status & MUSB_CSRL0_ERROR) {
+        MUSB_EP(ep_idx)->csrl0 &= ~MUSB_CSRL0_ERROR;
         musb_fifo_flush(bus, 0);
         pipe->ep0_state = USB_EP0_STATE_SETUP;
         urb->errorcode = -USB_ERR_IO;
@@ -1061,7 +919,7 @@ void handle_ep0(struct usbh_bus *bus)
             if (urb->transfer_buffer_length) {
                 if (urb->setup->bmRequestType & 0x80) {
                     pipe->ep0_state = USB_EP0_STATE_IN_DATA;
-                    HWREGB(USB_TXCSRL_BASE(ep_idx)) = USB_CSRL0_REQPKT;
+                    MUSB_EP(ep_idx)->csrl0 = MUSB_CSRL0_REQPKT;
                 } else {
                     pipe->ep0_state = USB_EP0_STATE_OUT_DATA;
                     size = urb->transfer_buffer_length;
@@ -1070,7 +928,7 @@ void handle_ep0(struct usbh_bus *bus)
                     }
 
                     musb_write_packet(bus, 0, urb->transfer_buffer, size);
-                    HWREGB(USB_TXCSRL_BASE(ep_idx)) = USB_CSRL0_TXRDY;
+                    MUSB_EP(ep_idx)->csrl0 = MUSB_CSRL0_TXRDY;
 
                     urb->transfer_buffer += size;
                     urb->transfer_buffer_length -= size;
@@ -1078,23 +936,23 @@ void handle_ep0(struct usbh_bus *bus)
                 }
             } else {
                 pipe->ep0_state = USB_EP0_STATE_IN_STATUS;
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) = (USB_CSRL0_REQPKT | USB_CSRL0_STATUS);
+                MUSB_EP(ep_idx)->csrl0 = (MUSB_CSRL0_REQPKT | MUSB_CSRL0_STATUS);
             }
             break;
         case USB_EP0_STATE_IN_DATA:
-            if (ep0_status & USB_CSRL0_RXRDY) {
-                size = HWREGH(USB_RXCOUNT_BASE(ep_idx));
+            if (ep0_status & MUSB_CSRL0_RXRDY) {
+                size = MUSB_EP(ep_idx)->count0;
                 musb_read_packet(bus, 0, urb->transfer_buffer, size);
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_CSRL0_RXRDY;
+                MUSB_EP(ep_idx)->csrl0 &= ~MUSB_CSRL0_RXRDY;
                 urb->transfer_buffer += size;
                 urb->transfer_buffer_length -= size;
                 urb->actual_length += size;
 
                 if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
                     pipe->ep0_state = USB_EP0_STATE_OUT_STATUS;
-                    HWREGB(USB_TXCSRL_BASE(ep_idx)) = (USB_CSRL0_TXRDY | USB_CSRL0_STATUS);
+                    MUSB_EP(ep_idx)->csrl0 = (MUSB_CSRL0_TXRDY | MUSB_CSRL0_STATUS);
                 } else {
-                    HWREGB(USB_TXCSRL_BASE(ep_idx)) = USB_CSRL0_REQPKT;
+                    MUSB_EP(ep_idx)->csrl0 = MUSB_CSRL0_REQPKT;
                 }
             }
             break;
@@ -1106,14 +964,14 @@ void handle_ep0(struct usbh_bus *bus)
                 }
 
                 musb_write_packet(bus, 0, urb->transfer_buffer, size);
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) = USB_CSRL0_TXRDY;
+                MUSB_EP(ep_idx)->csrl0 = MUSB_CSRL0_TXRDY;
 
                 urb->transfer_buffer += size;
                 urb->transfer_buffer_length -= size;
                 urb->actual_length += size;
             } else {
                 pipe->ep0_state = USB_EP0_STATE_IN_STATUS;
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) = (USB_CSRL0_REQPKT | USB_CSRL0_STATUS);
+                MUSB_EP(ep_idx)->csrl0 = (MUSB_CSRL0_REQPKT | MUSB_CSRL0_STATUS);
             }
             break;
         case USB_EP0_STATE_OUT_STATUS:
@@ -1121,8 +979,8 @@ void handle_ep0(struct usbh_bus *bus)
             musb_urb_waitup(urb);
             break;
         case USB_EP0_STATE_IN_STATUS:
-            if (ep0_status & (USB_CSRL0_RXRDY | USB_CSRL0_STATUS)) {
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~(USB_CSRL0_RXRDY | USB_CSRL0_STATUS);
+            if (ep0_status & (MUSB_CSRL0_RXRDY | MUSB_CSRL0_STATUS)) {
+                MUSB_EP(ep_idx)->csrl0 &= ~(MUSB_CSRL0_RXRDY | MUSB_CSRL0_STATUS);
                 urb->errorcode = 0;
                 musb_urb_waitup(urb);
             }
@@ -1136,7 +994,6 @@ void USBH_IRQHandler(uint8_t busid)
     uint32_t txis;
     uint32_t rxis;
     uint8_t ep_csrl_status;
-    // uint8_t ep_csrh_status;
     struct musb_pipe *pipe;
     struct usbh_urb *urb;
     uint8_t ep_idx;
@@ -1146,18 +1003,18 @@ void USBH_IRQHandler(uint8_t busid)
     bus = &g_usbhost_bus[busid];
 
 #if 0
-    if (!(HWREGB(USB_BASE + MUSB_DEVCTL_OFFSET) & USB_DEVCTL_HOST)) {
+    if (!(MUSB_REGS->devctl & MUSB_DEVCTL_HOST)) {
         return;
     }
 #endif
 
-    is = HWREGB(USB_BASE + MUSB_IS_OFFSET);
-    txis = HWREGH(USB_BASE + MUSB_TXIS_OFFSET);
-    rxis = HWREGH(USB_BASE + MUSB_RXIS_OFFSET);
+    is = MUSB_REGS->is;
+    txis = MUSB_REGS->txis;
+    rxis = MUSB_REGS->rxis;
 
-    HWREGB(USB_BASE + MUSB_IS_OFFSET) = is;
+    MUSB_REGS->is = is;
 
-    if (is & USB_IS_CONN) {
+    if (is & MUSB_IS_CONN) {
         g_musb_hcd[bus->hcd.hcd_id].port_csc = 1;
         g_musb_hcd[bus->hcd.hcd_id].port_pec = 1;
         g_musb_hcd[bus->hcd.hcd_id].port_pe = 1;
@@ -1165,7 +1022,7 @@ void USBH_IRQHandler(uint8_t busid)
         usbh_hub_thread_wakeup(&bus->hcd.roothub);
     }
 
-    if (is & USB_IS_DISCON) {
+    if (is & MUSB_IS_DISCON) {
         g_musb_hcd[bus->hcd.hcd_id].port_csc = 1;
         g_musb_hcd[bus->hcd.hcd_id].port_pec = 1;
         g_musb_hcd[bus->hcd.hcd_id].port_pe = 0;
@@ -1173,59 +1030,59 @@ void USBH_IRQHandler(uint8_t busid)
         usbh_hub_thread_wakeup(&bus->hcd.roothub);
     }
 
-    if (is & USB_IS_SOF) {
+    if (is & MUSB_IS_SOF) {
     }
 
-    if (is & USB_IS_RESUME) {
+    if (is & MUSB_IS_RESUME) {
     }
 
-    if (is & USB_IS_SUSPEND) {
+    if (is & MUSB_IS_SUSPEND) {
     }
 
-    if (is & USB_IS_VBUSERR) {
+    if (is & MUSB_IS_VBUSERR) {
     }
 
-    if (is & USB_IS_SESREQ) {
+    if (is & MUSB_IS_SESREQ) {
     }
 
-    if (is & USB_IS_BABBLE) {
+    if (is & MUSB_IS_BABBLE) {
     }
 
-    txis &= HWREGH(USB_BASE + MUSB_TXIE_OFFSET);
+    txis &= MUSB_REGS->txie;
     /* Handle EP0 interrupt */
-    if (txis & USB_TXIE_EP0) {
-        txis &= ~USB_TXIE_EP0;
-        HWREGH(USB_BASE + MUSB_TXIS_OFFSET) = USB_TXIE_EP0;
+    if (txis & MUSB_TXIS_EP(0)) {
+        txis &= ~MUSB_TXIS_EP(0);
+        MUSB_REGS->txis = MUSB_TXIS_EP(0);
         handle_ep0(bus);
     }
 
     for (ep_idx = 1; ep_idx < CONFIG_USB_MUSB_PIPE_NUM; ep_idx++) {
-        if (txis & (1 << ep_idx)) {
-            HWREGH(USB_BASE + MUSB_TXIS_OFFSET) = (1 << ep_idx);
+        if (txis & MUSB_TXIS_EP(ep_idx)) {
+            MUSB_REGS->txis = MUSB_TXIS_EP(ep_idx);
 
             pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[ep_idx];
             urb = pipe->urb;
             if (!urb || urb->errorcode != -USB_ERR_BUSY) {
-                HWREGH(USB_BASE + MUSB_TXIE_OFFSET) &= ~(1 << ep_idx);
+                MUSB_REGS->txie &= ~MUSB_TXIE_EP(ep_idx);
                 continue;
             }
-            musb_set_active_ep(bus, ep_idx);
+            MUSB_REGS->epidx = ep_idx;
 
-            ep_csrl_status = HWREGB(USB_TXCSRL_BASE(ep_idx));
-            if (ep_csrl_status & (USB_TXCSRL1_ERROR | USB_TXCSRL1_NAKTO | USB_TXCSRL1_STALLED)) {
+            ep_csrl_status = MUSB_EP(ep_idx)->txcsrl;
+            if (ep_csrl_status & (MUSB_TXCSRL_ERROR | MUSB_TXCSRL_NAKTO | MUSB_TXCSRL_STALLED)) {
                 musb_fifo_flush(bus, ep_idx);
             }
 
-            if (ep_csrl_status & USB_TXCSRL1_ERROR) {
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_TXCSRL1_ERROR;
+            if (ep_csrl_status & MUSB_TXCSRL_ERROR) {
+                MUSB_EP(ep_idx)->txcsrl &= ~MUSB_TXCSRL_ERROR;
                 urb->errorcode = -USB_ERR_IO;
                 musb_urb_waitup(urb);
-            } else if (ep_csrl_status & USB_TXCSRL1_NAKTO) {
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_TXCSRL1_NAKTO;
+            } else if (ep_csrl_status & MUSB_TXCSRL_NAKTO) {
+                MUSB_EP(ep_idx)->txcsrl &= ~MUSB_TXCSRL_NAKTO;
                 urb->errorcode = -USB_ERR_NAK;
                 musb_urb_waitup(urb);
-            } else if (ep_csrl_status & USB_TXCSRL1_STALLED) {
-                HWREGB(USB_TXCSRL_BASE(ep_idx)) &= ~USB_TXCSRL1_STALLED;
+            } else if (ep_csrl_status & MUSB_TXCSRL_STALLED) {
+                MUSB_EP(ep_idx)->txcsrl &= ~MUSB_TXCSRL_STALLED;
                 urb->errorcode = -USB_ERR_STALL;
                 musb_urb_waitup(urb);
             } else {
@@ -1241,67 +1098,64 @@ void USBH_IRQHandler(uint8_t busid)
                     urb->actual_length += size;
 
                     if (urb->transfer_buffer_length == 0) {
-                        //HWREGH(USB_BASE + MUSB_TXIE_OFFSET) &= ~(1 << ep_idx);
                         urb->errorcode = 0;
                         musb_urb_waitup(urb);
                     } else {
                         musb_write_packet(bus, ep_idx, urb->transfer_buffer, MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)));
-                        HWREGB(USB_TXCSRL_BASE(ep_idx)) = USB_TXCSRL1_TXRDY;
+                        MUSB_EP(ep_idx)->txcsrl = MUSB_TXCSRL_TXRDY;
                     }
                 }
             }
         }
     }
 
-    rxis &= HWREGH(USB_BASE + MUSB_RXIE_OFFSET);
+    rxis &= MUSB_REGS->rxie;
     for (ep_idx = 1; ep_idx < CONFIG_USB_MUSB_PIPE_NUM; ep_idx++) {
-        if (rxis & (1 << ep_idx)) {
-            HWREGH(USB_BASE + MUSB_RXIS_OFFSET) = (1 << ep_idx); // clear isr flag
+        if (rxis & MUSB_RXIS_EP(ep_idx)) {
+            MUSB_REGS->rxis = MUSB_RXIS_EP(ep_idx); // clear isr flag
 
             pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[ep_idx];
             urb = pipe->urb;
             if (!urb || urb->errorcode != -USB_ERR_BUSY) {
-                HWREGH(USB_BASE + MUSB_RXIE_OFFSET) &= ~(1 << ep_idx);
+                MUSB_REGS->rxie &= ~MUSB_RXIE_EP(ep_idx);
                 continue;
             }
-            musb_set_active_ep(bus, ep_idx);
+            MUSB_REGS->epidx = ep_idx;
 
-            ep_csrl_status = HWREGB(USB_RXCSRL_BASE(ep_idx));
-            //ep_csrh_status = HWREGB(USB_BASE + USB_RXCSRH_BASE(ep_idx)); // todo:for iso transfer
-            if (ep_csrl_status & (USB_RXCSRL1_ERROR | USB_RXCSRL1_NAKTO | USB_RXCSRL1_STALLED)) {
+            ep_csrl_status = MUSB_EP(ep_idx)->rxcsrl;
+            if (ep_csrl_status & (MUSB_RXCSRL_ERROR | MUSB_RXCSRL_NAKTO | MUSB_RXCSRL_STALLED)) {
                 musb_fifo_flush(bus, ep_idx | 0x80);
             }
 
-            if (ep_csrl_status & USB_RXCSRL1_ERROR) {
-                HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_ERROR;
+            if (ep_csrl_status & MUSB_RXCSRL_ERROR) {
+                MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_ERROR;
                 urb->errorcode = -USB_ERR_IO;
                 musb_urb_waitup(urb);
-            } else if (ep_csrl_status & USB_RXCSRL1_NAKTO) {
-                HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_NAKTO;
+            } else if (ep_csrl_status & MUSB_RXCSRL_NAKTO) {
+                MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_NAKTO;
                 urb->errorcode = -USB_ERR_NAK;
                 musb_urb_waitup(urb);
-            } else if (ep_csrl_status & USB_RXCSRL1_STALLED) {
-                HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_STALLED;
+            } else if (ep_csrl_status & MUSB_RXCSRL_STALLED) {
+                MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_STALLED;
                 urb->errorcode = -USB_ERR_STALL;
                 musb_urb_waitup(urb);
-            } else if (ep_csrl_status & USB_RXCSRL1_RXRDY) {
+            } else if (ep_csrl_status & MUSB_RXCSRL_RXRDY) {
                 if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
-                    size = HWREGH(USB_RXCOUNT_BASE(ep_idx));
+                    size = MUSB_EP(ep_idx)->rxcount;
 
                     musb_read_packet(bus, ep_idx, urb->transfer_buffer, size);
 
-                    HWREGB(USB_RXCSRL_BASE(ep_idx)) &= ~USB_RXCSRL1_RXRDY;
+                    MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_RXRDY;
 
                     urb->transfer_buffer += size;
                     urb->transfer_buffer_length -= size;
                     urb->actual_length += size;
 
                     if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
-                        //HWREGH(USB_BASE + MUSB_RXIE_OFFSET) &= ~(1 << ep_idx);
                         urb->errorcode = 0;
                         musb_urb_waitup(urb);
                     } else {
-                        HWREGB(USB_RXCSRL_BASE(ep_idx)) = USB_RXCSRL1_REQPKT;
+                        MUSB_EP(ep_idx)->rxcsrl = MUSB_RXCSRL_REQPKT;
                     }
                 }
             }

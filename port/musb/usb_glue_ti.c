@@ -13,13 +13,13 @@
 #include "inc/hw_ints.h"
 #include "inc/hw_gpio.h"
 #include "inc/hw_sysctl.h"
-#include "inc/hw_usb.h"
 #include "driverlib/sysctl.h"
 #include "driverlib/gpio.h"
 #include "driverlib/interrupt.h"
 #include "driverlib/pin_map.h"
 #include "driverlib/rom.h"
 
+#define MUSB_REGS          ((struct musb_regs *)(uintptr_t)USB0_BASE)
 #define TM4C_MUSB_RAM_SIZE 4096
 
 // clang-format off
@@ -110,7 +110,7 @@ void usb_dc_low_level_init(uint8_t busid)
     GPIOPinTypeUSBAnalog(GPIO_PORTD_BASE, GPIO_PIN_4 | GPIO_PIN_5);
     GPIOPinTypeUSBAnalog(GPIO_PORTB_BASE, GPIO_PIN_0 | GPIO_PIN_1);
 
-    HWREGB(USB0_BASE + USB_O_GPCS) = USB_GPCS_DEVMOD;
+    MUSB_REGS->gpcs = MUSB_GPCS_DEVMOD;
     SysCtlUSBPLLEnable();
 
     g_usb_irq_handler = USBD_IRQHandler;
@@ -146,7 +146,7 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
     GPIOPinTypeUSBAnalog(GPIO_PORTD_BASE, GPIO_PIN_4 | GPIO_PIN_5);
     GPIOPinTypeUSBAnalog(GPIO_PORTB_BASE, GPIO_PIN_0 | GPIO_PIN_1);
 
-    HWREGB(USB0_BASE + USB_O_GPCS) &= ~(USB_GPCS_DEVMOD);
+    MUSB_REGS->gpcs &= ~(MUSB_GPCS_DEVMOD);
     SysCtlUSBPLLEnable();
 
     g_usb_irq_handler = USBH_IRQHandler;

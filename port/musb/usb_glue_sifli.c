@@ -26,15 +26,6 @@ void USBC_IRQHandler(void);
 
 #endif // __ZEPHYR__
 
-#undef USB_POWER_SOFTCONN
-#undef USB_DEVCTL_FSDEV
-#undef USB_DEVCTL_LSDEV
-#undef USB_DEVCTL_SESSION
-#undef USB_POWER_HSENAB
-#undef USB_POWER_HSMODE
-#undef USB_POWER_RESET
-#undef USB_POWER_RESUME
-
 #ifndef CONFIG_USB_MUSB_SIFLI
 #error must define CONFIG_USB_MUSB_SIFLI when use sifli chips
 #endif
@@ -167,11 +158,7 @@ void usb_hc_low_level_deinit(struct usbh_bus *bus)
 
 void musb_sifli_reset_port(struct usbh_bus *bus)
 {
-#define HWREGB(x) \
-    (*((volatile uint8_t *)(x)))
-
-#define USB_BASE (bus->hcd.reg_base)
-#define MUSB_POWER_OFFSET 0x01
+    struct musb_regs *regs = (struct musb_regs *)(uintptr_t)bus->hcd.reg_base;
 
 #if defined(SF32LB58X)
     hwp_usbc->utmicfg25 |= 0xc0;
@@ -179,12 +166,12 @@ void musb_sifli_reset_port(struct usbh_bus *bus)
     hwp_usbc->swcntl2 = 0x7c;
     hwp_usbc->utmicfg0 = 0x30;
 #endif
-    HWREGB(USB_BASE + MUSB_POWER_OFFSET) |= USB_POWER_RESET;
+    regs->power |= MUSB_POWER_RESET;
 #if defined(SF32LB58X)
     hwp_usbc->rsvd0 = 0xc; //58
 #endif
     usb_osal_msleep(500);
-    HWREGB(USB_BASE + MUSB_POWER_OFFSET) &= ~(USB_POWER_RESET);
+    regs->power &= ~(MUSB_POWER_RESET);
     usb_osal_msleep(5);
 #if defined(SF32LB58X)
     hwp_usbc->rsvd0 = 0x0; //58
