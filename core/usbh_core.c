@@ -389,6 +389,12 @@ int usbh_enumerate(struct usbh_hubport *hport)
     /* Configure EP0 with zero address */
     hport->dev_addr = 0;
 
+    ret = usbh_xhci_alloc_device(hport->bus, hport);
+    if (ret < 0) {
+        USB_LOG_ERR("Failed to allocate xHCI device,errorcode:%d\r\n", ret);
+        goto errout;
+    }
+
     /* Read the first 8 bytes of the device descriptor */
     setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
     setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
@@ -423,33 +429,40 @@ int usbh_enumerate(struct usbh_hubport *hport)
     /* Reconfigure EP0 with the correct maximum packet size */
     ep->wMaxPacketSize = ep_mps;
 
-    /* Assign a function address to the device connected to this port */
-    dev_addr = usbh_allocate_devaddr(&hport->bus->devgen);
-    if (dev_addr < 0) {
-        ret = dev_addr;
-        USB_LOG_ERR("Failed to allocate devaddr,errorcode:%d\r\n", ret);
-        goto errout;
+    if (hport->slot_id) {
+        ret = usbh_xhci_address_device(hport->bus, hport);
+        if (ret < 0) {
+            USB_LOG_ERR("Failed to address xHCI device,errorcode:%d\r\n", ret);
+            goto errout;
+        }
+    } else {
+        /* Assign a function address to the device connected to this port */
+        dev_addr = usbh_allocate_devaddr(&hport->bus->devgen);
+        if (dev_addr < 0) {
+            ret = dev_addr;
+            USB_LOG_ERR("Failed to allocate devaddr,errorcode:%d\r\n", ret);
+            goto errout;
+        }
+
+        /* Set the USB device address */
+        setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+        setup.bRequest = USB_REQUEST_SET_ADDRESS;
+        setup.wValue = dev_addr;
+        setup.wIndex = 0;
+        setup.wLength = 0;
+
+        ret = usbh_control_transfer(hport, &setup, NULL);
+        if (ret < 0) {
+            USB_LOG_ERR("Failed to set devaddr,errorcode:%d\r\n", ret);
+            __usbh_free_devaddr(&hport->bus->devgen, (uint8_t)dev_addr);
+            goto errout;
+        }
+
+        hport->dev_addr = dev_addr;
     }
 
-    /* Set the USB device address */
-    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup.bRequest = USB_REQUEST_SET_ADDRESS;
-    setup.wValue = dev_addr;
-    setup.wIndex = 0;
-    setup.wLength = 0;
-
-    ret = usbh_control_transfer(hport, &setup, NULL);
-    if (ret < 0) {
-        USB_LOG_ERR("Failed to set devaddr,errorcode:%d\r\n", ret);
-        __usbh_free_devaddr(&hport->bus->devgen, (uint8_t)dev_addr);
-        goto errout;
-    }
-
-    /* Wait device set address completely */
+    /* Wait for the device to complete the address change. */
     usb_osal_msleep(10);
-
-    /*Reconfigure EP0 with the correct address */
-    hport->dev_addr = dev_addr;
 
     /* Read the full device descriptor */
     setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
@@ -645,7 +658,13 @@ int usbh_enumerate(struct usbh_hubport *hport)
         }
     }
 
+    goto done;
+
 errout:
+    if (hport->slot_id) {
+        usbh_xhci_free_device(hport->bus, hport);
+    }
+done:
     if (hport->raw_config_desc) {
         usb_osal_free(hport->raw_config_desc);
         hport->raw_config_desc = NULL;
@@ -663,12 +682,18 @@ void usbh_hubport_release(struct usbh_hubport *hport)
         usb_osal_leave_critical_section(flags);
 
         usbh_kill_urb(&hport->ep0_urb);
-        usbh_free_devaddr(hport);
+
         for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
             if (usbh_get_intf_data(hport, i) && hport->config.intf[i].class_driver && hport->config.intf[i].class_driver->disconnect) {
                 CLASS_DISCONNECT(hport, i);
                 hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, i, USBH_EVENT_INTERFACE_STOP);
             }
+        }
+
+        if (hport->slot_id) {
+            usbh_xhci_free_device(hport->bus, hport);
+        } else {
+            usbh_free_devaddr(hport);
         }
         hport->config.config_desc.bNumInterfaces = 0;
         usb_osal_mutex_delete(hport->mutex);
@@ -1425,7 +1450,32 @@ __WEAK uint8_t usbh_get_hport_active_config_index(struct usbh_hubport *hport)
     return 0; // Default to configuration index 0
 }
 
-#if defined(CONFIG_USBHOST_MULT_HC)
+#if !defined(CONFIG_USBHOST_MULT_HC)
+__WEAK int usbh_xhci_alloc_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    ARG_UNUSED(bus);
+    ARG_UNUSED(hport);
+
+    return 0;
+}
+
+__WEAK int usbh_xhci_free_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    ARG_UNUSED(bus);
+    ARG_UNUSED(hport);
+
+    return -USB_ERR_NOTSUPP;
+}
+
+__WEAK int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    ARG_UNUSED(bus);
+    ARG_UNUSED(hport);
+
+    return -USB_ERR_NOTSUPP;
+}
+
+#else
 void usbh_register_hc_driver(uint8_t busid, const struct usbh_hc_driver *driver)
 {
     USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
@@ -1486,6 +1536,30 @@ int usbh_kill_urb(struct usbh_urb *urb)
     } else {
         return -USB_ERR_INVAL;
     }
+}
+
+int usbh_xhci_alloc_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->alloc_device) {
+        return bus->hc_driver->alloc_device(bus, hport);
+    }
+    return 0;
+}
+
+int usbh_xhci_free_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->free_device) {
+        return bus->hc_driver->free_device(bus, hport);
+    }
+    return -USB_ERR_NOTSUPP;
+}
+
+int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->address_device) {
+        return bus->hc_driver->address_device(bus, hport);
+    }
+    return -USB_ERR_NOTSUPP;
 }
 
 void USBH_IRQHandler(uint8_t busid)

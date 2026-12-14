@@ -73,6 +73,11 @@ struct usbh_hc_driver {
     int (*submit_urb)(struct usbh_urb *urb);
     int (*kill_urb)(struct usbh_urb *urb);
     void (*irq_handler)(uint8_t busid);
+
+    /* xHCI specific functions */
+    int (*alloc_device)(struct usbh_bus *bus, struct usbh_hubport *hport);
+    int (*free_device)(struct usbh_bus *bus, struct usbh_hubport *hport);
+    int (*address_device)(struct usbh_bus *bus, struct usbh_hubport *hport);
 };
 
 /**
@@ -95,6 +100,7 @@ int usb_hc_deinit(struct usbh_bus *bus);
  * @return frame number.
  */
 uint16_t usbh_get_frame_number(struct usbh_bus *bus);
+
 /**
  * @brief control roothub.
  *
@@ -124,6 +130,11 @@ int usbh_submit_urb(struct usbh_urb *urb);
  * @return  On success will return 0, and others indicate fail.
  */
 int usbh_kill_urb(struct usbh_urb *urb);
+
+/* xHCI specific functions */
+int usbh_xhci_alloc_device(struct usbh_bus *bus, struct usbh_hubport *hport);
+int usbh_xhci_free_device(struct usbh_bus *bus, struct usbh_hubport *hport);
+int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport);
 
 /* called by user */
 void USBH_IRQHandler(uint8_t busid);

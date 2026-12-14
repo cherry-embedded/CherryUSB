@@ -121,6 +121,7 @@ struct usbh_endpoint {
     struct usb_endpoint_companion_descriptor ss_ep_comp;
     usb_dlist_t urb_list;
     uint8_t data_toggle;
+    void *hcpriv;
 };
 
 static inline uint16_t usbh_endpoint_max_packet(const struct usbh_endpoint *ep)
