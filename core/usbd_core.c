@@ -539,7 +539,7 @@ static bool usbd_set_interface(uint8_t busid, uint8_t iface, uint8_t alt_setting
                 if (cur_iface == iface && if_desc != NULL) {
                     ep_desc = (struct usb_endpoint_descriptor *)p;
 
-                    if (alt_setting == 0) {
+                    if (alt_setting == 0 && (((struct usb_interface_descriptor *)if_desc)->bNumEndpoints == 0)) {
                         ret = usbd_reset_endpoint(busid, ep_desc);
                         if (ret == false) {
                             return ret;
