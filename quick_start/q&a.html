@@ -70,6 +70,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#usb-host-usb">USB host 连接 USB 网卡无法联网问题</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#config-usb-dcache-enable">什么时候需要开启 CONFIG_USB_DCACHE_ENABLE</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#ip">哪些 IP 对数据有对齐要求</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#keil">keil 使用注意事项</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id3">主机优先级相关注意事项</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#urb">主机 urb 的生命周期</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#class">主机 class 变量生命周期的处理</a></li>
@@ -319,6 +320,10 @@ DWC2 scatter/gather dma 模式下则全部由硬件处理，但是不支持 spli
 <li><p>在未开启 CONFIG_USB_DCACHE_ENABLE 时，仅 DWC2/WCH/AIC IP 需要 4字节对齐，其余 1字节对齐即可。</p></li>
 <li><p>在开启 CONFIG_USB_DCACHE_ENABLE 时，所有 IP 都需要对齐到 CONFIG_USB_ALIGN_SIZE 字节</p></li>
 </ul>
+</section>
+<section id="keil">
+<h2>keil 使用注意事项<a class="headerlink" href="#keil" title="Link to this heading"></a></h2>
+<p>建议使用 AC6，并且 Language C 选择 GNU99，Language C++ 选择 C++11，否则部分 gcc 语法不支持导致编译失败。</p>
 </section>
 <section id="id3">
 <h2>主机优先级相关注意事项<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>

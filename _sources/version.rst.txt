@@ -258,6 +258,7 @@ v1.7.0
 - port: low level api from weak to extern, 防止用户没有实现而使用 weak api
 - port: **支持 dwc2/ehci 使用硬件定时器调度超过 1ms 以上的 binterval，之前只支持 1ms 以内，不再需要借助外部定时器**
 - port: **dwc2 split 传输需要跳过 Y6 微帧，否则无法通信，见 USB 2.0 section 11.18.4, item 1**
+- port: **dwc2 chan irq 处理统一一个函数，并修复多级 hub 时 split hubport 配置问题**
 - port: **支持 vhci**
 - platform: **zmk 支持**
 - platform: **zephyr 主机多 msc 设备支持**
