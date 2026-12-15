@@ -3,14 +3,9 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "usb_config.h"
-#ifdef CONFIG_CHERRYUSB_DEVICE_CDNS2_PHYTIUM
 #include "usbd_core.h"
+#include "usbh_core.h"
 #include "faarch.h"
-#endif
-#if defined(CONFIG_CHERRYUSB_HOST_CDNS2_PHYTIUM) || !defined(CONFIG_CHERRYUSB_DEVICE_CDNS2_PHYTIUM)
-#include "usb_hc_cdns2.h"
-#endif
 #include "fparameters.h"
 #include "fcache.h"
 #include "fcpu_info.h"

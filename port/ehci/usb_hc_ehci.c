@@ -1255,9 +1255,6 @@ int usbh_submit_urb(struct usbh_urb *urb)
 #endif
 
     ep_type = USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes);
-    if (ep_type == USB_ENDPOINT_TYPE_CONTROL && !urb->setup) {
-        return -USB_ERR_INVAL;
-    }
 
     flags = usb_osal_enter_critical_section();
     if (!urb->hport->connected || !(EHCI_HCOR->portsc[hport->port - 1] & EHCI_PORTSC_CCS)) {

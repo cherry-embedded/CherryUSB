@@ -3,7 +3,9 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "usb_hc_cdns2.h"
+#include "usbh_core.h"
+#include "usbh_hub.h"
+#include "usb_cdns2_reg.h"
 
 #if defined(CONFIG_USBHOST_MULT_HC)
 #define usb_hc_init           usbh_cdns2_hc_init

@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "usb_hc_xhci.h"
+#include "usbh_core.h"
 #include "fparameters.h"
 #include "fcache.h"
 #include "fcpu_info.h"
