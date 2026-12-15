@@ -138,6 +138,11 @@ Which IPs have data alignment requirements
 - When CONFIG_USB_DCACHE_ENABLE is not enabled, only DWC2/WCH/AIC IP requires 4-byte alignment, others need only 1-byte alignment.
 - When CONFIG_USB_DCACHE_ENABLE is enabled, all IPs need alignment to CONFIG_USB_ALIGN_SIZE bytes
 
+Keil usage notes
+-------------------------------------------------
+
+It is recommended to use AC6, and set Language C to GNU99, Language C++ to C++11, otherwise some GCC syntax may not be supported, causing compilation failure.
+
 Host thread priorities
 -------------------------------------------------
 

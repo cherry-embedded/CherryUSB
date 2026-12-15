@@ -236,6 +236,7 @@ v1.7.0
 - Port: Changed low-level APIs from weak definitions to external declarations so missing implementations are caught at link time.
 - Port: **Extended DWC2 and EHCI endpoint interval with hardware scheduling. Earlier releases were limited to intervals of 1 ms or less, and do not need external timers.**
 - Port: **DWC2 split transfers skip microframe Y6. See USB 2.0 section 11.18.4, item 1.**
+- Port: **DWC2 channel IRQ handling unified into a single function and fixed split hub port configuration issues with multi-level hubs.**
 - Port: **Added VHCI support.**
 - Platform: **Added ZMK support.**
 - Platform: **Added support for multiple host MSC devices on Zephyr.**
