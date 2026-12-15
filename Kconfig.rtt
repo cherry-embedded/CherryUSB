@@ -497,7 +497,7 @@ if RT_USING_CHERRYUSB
             select RT_USING_LWIP
             default n
 
-        config CHERRYUSB_HOST_USBIPD
+        config RT_CHERRYUSB_HOST_USBIPD
             bool "Enable usbip server, only support lwip"
             select RT_USING_LWIP
             default n
@@ -610,12 +610,12 @@ if RT_USING_CHERRYUSB
             prompt "Set host serial rx max buffer size"
             default 2048
 
-        config USBHOST_LIBUSB_PRIO
+        config CONFIG_USBHOST_LIBUSB_PRIO
             int
             prompt "Set LIBUSB thread priority, 0 is the max priority"
             default 10
 
-        config USBHOST_LIBUSB_STACKSIZE
+        config CONFIG_USBHOST_LIBUSB_STACKSIZE
             int
             prompt "Set libusb thread stacksize in bytes"
             default 2048
@@ -631,7 +631,7 @@ if RT_USING_CHERRYUSB
             default "/"
 
         menu "Select USB host template, please select class driver first"
-            config TEST_USBH_LIBUSB
+            config CONFIG_TEST_USBH_LIBUSB
                 bool "demo for test libusb"
                 default n
                 depends on RT_CHERRYUSB_HOST_LIBUSB
@@ -641,7 +641,7 @@ if RT_USING_CHERRYUSB
                 prompt "demo for test seial, cannot enable this demo, you can use rt-thread device api to test"
                 default n
                 depends on CONFIG_USBHOST_SERIAL
-            config RT_TEST_USBH_HID
+            config CONFIG_TEST_USBH_HID
                 int
                 prompt "demo for test hid"
                 default 0

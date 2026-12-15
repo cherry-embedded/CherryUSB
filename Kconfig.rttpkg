@@ -630,7 +630,7 @@ if PKG_USING_CHERRYUSB
             default "/"
 
         menu "Select USB host template, please select class driver first"
-            config TEST_USBH_LIBUSB
+            config CONFIG_TEST_USBH_LIBUSB
                 bool "demo for test libusb"
                 default n
                 depends on PKG_CHERRYUSB_HOST_LIBUSB
@@ -640,7 +640,7 @@ if PKG_USING_CHERRYUSB
                 prompt "demo for test seial, cannot enable this demo, you can use rt-thread device api to test"
                 default n
                 depends on CONFIG_USBHOST_SERIAL
-            config PKG_TEST_USBH_HID
+            config CONFIG_TEST_USBH_HID
                 int
                 prompt "demo for test hid"
                 default 0
