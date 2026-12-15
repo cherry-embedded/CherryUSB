@@ -42,7 +42,7 @@
 */
 // #define CONFIG_USB_MEMCPY_DISABLE
 
-/* ================= USB Device Stack Configuration ================ */
+/* ================ USB Device Stack Configuration ================ */
 
 /* Ep0 in and out transfer buffer */
 #ifndef CONFIG_USBDEV_REQUEST_BUFFER_LEN
@@ -150,7 +150,7 @@
 #define CONFIG_USBDEV_RNDIS_USING_LWIP
 #define CONFIG_USBDEV_CDC_ECM_USING_LWIP
 
-/* ================ USB HOST Stack Configuration ================== */
+/* ================ USB HOST Stack Configuration ================ */
 
 #ifndef CONFIG_USBHOST_MAX_RHPORTS
 #define CONFIG_USBHOST_MAX_RHPORTS 1
@@ -293,7 +293,9 @@
 #define CONFIG_USBHOST_LIBUSB_PRIO 10
 #endif
 
-/* ================ USB Device Port Configuration ================*/
+/* ================ USB IP Configuration ================ */
+
+/* ---------------- Common Configuration ---------------- */
 
 #ifdef CONFIG_CHERRYUSB_DEVICE_CDNS2_PHYTIUM
 #define CONFIG_USBDEV_MAX_BUS 3
@@ -301,76 +303,13 @@
 #define CONFIG_USBDEV_MAX_BUS 1
 #endif
 
-// #define CONFIG_USBDEV_SOF_ENABLE
-
-/* ---------------- FSDEV Configuration ---------------- */
-//#define CONFIG_USBDEV_FSDEV_PMA_ACCESS 2 // maybe 1 or 2, many chips may have a difference
-
-/* ---------------- DWC2 Configuration ---------------- */
-/* enable dwc2 buffer dma mode for device
- * in xxx32 chips, only pb14/pb15 can support dma mode, pa11/pa12 is not supported(only a few supports, but we ignore them)
-*/
-// #define CONFIG_USB_DWC2_DEV_DMA_ENABLE
-
-/* enable dwc2 device descriptor dma mode */
-// #define CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE
-#define CONFIG_USB_DWC2_DEV_DMA_DESC_NUM 4
-
-/* ---------------- MUSB Configuration ---------------- */
-#define CONFIG_USB_MUSB_EP_NUM 8
-// #define CONFIG_USB_MUSB_SUNXI
-
-/* ================ USB Host Port Configuration ==================*/
 #ifdef CONFIG_CHERRYUSB_HOST_CDNS2_PHYTIUM
 #define CONFIG_USBHOST_MAX_BUS 3
 #else
 #define CONFIG_USBHOST_MAX_BUS 2
 #endif
 
-/* ---------------- EHCI Configuration ---------------- */
-
-#define CONFIG_USB_EHCI_HCCR_OFFSET     (0x0)
-#define CONFIG_USB_EHCI_FRAME_LIST_SIZE 1024
-#define CONFIG_USB_EHCI_QH_NUM          10
-#define CONFIG_USB_EHCI_QTD_NUM         (CONFIG_USB_EHCI_QH_NUM * 3)
-#define CONFIG_USB_EHCI_ITD_NUM         4
-// #define CONFIG_USB_EHCI_HCOR_RESERVED_DISABLE
-// #define CONFIG_USB_EHCI_CONFIGFLAG
-// #define CONFIG_USB_EHCI_ISO
-// #define CONFIG_USB_EHCI_WITH_OHCI
-// #define CONFIG_USB_EHCI_DESC_DCACHE_ENABLE
-
-/* ---------------- OHCI Configuration ---------------- */
-#define CONFIG_USB_OHCI_HCOR_OFFSET (0x0)
-#define CONFIG_USB_OHCI_ED_NUM      10
-#define CONFIG_USB_OHCI_TD_NUM      3
-
-/* ---------------- XHCI Configuration ---------------- */
-#define CONFIG_USB_XHCI_HCCR_OFFSET (0x0)
-
-/* ---------------- DWC2 Configuration ---------------- */
-// nothing to define
-
-/* ---------------- MUSB Configuration ---------------- */
-#define CONFIG_USB_MUSB_PIPE_NUM 8
-// #define CONFIG_USB_MUSB_SUNXI
-// #define CONFIG_USB_MUSB_SIFLI
-// #define CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
-
-/* When your chip hardware supports high-speed and wants to initialize it in high-speed mode,
- * the relevant IP will configure the internal or external high-speed PHY according to CONFIG_USB_HS.
- *
- * in xxx32 chips, only pb14/pb15 can support hs mode, pa11/pa12 is not supported(only a few supports, but we ignore them).
-*/
-// #define CONFIG_USB_HS
-
-#ifndef usb_phyaddr2ramaddr
-#define usb_phyaddr2ramaddr(addr) (addr)
-#endif
-
-#ifndef usb_ramaddr2phyaddr
-#define usb_ramaddr2phyaddr(addr) (addr)
-#endif
+// #define CONFIG_USBDEV_SOF_ENABLE
 
 /* Enable OTG support, only support hpmicro now */
 // #define CONFIG_USB_OTG_ENABLE
@@ -380,5 +319,48 @@
 
 /* Support multiple host controller with different IP */
 // #define CONFIG_USBHOST_MULT_HC
+
+/* When your chip hardware supports high-speed and wants to initialize it in high-speed mode,
+ * the relevant IP will configure the internal or external high-speed PHY according to CONFIG_USB_HS.
+ *
+ * in xxx32 chips, only pb14/pb15 can support hs mode, pa11/pa12 is not supported(only a few supports, but we ignore them).
+*/
+#define CONFIG_USB_HS
+
+/* ---------------- xHCI Configuration ---------------- */
+
+#define CONFIG_USB_XHCI_HCCR_OFFSET (0x0)
+
+#ifndef CONFIG_USB_XHCI_MAX_SCRATCHPADS
+#define CONFIG_USB_XHCI_MAX_SCRATCHPADS 0
+#endif
+
+#ifndef CONFIG_USB_XHCI_MAX_SLOTS
+#define CONFIG_USB_XHCI_MAX_SLOTS 16
+#endif
+#ifndef CONFIG_USB_XHCI_MAX_RINGS
+#define CONFIG_USB_XHCI_MAX_RINGS 32
+#endif
+#ifndef CONFIG_USB_XHCI_MAX_TDS
+#define CONFIG_USB_XHCI_MAX_TDS 64
+#endif
+
+/* ---------------- CDNS2 Configuration ---------------- */
+
+#ifndef CONFIG_USB_CDNS2_DEV_TRB_NUM
+#define CONFIG_USB_CDNS2_DEV_TRB_NUM 2U
+#endif
+
+#ifndef CONFIG_USB_CDNS2_HOST_TRB_NUM
+#define CONFIG_USB_CDNS2_HOST_TRB_NUM 2U
+#endif
+
+#ifndef usb_phyaddr2ramaddr
+#define usb_phyaddr2ramaddr(addr) (addr)
+#endif
+
+#ifndef usb_ramaddr2phyaddr
+#define usb_ramaddr2phyaddr(addr) (addr)
+#endif
 
 #endif

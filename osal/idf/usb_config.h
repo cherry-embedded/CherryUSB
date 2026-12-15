@@ -289,6 +289,8 @@
 #define CONFIG_USBHOST_LIBUSB_PRIO 10
 #endif
 
+/* ================ USB IP Configuration ================ */
+
 #if CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
 #define ESP_USB_FS0_BASE            0x60080000
 #define ESP_USBD_BASE               ESP_USB_FS0_BASE
