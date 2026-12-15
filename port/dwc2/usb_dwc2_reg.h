@@ -1746,6 +1746,13 @@ typedef struct
 #define GRXSTS_PKTSTS_DATA_TOGGLE_ERR          5U
 #define GRXSTS_PKTSTS_CH_HALTED                7U
 
+#define DWC2_ISO_SPLIT_MAX_PAYLOAD 188U
+#define DWC2_ISO_SPLIT_MAX_MPS     1023U
+#define DWC2_ISO_SPLIT_POS_MID     0U
+#define DWC2_ISO_SPLIT_POS_END     1U
+#define DWC2_ISO_SPLIT_POS_BEGIN   2U
+#define DWC2_ISO_SPLIT_POS_ALL     3U
+
 struct dwc2_dma_desc {
     volatile uint32_t status;
     uint32_t buf;
