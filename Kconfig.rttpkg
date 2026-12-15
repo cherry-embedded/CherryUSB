@@ -695,6 +695,7 @@ if PKG_USING_CHERRYUSB
     config PKG_CHERRYUSB_VER
        string
        default "latest"    if PKG_USING_CHERRYUSB_LATEST_VERSION
+       default "v1.7.0"   if PKG_USING_CHERRYUSB_V010700
        default "v1.6.1"   if PKG_USING_CHERRYUSB_V010601
        default "v1.6.0"   if PKG_USING_CHERRYUSB_V010600
        default "v1.5.3.99"   if PKG_USING_CHERRYUSB_V010503

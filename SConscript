@@ -92,7 +92,8 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
         src += Glob('port/kinetis/usb_dc_kinetis.c')
         src += Glob('port/kinetis/usb_glue_mcx.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_BL']):
-        src += Glob('port/bouffalolab/usb_dc_bl.c')
+        src += Glob('port/bouffalolab/usb_dc_bouffalo.c')
+        src += Glob('port/bouffalolab/usb_glue_bouffalo.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_HPM']):
         path += [cwd + '/port/hpmicro']
         src += Glob('port/hpmicro/usb_dc_hpm.c')
@@ -228,6 +229,7 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
 
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_BL']):
         src += Glob('port/ehci/usb_hc_ehci.c')
+        src += Glob('port/bouffalolab/usb_hc_bouffalo.c')
         src += Glob('port/bouffalolab/usb_glue_bouffalo.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_HPM']):
         path += [cwd + '/port/hpmicro']

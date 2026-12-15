@@ -181,7 +181,8 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE)),)
             $(cherryusb_dir)/port/hpmicro/usb_glue_hpm.c
         cherryusb_incs += $(cherryusb_dir)/port/hpmicro
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_BL)),)
-        cherryusb_srcs += $(cherryusb_dir)/port/bouffalolab/usb_dc_bl.c
+        cherryusb_srcs += $(cherryusb_dir)/port/bouffalolab/usb_dc_bouffalo.c
+        cherryusb_srcs += $(cherryusb_dir)/port/bouffalolab/usb_glue_bouffalo.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_AIC)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/aic/usb_dc_aic.c \
@@ -300,6 +301,7 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_EHCI_BL)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/ehci/usb_hc_ehci.c \
+            $(cherryusb_dir)/port/bouffalolab/usb_hc_bouffalo.c
             $(cherryusb_dir)/port/bouffalolab/usb_glue_bouffalo.c
         cherryusb_incs += $(cherryusb_dir)/port/ehci
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_EHCI_HPM)),)
