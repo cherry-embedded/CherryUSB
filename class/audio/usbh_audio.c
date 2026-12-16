@@ -377,7 +377,10 @@ freq_found:
         USBH_EP_INIT(audio_class->isoout, ep);
     }
 
-    USB_LOG_INFO("Open audio %s stream, altsetting: %u\r\n", is_tx ? "tx" : "rx", altsetting);
+    uint8_t channels = audio_class->as_msg_table[intf - audio_class->ctrl_intf - 1].as_format[altsetting].bNrChannels;
+    USB_LOG_INFO("Open %s, %u Hz, %u channel%s, %u bits, Altsetting %u\r\n",
+                 is_tx ? "Playback" : "Capture", samp_freq, channels, channels == 1 ? "" : "s", bitresolution, altsetting);
+
     audio_class->is_opened = true;
     return ret;
 }
@@ -416,7 +419,9 @@ intf_found:
     if (ret < 0) {
         return ret;
     }
-    USB_LOG_INFO("Close audio %s stream\r\n", is_tx ? "tx" : "rx");
+    if (audio_class->is_opened) {
+        USB_LOG_INFO("Close %s\r\n", is_tx ? "Playback" : "Capture");
+    }
     audio_class->is_opened = false;
 
     ep_desc = &audio_class->hport->config.intf[intf].altsetting[altsetting].ep[0].ep_desc;
@@ -448,7 +453,6 @@ static int usbh_audio_get_volume_info(struct usbh_audio *audio_class,
     if (!audio_class || !audio_class->hport) {
         return -USB_ERR_INVAL;
     }
-
 
     for (uint8_t i = 0; i < audio_class->bInCollection; i++) {
         if (audio_class->as_msg_table[i].is_tx == is_tx) {
@@ -543,7 +547,6 @@ static int __usbh_audio_set_volume(struct usbh_audio *audio_class, uint8_t ch, u
         return -USB_ERR_INVAL;
     }
 
-
     for (uint8_t i = 0; i < audio_class->bInCollection; i++) {
         if (audio_class->as_msg_table[i].is_tx == is_tx) {
             feature_id = audio_class->as_msg_table[i].feature_unit_id;
@@ -588,7 +591,7 @@ feature_found:
     if (ret < 0) {
         return ret;
     }
-    USB_LOG_INFO("Set stream %s ch %d volume to %d%% (%.2f dB)\r\n", is_tx ? "tx" : "rx", ch, volume, volume_db);
+    USB_LOG_INFO("Set stream %s ch %d volume to %d%% (%.2f dB)\r\n", is_tx ? "Playback" : "Capture", ch, volume, volume_db);
     return 0;
 }
 
@@ -673,45 +676,55 @@ int usbh_audio_set_mute(struct usbh_audio *audio_class, bool mute, bool is_tx)
     return found ? 0 : -USB_ERR_NODEV;
 }
 
-void usbh_audio_list_module(struct usbh_audio *audio_class)
+void usbh_audio_list_info(struct usbh_audio *audio_class)
 {
-    USB_LOG_INFO("============= Audio module information ===================\r\n");
-    USB_LOG_RAW("bcdADC: %04x\r\n", audio_class->bcdADC);
-    USB_LOG_RAW("Num of stream: %u\r\n", audio_class->bInCollection);
+    struct usbh_hubport *hport = audio_class->hport;
+    const char *product = hport->iProduct;
+    uint8_t name[128];
 
-    for (uint8_t i = 0; i < audio_class->bInCollection; i++) {
-        USB_LOG_RAW("\tstream dir: %s\r\n", audio_class->as_msg_table[i].is_tx ? "tx" : "rx");
-        USB_LOG_RAW("\tstream intf: %u\r\n", audio_class->as_msg_table[i].stream_intf);
-        USB_LOG_RAW("\tNum of altsetting: %u\r\n", audio_class->hport->config.intf[audio_class->as_msg_table[i].stream_intf].altsetting_num);
-
-        for (uint8_t j = 0; j < audio_class->hport->config.intf[audio_class->as_msg_table[i].stream_intf].altsetting_num; j++) {
-            if (j == 0) {
-                USB_LOG_RAW("\t\tIgnore altsetting 0\r\n");
-                continue;
-            }
-            USB_LOG_RAW("\t\tAltsetting: %u\r\n", j);
-            USB_LOG_RAW("\t\t\tbNrChannels: %u\r\n", audio_class->as_msg_table[i].as_format[j].bNrChannels);
-            USB_LOG_RAW("\t\t\tbBitResolution: %u\r\n", audio_class->as_msg_table[i].as_format[j].bBitResolution);
-            USB_LOG_RAW("\t\t\tbSamFreqType: %u\r\n", audio_class->as_msg_table[i].as_format[j].bSamFreqType);
-
-            for (uint8_t k = 0; k < audio_class->as_msg_table[i].as_format[j].bSamFreqType; k++) {
-                uint32_t freq = 0;
-
-                memcpy(&freq, &audio_class->as_msg_table[i].as_format[j].tSamFreq[3 * k], 3);
-                USB_LOG_RAW("\t\t\t\tSampleFreq: %u\r\n", freq);
-            }
-        }
+    if (!product && hport->device_desc.iProduct &&
+        usbh_get_string_desc(hport, hport->device_desc.iProduct, name, sizeof(name)) == 0) {
+        product = (const char *)name;
     }
 
-    USB_LOG_INFO("============= Audio module information ===================\r\n");
+    USB_LOG_INFO("Found UAC %x.%02x device: %s (%04x:%04x)\r\n",
+                 audio_class->bcdADC >> 8, audio_class->bcdADC & 0xff, product ? product : "<unnamed>",
+                 hport->device_desc.idVendor, hport->device_desc.idProduct);
+
+    for (uint8_t i = 0; i < audio_class->bInCollection; i++) {
+        const struct usbh_audio_as_msg *stream = &audio_class->as_msg_table[i];
+        const struct usbh_interface *intf = &hport->config.intf[stream->stream_intf];
+
+        USB_LOG_INFO("Streaming interface %u, %s, %u altsetting%s\r\n", stream->stream_intf,
+                     stream->is_tx ? "Playback" : "Capture", intf->altsetting_num, intf->altsetting_num == 1 ? "" : "s");
+
+        for (uint8_t j = 1; j < intf->altsetting_num; j++) {
+            const struct usbh_endpoint *ep = &intf->altsetting[j].ep[0];
+            const struct audio_cs_if_as_format_type_descriptor *format = &stream->as_format[j];
+            /* A 24-bit frequency takes at most 8 digits plus ", " and " Hz". */
+            char rates[13 * CONFIG_USBHOST_AUDIO_MAX_SAMPLE_FREQ_NUM] = { 0 };
+            size_t len = 0;
+
+            USB_LOG_INFO("Altsetting %u, EP 0x%02x, MPS %u, Interval %u\r\n",
+                         j, ep->ep_desc.bEndpointAddress, usbh_endpoint_max_packet(ep), ep->ep_desc.bInterval);
+            USB_LOG_INFO("  - %u channel%s, %u bits\r\n",
+                         format->bNrChannels, format->bNrChannels == 1 ? "" : "s", format->bBitResolution);
+            for (uint8_t k = 0; k < format->bSamFreqType; k++) {
+                uint32_t freq = 0;
+
+                memcpy(&freq, &format->tSamFreq[3 * k], 3);
+                len += snprintf(rates + len, sizeof(rates) - len, "%s%u Hz", k ? ", " : "", (unsigned int)freq);
+            }
+            USB_LOG_INFO("  - %s\r\n", rates);
+        }
+    }
 }
 
 static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
 {
     struct audio_cs_if_ac_feature_unit_descriptor *feature_desc = NULL;
     int ret;
-    uint8_t cur_iface = 0;
-    uint8_t cur_iface_count = 0;
+    uint8_t cur_iface = 0xff;
     uint8_t cur_alt_setting = 0;
     const uint8_t *p;
     const uint8_t *p_ac_desc = NULL;
@@ -731,32 +744,18 @@ static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
     p = hport->raw_config_desc;
     while (desc_len < hport->config.config_desc.wTotalLength) {
         switch (p[DESC_bDescriptorType]) {
-            case USB_DESCRIPTOR_TYPE_INTERFACE_ASSOCIATION:
-                if (p[2] == audio_class->ctrl_intf) {
-                    cur_iface_count = p[3];
-
-                    if ((cur_iface_count - 1) > CONFIG_USBHOST_AUDIO_MAX_STREAMS) {
-                        USB_LOG_ERR("Audio stream %u exceeds max %u\r\n", (cur_iface_count - 1), CONFIG_USBHOST_AUDIO_MAX_STREAMS);
-                        ret = -USB_ERR_INVAL;
-                        goto errout;
-                    }
-                }
-                break;
             case USB_DESCRIPTOR_TYPE_INTERFACE:
                 cur_iface = p[INTF_DESC_bInterfaceNumber];
                 cur_alt_setting = p[INTF_DESC_bAlternateSetting];
                 break;
             case USB_DESCRIPTOR_TYPE_ENDPOINT:
-                if (cur_iface == audio_class->ctrl_intf) {
-                    /* ignore endpoint descriptor for control interface */
-                } else if ((cur_iface > audio_class->ctrl_intf) && (cur_iface < (audio_class->ctrl_intf + cur_iface_count))) {
+                if ((cur_iface > audio_class->ctrl_intf) && (cur_iface <= (audio_class->ctrl_intf + audio_class->bInCollection))) {
                     struct usb_endpoint_descriptor *ep_desc = (struct usb_endpoint_descriptor *)p;
                     if (ep_desc->bEndpointAddress & 0x80) {
                         audio_class->as_msg_table[cur_iface - audio_class->ctrl_intf - 1].is_tx = false;
                     } else {
                         audio_class->as_msg_table[cur_iface - audio_class->ctrl_intf - 1].is_tx = true;
                     }
-                } else {
                 }
                 break;
             case AUDIO_INTERFACE_DESCRIPTOR_TYPE:
@@ -791,7 +790,7 @@ static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
                         default:
                             break;
                     }
-                } else if ((cur_iface > audio_class->ctrl_intf) && (cur_iface < (audio_class->ctrl_intf + cur_iface_count))) {
+                } else if ((cur_iface > audio_class->ctrl_intf) && (cur_iface <= (audio_class->ctrl_intf + audio_class->bInCollection))) {
                     switch (p[DESC_bDescriptorSubType]) {
                         case AUDIO_STREAMING_GENERAL: {
                             if (p[DESC_bLength] < sizeof(struct audio_cs_if_as_general_descriptor)) {
@@ -835,7 +834,7 @@ static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
                 }
                 break;
             case AUDIO_ENDPOINT_DESCRIPTOR_TYPE:
-                if ((cur_iface > audio_class->ctrl_intf) && (cur_iface < (audio_class->ctrl_intf + cur_iface_count))) {
+                if ((cur_iface > audio_class->ctrl_intf) && (cur_iface <= (audio_class->ctrl_intf + audio_class->bInCollection))) {
                     if (p[DESC_bDescriptorSubType] == AUDIO_ENDPOINT_GENERAL) {
                         if (p[DESC_bLength] < sizeof(struct audio_cs_ep_ep_general_descriptor)) {
                             ret = -USB_ERR_INVAL;
@@ -865,7 +864,7 @@ static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
     for (uint8_t i = 0; i < audio_class->bInCollection; i++) {
         feature_desc = usbh_audio_find_feature_unit(p_ac_desc, ac_desc_length, audio_class->as_msg_table[i].bTerminalLink, audio_class->as_msg_table[i].is_tx);
         if (feature_desc == NULL) {
-            USB_LOG_ERR("Fail to find feature unit for stream %s\r\n", audio_class->as_msg_table[i].is_tx ? "tx" : "rx");
+            USB_LOG_ERR("Fail to find feature unit for stream %s\r\n", audio_class->as_msg_table[i].is_tx ? "Playback" : "Capture");
             ret = -USB_ERR_INVAL;
             goto errout;
         }
@@ -884,12 +883,12 @@ static int usbh_audio_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
 
         ret = usbh_audio_close(audio_class, audio_class->as_msg_table[i].is_tx);
         if (ret < 0) {
-            USB_LOG_ERR("Fail to close stream %s\r\n", audio_class->as_msg_table[i].is_tx ? "tx" : "rx");
+            USB_LOG_ERR("Fail to close stream %s\r\n", audio_class->as_msg_table[i].is_tx ? "Playback" : "Capture");
             goto errout;
         }
     }
 
-    usbh_audio_list_module(audio_class);
+    usbh_audio_list_info(audio_class);
 
     snprintf(hport->config.intf[intf].devname, CONFIG_USBHOST_DEV_NAMELEN, DEV_FORMAT, audio_class->minor);
     USB_LOG_INFO("Register Audio Class:%s\r\n", hport->config.intf[intf].devname);
