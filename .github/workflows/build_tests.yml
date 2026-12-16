@@ -159,7 +159,7 @@ jobs:
       - name: Download sifli_sdk
         run: |
           cd ~
-          git clone https://github.com/OpenSiFli/SiFli-SDK --recursive -b release/v2.5
+          git clone https://github.com/OpenSiFli/SiFli-SDK --recursive -b v2.5.2
 
       - name: Build sifli demo
         run: |
