@@ -38,17 +38,11 @@
  *     - every SuperSpeed endpoint is followed by an endpoint companion descriptor
  *     - bInterval matches the transfer type and the given speed
  *
- *   Interface association (IAD)
- *     - CDC control interfaces may use a Union functional descriptor instead of
- *       an IAD; its master must match the current interface and its subordinate
- *       interfaces must exist and differ from the master
- *     - other CDC, Audio, Video and RNDIS control interfaces must be covered by
- *       an IAD of the matching function class
- *     - every IAD describes at least two interfaces and sits before its first interface
- *     - IAD interface ranges must not overlap
- *     - the first interface of an IAD is the control interface of its declared
- *       function class; all remaining interfaces in the range must be data
- *       interfaces of that function class
+ *   Control and data interfaces
+ *     - ACM, ECM, NCM and RNDIS Unions reference the next CDC Data interface
+ *     - UAC1 and UVC headers list consecutive streaming interfaces
+ *     - UAC2 and later have no collection list and require an adjacent stream
+ *     - data interface class and subclass match on every alternate setting
  */
 #ifndef USB_DESC_CHECK_H
 #define USB_DESC_CHECK_H
@@ -63,55 +57,11 @@
 extern "C" {
 #endif
 
-#ifndef USB_CLASS_AUDIO
-#define USB_CLASS_AUDIO     0x01u
-#endif
-#ifndef USB_CLASS_CDC
-#define USB_CLASS_CDC       0x02u
-#endif
-#ifndef USB_CLASS_CDC_DATA
-#define USB_CLASS_CDC_DATA  0x0Au
-#endif
-#ifndef USB_CLASS_VIDEO
-#define USB_CLASS_VIDEO     0x0Eu
-#endif
-#ifndef USB_CLASS_WIRELESS
-#define USB_CLASS_WIRELESS  0xE0u
-#endif
-#ifndef AUDIO_SUBCLASS_AUDIOCONTROL
-#define AUDIO_SUBCLASS_AUDIOCONTROL    0x01u
-#endif
-#ifndef AUDIO_SUBCLASS_AUDIOSTREAMING
-#define AUDIO_SUBCLASS_AUDIOSTREAMING  0x02u
-#endif
-#ifndef AUDIO_SUBCLASS_MIDISTREAMING
-#define AUDIO_SUBCLASS_MIDISTREAMING   0x03u
-#endif
-#ifndef VIDEO_SUBCLASS_VIDEOCONTROL
-#define VIDEO_SUBCLASS_VIDEOCONTROL    0x01u
-#endif
-#ifndef VIDEO_SUBCLASS_VIDEOSTREAMING
-#define VIDEO_SUBCLASS_VIDEOSTREAMING  0x02u
-#endif
-#ifndef WIRELESS_SUBCLASS_RF
-#define WIRELESS_SUBCLASS_RF           0x01u
-#endif
-#ifndef WIRELESS_PROTOCOL_RNDIS
-#define WIRELESS_PROTOCOL_RNDIS        0x03u
-#endif
-
 #ifndef USB_DESC_CHECK_MAX_IFACE
 #define USB_DESC_CHECK_MAX_IFACE      16u
 #endif
-#ifndef USB_DESC_CHECK_MAX_IAD
-#define USB_DESC_CHECK_MAX_IAD        4u
-#endif
-
 #if (USB_DESC_CHECK_MAX_IFACE < 1u) || (USB_DESC_CHECK_MAX_IFACE > 255u)
 #error "USB_DESC_CHECK_MAX_IFACE must be 1..255"
-#endif
-#if (USB_DESC_CHECK_MAX_IAD < 1u) || (USB_DESC_CHECK_MAX_IAD > 255u)
-#error "USB_DESC_CHECK_MAX_IAD must be 1..255"
 #endif
 
 #define CFG_OFF_BLENGTH     0u
@@ -137,7 +87,6 @@ extern "C" {
 
 #define USB_DESC_CHECK_EP_MIN_LEN   7u
 #define USB_DESC_CHECK_IF_LEN       9u
-#define USB_DESC_CHECK_IAD_LEN      8u
 #define USB_DESC_CHECK_CDC_UNION    0x06u
 
 typedef enum {
@@ -153,7 +102,6 @@ typedef enum {
     USB_DESC_CHECK_ERR_EP_ATTR     =  -9,
     USB_DESC_CHECK_ERR_EP_MPS      = -10,
     USB_DESC_CHECK_ERR_EP_INTERVAL = -11,
-    USB_DESC_CHECK_ERR_IAD         = -12,
     USB_DESC_CHECK_ERR_CDC         = -13,
     USB_DESC_CHECK_ERR_AUDIO       = -14,
     USB_DESC_CHECK_ERR_VIDEO       = -15,
@@ -164,23 +112,6 @@ typedef enum {
     USB_DESC_CHECK_ERR_ALT_SETTING = -20,
     USB_DESC_CHECK_ERR_EP_COMPANION = -21,
 } usb_desc_check_err_t;
-
-struct usb_desc_check_iface {
-    uint16_t off;
-    uint8_t  cls;
-    uint8_t  sub;
-    uint8_t  proto;
-    uint8_t  cdc_union;
-};
-
-struct usb_desc_check_iad {
-    uint16_t off;
-    uint8_t  first;
-    uint8_t  count;
-    uint8_t  func_cls;
-    uint8_t  func_sub;
-    uint8_t  func_proto;
-};
 
 static inline int32_t usb_desc_check_fail(int32_t err, uint32_t offset, uint32_t *err_offset)
 {
@@ -201,55 +132,43 @@ static inline uint8_t usb_desc_check_is_ss(uint8_t speed)
                       (speed == (uint8_t)USB_SPEED_SUPER_PLUS)) ? 1u : 0u);
 }
 
-static inline uint8_t usb_desc_check_is_ctrl(uint8_t cls, uint8_t sub, uint8_t proto)
+static inline int32_t usb_desc_check_group_err(const uint8_t *intf)
 {
-    if (cls == USB_CLASS_CDC) {
-        return 1u;
-    }
-    if ((cls == USB_CLASS_AUDIO) && (sub == AUDIO_SUBCLASS_AUDIOCONTROL)) {
-        return 1u;
-    }
-    if ((cls == USB_CLASS_VIDEO) && (sub == VIDEO_SUBCLASS_VIDEOCONTROL)) {
-        return 1u;
-    }
-    if ((cls == USB_CLASS_WIRELESS) && (sub == WIRELESS_SUBCLASS_RF) &&
-        (proto == WIRELESS_PROTOCOL_RNDIS)) {
-        return 1u;
-    }
-    return 0u;
-}
+    uint8_t cls = intf[IF_OFF_CLASS];
+    uint8_t sub = intf[IF_OFF_SUBCLASS];
+    uint8_t proto = intf[IF_OFF_PROTOCOL];
 
-static inline uint8_t usb_desc_check_is_data(uint8_t cls, uint8_t sub)
-{
-    if (cls == USB_CLASS_CDC_DATA) {
-        return 1u;
-    }
-    if (cls == USB_CLASS_AUDIO) {
-        if ((sub == AUDIO_SUBCLASS_AUDIOSTREAMING) || (sub == AUDIO_SUBCLASS_MIDISTREAMING)) {
-            return 1u;
-        }
-    }
-    if ((cls == USB_CLASS_VIDEO) && (sub == VIDEO_SUBCLASS_VIDEOSTREAMING)) {
-        return 1u;
-    }
-    return 0u;
-}
-
-static inline int32_t usb_desc_check_group_err(uint8_t func_cls)
-{
-    if (func_cls == USB_CLASS_CDC) {
-        return USB_DESC_CHECK_ERR_CDC;
-    }
-    if (func_cls == USB_CLASS_AUDIO) {
-        return USB_DESC_CHECK_ERR_AUDIO;
-    }
-    if (func_cls == USB_CLASS_VIDEO) {
-        return USB_DESC_CHECK_ERR_VIDEO;
-    }
-    if (func_cls == USB_CLASS_WIRELESS) {
+    /* Match all three RNDIS control interface variants in usbh_rndis.c. */
+    if (((cls == USB_DEVICE_CLASS_WIRELESS) && (sub == 0x01u) && (proto == 0x03u)) ||
+        ((cls == USB_DEVICE_CLASS_CDC) && (sub == 0x02u) && (proto == 0xffu)) ||
+        ((cls == USB_DEVICE_CLASS_MISC) && (sub == 0x04u) && (proto == 0x01u))) {
         return USB_DESC_CHECK_ERR_RNDIS;
     }
-    return USB_DESC_CHECK_ERR_IAD;
+    if ((cls == USB_DEVICE_CLASS_CDC) &&
+        ((sub == 0x02u) || (sub == 0x06u) || (sub == 0x0du))) { /* ACM, ECM, NCM */
+        return USB_DESC_CHECK_ERR_CDC;
+    }
+    if ((cls == USB_DEVICE_CLASS_AUDIO) && (sub == 0x01u)) {
+        return USB_DESC_CHECK_ERR_AUDIO;
+    }
+    if ((cls == USB_DEVICE_CLASS_VIDEO) && (sub == 0x01u)) {
+        return USB_DESC_CHECK_ERR_VIDEO;
+    }
+    return USB_DESC_CHECK_OK;
+}
+
+static inline uint8_t usb_desc_check_is_data(int32_t group, const uint8_t *intf)
+{
+    uint8_t cls = intf[IF_OFF_CLASS];
+    uint8_t sub = intf[IF_OFF_SUBCLASS];
+
+    if (group == USB_DESC_CHECK_ERR_AUDIO) {
+        return (cls == USB_DEVICE_CLASS_AUDIO) && (sub == 0x02u);
+    }
+    if (group == USB_DESC_CHECK_ERR_VIDEO) {
+        return (cls == USB_DEVICE_CLASS_VIDEO) && (sub == 0x02u);
+    }
+    return (cls == USB_DEVICE_CLASS_CDC_DATA) && (sub == 0u);
 }
 
 static inline int32_t usb_desc_check_ep_mps(uint8_t speed, uint8_t ep_type, uint16_t mps)
@@ -338,103 +257,9 @@ static inline int32_t usb_desc_check_ep_interval(uint8_t speed, uint8_t ep_type,
     return USB_DESC_CHECK_OK;
 }
 
-static inline uint8_t usb_desc_check_is_ctrl_of(uint8_t func_cls,
-                                                const struct usb_desc_check_iface *c)
-{
-    if (func_cls == USB_CLASS_CDC) {
-        return (uint8_t)((c->cls == USB_CLASS_CDC) ? 1u : 0u);
-    }
-    if (func_cls == USB_CLASS_AUDIO) {
-        return (uint8_t)(((c->cls == USB_CLASS_AUDIO) &&
-                          (c->sub == AUDIO_SUBCLASS_AUDIOCONTROL)) ? 1u : 0u);
-    }
-    if (func_cls == USB_CLASS_VIDEO) {
-        return (uint8_t)(((c->cls == USB_CLASS_VIDEO) &&
-                          (c->sub == VIDEO_SUBCLASS_VIDEOCONTROL)) ? 1u : 0u);
-    }
-    if (func_cls == USB_CLASS_WIRELESS) {
-        return (uint8_t)(((c->cls == USB_CLASS_WIRELESS) &&
-                          (c->sub == WIRELESS_SUBCLASS_RF) &&
-                          (c->proto == WIRELESS_PROTOCOL_RNDIS)) ? 1u : 0u);
-    }
-    return usb_desc_check_is_ctrl(c->cls, c->sub, c->proto);
-}
-
-static inline uint8_t usb_desc_check_is_data_of(uint8_t func_cls,
-                                                const struct usb_desc_check_iface *c)
-{
-    if (func_cls == USB_CLASS_CDC) {
-        return (uint8_t)((c->cls == USB_CLASS_CDC_DATA) ? 1u : 0u);
-    }
-    if (func_cls == USB_CLASS_AUDIO) {
-        return (uint8_t)(((c->cls == USB_CLASS_AUDIO) &&
-                          ((c->sub == AUDIO_SUBCLASS_AUDIOSTREAMING) ||
-                           (c->sub == AUDIO_SUBCLASS_MIDISTREAMING))) ? 1u : 0u);
-    }
-    if (func_cls == USB_CLASS_VIDEO) {
-        return (uint8_t)(((c->cls == USB_CLASS_VIDEO) &&
-                          (c->sub == VIDEO_SUBCLASS_VIDEOSTREAMING)) ? 1u : 0u);
-    }
-    if (func_cls == USB_CLASS_WIRELESS) {
-        return (uint8_t)((c->cls == USB_CLASS_CDC_DATA) ? 1u : 0u);
-    }
-    return usb_desc_check_is_data(c->cls, c->sub);
-}
-
-static inline int32_t usb_desc_check_iad_group(const struct usb_desc_check_iad *iad,
-                                               const struct usb_desc_check_iface *ifs)
-{
-    uint8_t j;
-    uint8_t end = (uint8_t)(iad->first + iad->count);
-
-    if ((iad->func_cls == USB_CLASS_WIRELESS) &&
-        (iad->func_proto != WIRELESS_PROTOCOL_RNDIS)) {
-        return USB_DESC_CHECK_OK;
-    }
-
-    if (usb_desc_check_is_ctrl_of(iad->func_cls, &ifs[iad->first]) == 0u) {
-        return usb_desc_check_group_err(iad->func_cls);
-    }
-
-    for (j = (uint8_t)(iad->first + 1u); j < end; j++) {
-        if (usb_desc_check_is_data_of(iad->func_cls, &ifs[j]) == 0u) {
-            return usb_desc_check_group_err(iad->func_cls);
-        }
-    }
-
-    return USB_DESC_CHECK_OK;
-}
-
-static inline uint8_t usb_desc_check_iad_covers(const struct usb_desc_check_iad *iads,
-                                                uint8_t iad_cnt,
-                                                const struct usb_desc_check_iface *ifs,
-                                                uint8_t num)
-{
-    uint8_t i;
-
-    for (i = 0u; i < iad_cnt; i++) {
-        if (iads[i].func_cls != ifs[num].cls) {
-            continue;
-        }
-        if ((ifs[num].cls == USB_CLASS_WIRELESS) &&
-            ((iads[i].func_sub != WIRELESS_SUBCLASS_RF) ||
-             (iads[i].func_proto != WIRELESS_PROTOCOL_RNDIS))) {
-            continue;
-        }
-        if ((num >= iads[i].first) &&
-            ((uint16_t)num < ((uint16_t)iads[i].first + (uint16_t)iads[i].count))) {
-            return 1u;
-        }
-    }
-    return 0u;
-}
-
 static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *buffer,
                                                  uint32_t len, uint32_t *err_offset)
 {
-    struct usb_desc_check_iface ifs[USB_DESC_CHECK_MAX_IFACE];
-    struct usb_desc_check_iad   iads[USB_DESC_CHECK_MAX_IAD];
-
     uint8_t  alt_next[USB_DESC_CHECK_MAX_IFACE];
     uint8_t  ep_mask[32];
     uint8_t  ep_owner[32];
@@ -445,7 +270,9 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
     uint8_t  if_num     = 0u;
     uint8_t  if_seen    = 0u;
     uint8_t  if_cnt     = 0u;
-    uint8_t  iad_cnt    = 0u;
+    int32_t  group      = USB_DESC_CHECK_OK;
+    uint8_t  ctrl_num   = 0u;
+    uint8_t  data_count = 0u;
     uint8_t  in_iface   = 0u;
     uint8_t  need_comp  = 0u;
     uint32_t cur_if_off = 0u;
@@ -488,11 +315,6 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
 
     for (i = 0u; i < USB_DESC_CHECK_MAX_IFACE; i++) {
         alt_next[i]  = 0u;
-        ifs[i].off   = 0u;
-        ifs[i].cls   = 0u;
-        ifs[i].sub   = 0u;
-        ifs[i].proto = 0u;
-        ifs[i].cdc_union = 0u;
     }
     for (i = 0u; i < 32u; i++) {
         ep_mask[i]  = 0u;
@@ -564,11 +386,21 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
             }
             alt_next[n]++;
 
-            if (alt == 0u) {
-                ifs[n].off   = (uint16_t)off;
-                ifs[n].cls   = buffer[off + IF_OFF_CLASS];
-                ifs[n].sub   = buffer[off + IF_OFF_SUBCLASS];
-                ifs[n].proto = buffer[off + IF_OFF_PROTOCOL];
+            if ((group != USB_DESC_CHECK_OK) && (n != ctrl_num) && (data_count == 0u)) {
+                return usb_desc_check_fail(group, cur_if_off, err_offset);
+            }
+            if ((group != USB_DESC_CHECK_OK) && (n > ctrl_num) && (n <= (ctrl_num + data_count))) {
+                if (usb_desc_check_is_data(group, &buffer[off]) == 0u) {
+                    return usb_desc_check_fail(group, off, err_offset);
+                }
+            } else if (alt == 0u) {
+                group = usb_desc_check_group_err(&buffer[off]);
+                ctrl_num = n;
+                data_count = 0u;
+                /* UAC2 and later do not carry baInterfaceNr in the AC header. */
+                if ((group == USB_DESC_CHECK_ERR_AUDIO) && (buffer[off + IF_OFF_PROTOCOL] >= 0x20u)) {
+                    data_count = 1u;
+                }
             }
 
             in_iface    = 1u;
@@ -643,37 +475,41 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                 return usb_desc_check_fail(USB_DESC_CHECK_ERR_EP_COMPANION, off, err_offset);
             }
             need_comp = 0u;
-        } else if (type == USB_DESCRIPTOR_TYPE_INTERFACE_ASSOCIATION) {
-            if (bl != USB_DESC_CHECK_IAD_LEN) {
-                return usb_desc_check_fail(USB_DESC_CHECK_ERR_IAD, off, err_offset);
-            }
-            if (iad_cnt >= USB_DESC_CHECK_MAX_IAD) {
-                return usb_desc_check_fail(USB_DESC_CHECK_ERR_IAD, off, err_offset);
-            }
-            iads[iad_cnt].off      = (uint16_t)off;
-            iads[iad_cnt].first    = buffer[off + 2u];
-            iads[iad_cnt].count    = buffer[off + 3u];
-            iads[iad_cnt].func_cls   = buffer[off + 4u];
-            iads[iad_cnt].func_sub   = buffer[off + 5u];
-            iads[iad_cnt].func_proto = buffer[off + 6u];
-            iad_cnt++;
         } else if ((type == USB_CS_DESCRIPTOR_TYPE_INTERFACE) ||
                    (type == USB_CS_DESCRIPTOR_TYPE_ENDPOINT)) {
             if (bl <= 3u) {
                 return usb_desc_check_fail(USB_DESC_CHECK_ERR_DESC_LEN, off, err_offset);
             }
-            if ((type == USB_CS_DESCRIPTOR_TYPE_INTERFACE) && (in_iface != 0u) &&
-                (alt_next[if_num] == 1u) && (ifs[if_num].cls == USB_CLASS_CDC) &&
-                (buffer[off + 2u] == USB_DESC_CHECK_CDC_UNION)) {
-                if (buffer[off + 3u] != if_num) {
-                    return usb_desc_check_fail(USB_DESC_CHECK_ERR_CDC, off, err_offset);
-                }
-                for (j = 4u; j < bl; j++) {
-                    if ((buffer[off + j] >= num_iface) || (buffer[off + j] == if_num)) {
-                        return usb_desc_check_fail(USB_DESC_CHECK_ERR_CDC, off, err_offset);
+            if ((type == USB_CS_DESCRIPTOR_TYPE_INTERFACE) && (group != USB_DESC_CHECK_OK) &&
+                (if_num == ctrl_num) && (alt_next[if_num] == 1u)) {
+                uint8_t subtype = buffer[off + 2u];
+
+                if ((group == USB_DESC_CHECK_ERR_CDC) || (group == USB_DESC_CHECK_ERR_RNDIS)) {
+                    if (subtype == USB_DESC_CHECK_CDC_UNION) {
+                        if ((data_count != 0u) || (bl != 5u) || (buffer[off + 3u] != ctrl_num) ||
+                            (buffer[off + 4u] != (ctrl_num + 1u))) {
+                            return usb_desc_check_fail(group, off, err_offset);
+                        }
+                        data_count = 1u;
+                    }
+                } else if ((subtype == 0x01u) && ((group == USB_DESC_CHECK_ERR_VIDEO) ||
+                           (buffer[cur_if_off + IF_OFF_PROTOCOL] < 0x20u))) {
+                    /* bInCollection precedes baInterfaceNr in AC and VC headers. */
+                    uint8_t first = (group == USB_DESC_CHECK_ERR_AUDIO) ? 8u : 12u;
+
+                    if ((data_count != 0u) || (bl <= first) || (buffer[off + first - 1u] != (bl - first))) {
+                        return usb_desc_check_fail(group, off, err_offset);
+                    }
+                    data_count = bl - first;
+                    for (j = 0u; j < data_count; j++) {
+                        if (buffer[off + first + j] != (ctrl_num + 1u + j)) {
+                            return usb_desc_check_fail(group, off, err_offset);
+                        }
                     }
                 }
-                ifs[if_num].cdc_union = 1u;
+                if ((ctrl_num + data_count) >= num_iface) {
+                    return usb_desc_check_fail(group, off, err_offset);
+                }
             }
         } else {
         }
@@ -696,44 +532,8 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
         return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, 0u, err_offset);
     }
 
-    for (i = 0u; i < iad_cnt; i++) {
-        if (iads[i].count < 2u) {
-            return usb_desc_check_fail(USB_DESC_CHECK_ERR_IAD, iads[i].off, err_offset);
-        }
-        if (((uint16_t)iads[i].first + (uint16_t)iads[i].count) > (uint16_t)num_iface) {
-            return usb_desc_check_fail(USB_DESC_CHECK_ERR_IAD, iads[i].off, err_offset);
-        }
-        if (ifs[iads[i].first].off <= iads[i].off) {
-            return usb_desc_check_fail(USB_DESC_CHECK_ERR_IAD, iads[i].off, err_offset);
-        }
-        for (j = 0u; j < i; j++) {
-            uint16_t a0 = iads[j].first;
-            uint16_t a1 = (uint16_t)(a0 + iads[j].count);
-            uint16_t b0 = iads[i].first;
-            uint16_t b1 = (uint16_t)(b0 + iads[i].count);
-
-            if ((b0 < a1) && (a0 < b1)) {
-                return usb_desc_check_fail(USB_DESC_CHECK_ERR_IAD, iads[i].off, err_offset);
-            }
-        }
-
-        rc = usb_desc_check_iad_group(&iads[i], ifs);
-        if (rc != USB_DESC_CHECK_OK) {
-            return usb_desc_check_fail(rc, iads[i].off, err_offset);
-        }
-    }
-
-    for (i = 0u; i < num_iface; i++) {
-        if (usb_desc_check_is_ctrl(ifs[i].cls, ifs[i].sub, ifs[i].proto) == 0u) {
-            continue;
-        }
-        if ((ifs[i].cls == USB_CLASS_CDC) && (ifs[i].cdc_union != 0u)) {
-            continue;
-        }
-        if (usb_desc_check_iad_covers(iads, iad_cnt, ifs, i) == 0u) {
-            return usb_desc_check_fail(usb_desc_check_group_err(ifs[i].cls),
-                                       ifs[i].off, err_offset);
-        }
+    if ((group != USB_DESC_CHECK_OK) && ((data_count == 0u) || ((ctrl_num + data_count) >= num_iface))) {
+        return usb_desc_check_fail(group, cur_if_off, err_offset);
     }
 
     return USB_DESC_CHECK_OK;
