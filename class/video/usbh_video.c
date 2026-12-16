@@ -27,7 +27,71 @@
 
 USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_video_buf[USB_ALIGN_UP(128, CONFIG_USB_ALIGN_SIZE)];
 
-static const char *format_type[] = { "uncompressed", "mjpeg" };
+#define VIDEO_FOURCC_GUID(a, b, c, d)                                                      \
+    {                                                                                      \
+        a, b, c, d, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 \
+    }
+
+static const struct {
+    const char *name;
+    uint8_t guid[16];
+} video_formats[] = {
+    [USBH_VIDEO_FORMAT_YUY2] = { "YUY2", { VIDEO_GUID_YUY2 } },
+    [USBH_VIDEO_FORMAT_MJPEG] = { "MJPEG", VIDEO_FOURCC_GUID('M', 'J', 'P', 'G') },
+    [USBH_VIDEO_FORMAT_NV12] = { "NV12", { VIDEO_GUID_NV12 } },
+    [USBH_VIDEO_FORMAT_NV21] = { "NV21", { VIDEO_GUID_NV21 } },
+    [USBH_VIDEO_FORMAT_M420] = { "M420", { VIDEO_GUID_M420 } },
+    [USBH_VIDEO_FORMAT_I420] = { "I420", { VIDEO_GUID_I420 } },
+    [USBH_VIDEO_FORMAT_UYVY] = { "UYVY", VIDEO_FOURCC_GUID('U', 'Y', 'V', 'Y') },
+    [USBH_VIDEO_FORMAT_H264] = { "H264", { VIDEO_GUID_H264 } },
+    [USBH_VIDEO_FORMAT_H265] = { "H265", VIDEO_FOURCC_GUID('H', '2', '6', '5') },
+    [USBH_VIDEO_FORMAT_VP8] = { "VP8", VIDEO_FOURCC_GUID('V', 'P', '8', '0') },
+    [USBH_VIDEO_FORMAT_YV12] = { "YV12", VIDEO_FOURCC_GUID('Y', 'V', '1', '2') },
+    [USBH_VIDEO_FORMAT_Y8] = { "Y8", VIDEO_FOURCC_GUID('Y', '8', '0', '0') },
+    [USBH_VIDEO_FORMAT_Y16] = { "Y16", VIDEO_FOURCC_GUID('Y', '1', '6', ' ') },
+    [USBH_VIDEO_FORMAT_RGB565] = { "RGB565", VIDEO_FOURCC_GUID('R', 'G', 'B', 'P') },
+    [USBH_VIDEO_FORMAT_BGR24] = { "BGR24", { 0x7d, 0xeb, 0x36, 0xe4, 0x4f, 0x52, 0xce, 0x11, 0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70 } },
+    [USBH_VIDEO_FORMAT_BGR32] = { "BGR32", { 0x7e, 0xeb, 0x36, 0xe4, 0x4f, 0x52, 0xce, 0x11, 0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70 } },
+    [USBH_VIDEO_FORMAT_Z16] = { "Z16", VIDEO_FOURCC_GUID('Z', '1', '6', ' ') },
+    [USBH_VIDEO_FORMAT_BGGR8] = { "BGGR8", VIDEO_FOURCC_GUID('B', 'Y', '8', ' ') },
+    [USBH_VIDEO_FORMAT_GBRG8] = { "GBRG8", VIDEO_FOURCC_GUID('G', 'B', 'R', 'G') },
+    [USBH_VIDEO_FORMAT_GRBG8] = { "GRBG8", VIDEO_FOURCC_GUID('G', 'R', 'B', 'G') },
+    [USBH_VIDEO_FORMAT_RGGB8] = { "RGGB8", VIDEO_FOURCC_GUID('R', 'G', 'G', 'B') },
+    [USBH_VIDEO_FORMAT_BGGR16] = { "BGGR16", VIDEO_FOURCC_GUID('B', 'G', '1', '6') },
+    [USBH_VIDEO_FORMAT_GBRG16] = { "GBRG16", VIDEO_FOURCC_GUID('G', 'B', '1', '6') },
+    [USBH_VIDEO_FORMAT_GRBG16] = { "GRBG16", VIDEO_FOURCC_GUID('G', 'R', '1', '6') },
+    [USBH_VIDEO_FORMAT_RGGB16] = { "RGGB16", VIDEO_FOURCC_GUID('R', 'G', '1', '6') },
+    [USBH_VIDEO_FORMAT_VP9] = { "VP9", VIDEO_FOURCC_GUID('V', 'P', '9', '0') },
+};
+
+static uint8_t usbh_video_format_by_guid(const uint8_t *guid)
+{
+    static const uint8_t hevc[] = VIDEO_FOURCC_GUID('H', 'E', 'V', 'C');
+    static const uint8_t y8[] = VIDEO_FOURCC_GUID('Y', '8', ' ', ' ');
+
+    for (size_t i = 0; i < ARRAY_SIZE(video_formats); i++) {
+        if (memcmp(guid, video_formats[i].guid, 16) == 0) {
+            return i;
+        }
+    }
+    if (memcmp(guid, hevc, 16) == 0) {
+        return USBH_VIDEO_FORMAT_H265;
+    }
+    if (memcmp(guid, y8, 16) == 0) {
+        return USBH_VIDEO_FORMAT_Y8;
+    }
+    return USBH_VIDEO_FORMAT_UNKNOWN;
+}
+
+static uint32_t usbh_video_fps_x10(uint32_t interval)
+{
+    return interval ? 100000000U / interval : 0;
+}
+
+static const char *usbh_video_format_name(uint8_t type)
+{
+    return type < ARRAY_SIZE(video_formats) ? video_formats[type].name : "UNKNOWN";
+}
 
 static struct usbh_video g_video_class[CONFIG_USBHOST_MAX_VIDEO_CLASS];
 static uint32_t g_devinuse = 0;
@@ -71,7 +135,6 @@ int usbh_video_get(struct usbh_video *video_class, uint8_t request, uint8_t intf
         return -USB_ERR_INVAL;
     }
 
-
     setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
     setup.bRequest = request;
     setup.wValue = cs << 8;
@@ -111,7 +174,6 @@ int usbh_video_set(struct usbh_video *video_class, uint8_t request, uint8_t intf
         return -USB_ERR_INVAL;
     }
 
-
     setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
     setup.bRequest = request;
     setup.wValue = cs << 8;
@@ -127,7 +189,7 @@ int usbh_video_set(struct usbh_video *video_class, uint8_t request, uint8_t intf
 
 int usbh_videostreaming_get_cur_probe(struct usbh_video *video_class)
 {
-    return usbh_video_get(video_class, VIDEO_REQUEST_GET_CUR, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, (uint8_t *)&video_class->probe, 26);
+    return usbh_video_get(video_class, VIDEO_REQUEST_GET_CUR, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, video_class->probe_data, video_class->control_size);
 }
 
 int usbh_videostreaming_set_cur_probe(struct usbh_video *video_class, uint8_t formatindex, uint8_t frameindex, uint32_t dwFrameInterval)
@@ -136,15 +198,15 @@ int usbh_videostreaming_set_cur_probe(struct usbh_video *video_class, uint8_t fo
     video_class->probe.bFrameIndex = frameindex;
     video_class->probe.dwMaxPayloadTransferSize = 0;
     video_class->probe.dwFrameInterval = dwFrameInterval;
-    return usbh_video_set(video_class, VIDEO_REQUEST_SET_CUR, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, (uint8_t *)&video_class->probe, 26);
+    return usbh_video_set(video_class, VIDEO_REQUEST_SET_CUR, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, video_class->probe_data, video_class->control_size);
 }
 
 int usbh_videostreaming_set_cur_commit(struct usbh_video *video_class, uint8_t formatindex, uint8_t frameindex)
 {
-    memcpy(&video_class->commit, &video_class->probe, sizeof(struct video_probe_and_commit_controls));
+    memcpy(video_class->commit_data, video_class->probe_data, video_class->control_size);
     video_class->commit.bFormatIndex = formatindex;
     video_class->commit.bFrameIndex = frameindex;
-    return usbh_video_set(video_class, VIDEO_REQUEST_SET_CUR, video_class->data_intf, 0x00, VIDEO_VS_COMMIT_CONTROL, (uint8_t *)&video_class->commit, 26);
+    return usbh_video_set(video_class, VIDEO_REQUEST_SET_CUR, video_class->data_intf, 0x00, VIDEO_VS_COMMIT_CONTROL, video_class->commit_data, video_class->control_size);
 }
 
 int usbh_video_open(struct usbh_video *video_class,
@@ -166,18 +228,20 @@ int usbh_video_open(struct usbh_video *video_class,
         return -USB_ERR_INVAL;
     }
 
-    if (video_class->is_opened) {
-        return 0;
-    }
-
     for (uint8_t i = 0; i < video_class->num_of_formats; i++) {
-        if (format_type == video_class->format[i].format_type) {
+        const struct usbh_video_format *format = &video_class->format[i];
+        if (format->format_type == USBH_VIDEO_FORMAT_UNKNOWN) {
+            continue;
+        }
+        if (format_type == format->format_type ||
+            (format_type == USBH_VIDEO_FORMAT_UNCOMPRESSED && format->format_subtype == VIDEO_VS_FORMAT_UNCOMPRESSED_DESCRIPTOR_SUBTYPE)) {
             formatidx = i + 1;
-            for (uint8_t j = 0; j < video_class->format[i].num_of_frames; j++) {
-                if ((wWidth == video_class->format[i].frame[j].wWidth) &&
-                    (wHeight == video_class->format[i].frame[j].wHeight)) {
+            for (uint8_t j = 0; j < format->num_of_frames; j++) {
+                if ((wWidth == format->frame[j].wWidth) &&
+                    (wHeight == format->frame[j].wHeight)) {
+                    format_type = format->format_type;
                     frameidx = j + 1;
-                    dwDefaultFrameInterval = video_class->format[i].frame[j].dwDefaultFrameInterval;
+                    dwDefaultFrameInterval = format->frame[j].dwDefaultFrameInterval;
                     found = true;
                     goto dev_found;
                 }
@@ -188,6 +252,10 @@ int usbh_video_open(struct usbh_video *video_class,
 dev_found:
     if (found == false) {
         return -USB_ERR_NODEV;
+    }
+
+    if (video_class->is_opened) {
+        return video_class->commit.bFormatIndex == formatidx && video_class->commit.bFrameIndex == frameidx ? 0 : -USB_ERR_BUSY;
     }
 
     if (altsetting > (video_class->num_of_intf_altsettings - 1)) {
@@ -205,7 +273,17 @@ dev_found:
      *
     */
     step = 0;
+    video_class->control_size = video_class->bcdVDC >= 0x0150 ? 48 : (video_class->bcdVDC >= 0x0110 ? 34 : 26);
     ret = usbh_videostreaming_get_cur_probe(video_class);
+    if (ret < 0 && video_class->control_size == 48) {
+        video_class->control_size = 34;
+        ret = usbh_videostreaming_get_cur_probe(video_class);
+    }
+    if (ret < 0 && video_class->control_size == 34) {
+        /* Some cameras only implement the original 26-byte controls. */
+        video_class->control_size = 26;
+        ret = usbh_videostreaming_get_cur_probe(video_class);
+    }
     if (ret < 0) {
         goto errout;
     }
@@ -223,13 +301,13 @@ dev_found:
     }
 
     step = 3;
-    ret = usbh_video_get(video_class, VIDEO_REQUEST_GET_MAX, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, NULL, 26);
+    ret = usbh_video_get(video_class, VIDEO_REQUEST_GET_MAX, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, NULL, video_class->control_size);
     if (ret < 0) {
         goto errout;
     }
 
     step = 4;
-    ret = usbh_video_get(video_class, VIDEO_REQUEST_GET_MIN, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, NULL, 26);
+    ret = usbh_video_get(video_class, VIDEO_REQUEST_GET_MIN, video_class->data_intf, 0x00, VIDEO_VS_PROBE_CONTROL, NULL, video_class->control_size);
     if (ret < 0) {
         goto errout;
     }
@@ -244,6 +322,10 @@ dev_found:
     ret = usbh_videostreaming_get_cur_probe(video_class);
     if (ret < 0) {
         goto errout;
+    }
+
+    if (video_class->probe.bFormatIndex != formatidx || video_class->probe.bFrameIndex != frameidx) {
+        return -USB_ERR_NOTSUPP;
     }
 
     step = 7;
@@ -277,7 +359,12 @@ dev_found:
         USBH_EP_INIT(video_class->bulkin, ep);
     }
 
-    USB_LOG_INFO("Open video and select formatidx:%u, frameidx:%u, altsetting:%u\r\n", formatidx, frameidx, altsetting);
+    uint32_t fps = usbh_video_fps_x10(video_class->commit.dwFrameInterval);
+    USB_LOG_INFO("Open %s %ux%u (%u.%u fps), Altsetting %u\r\n",
+                 usbh_video_format_name(format_type), wWidth, wHeight, fps / 10, fps % 10, altsetting);
+    USB_LOG_INFO("dwMaxVideoFrameSize %u\r\n", video_class->commit.dwMaxVideoFrameSize);
+    USB_LOG_INFO("dwMaxPayloadTransferSize %u\r\n", video_class->commit.dwMaxPayloadTransferSize);
+
     video_class->is_opened = true;
     video_class->current_format = format_type;
     return ret;
@@ -324,58 +411,125 @@ int usbh_video_close(struct usbh_video *video_class)
 
 void usbh_video_list_info(struct usbh_video *video_class)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    video_class->is_bulk = video_class->num_of_intf_altsettings == 1;
 
-    USB_LOG_INFO("============= Video device information ===================\r\n");
-    USB_LOG_RAW("bcdVDC:%04x\r\n", video_class->bcdVDC);
-    USB_LOG_RAW("Num of altsettings:%u (%s mode)\r\n", video_class->num_of_intf_altsettings, video_class->num_of_intf_altsettings == 1 ? "bulk" : "iso");
+    struct usbh_hubport *hport = video_class->hport;
+    const char *product = hport->iProduct;
+    uint8_t name[128];
 
-    video_class->is_bulk = video_class->num_of_intf_altsettings == 1 ? true : false;
-
-    if (video_class->is_bulk) {
-        ep_desc = &video_class->hport->config.intf[video_class->data_intf].altsetting[0].ep[0].ep_desc;
-        USB_LOG_RAW("Ep=%02x Attr=%02u Mps=%d Interval=%02u Mult=%02u\r\n",
-                    ep_desc->bEndpointAddress,
-                    ep_desc->bmAttributes,
-                    USB_GET_MAXPACKETSIZE(ep_desc->wMaxPacketSize),
-                    ep_desc->bInterval,
-                    USB_GET_MULT(ep_desc->wMaxPacketSize));
-    } else {
-        for (uint8_t i = 0; i < video_class->num_of_intf_altsettings; i++) {
-            if (i == 0) {
-                USB_LOG_RAW("Ingore altsetting 0\r\n");
-                continue;
-            }
-            ep_desc = &video_class->hport->config.intf[video_class->data_intf].altsetting[i].ep[0].ep_desc;
-
-            USB_LOG_RAW("Altsetting:%u, Ep=%02x Attr=%02u Mps=%d Interval=%02u Mult=%02u\r\n",
-                        i,
-                        ep_desc->bEndpointAddress,
-                        ep_desc->bmAttributes,
-                        USB_GET_MAXPACKETSIZE(ep_desc->wMaxPacketSize),
-                        ep_desc->bInterval,
-                        USB_GET_MULT(ep_desc->wMaxPacketSize));
-        }
+    if (!product && hport->device_desc.iProduct &&
+        usbh_get_string_desc(hport, hport->device_desc.iProduct, name, sizeof(name)) == 0) {
+        product = (const char *)name;
     }
 
-    USB_LOG_RAW("bNumFormats:%u\r\n", video_class->num_of_formats);
+    USB_LOG_INFO("Found UVC %x.%02x device: %s (%04x:%04x)\r\n",
+                 video_class->bcdVDC >> 8, video_class->bcdVDC & 0xff, product ? product : "<unnamed>",
+                 hport->device_desc.idVendor, hport->device_desc.idProduct);
+    USB_LOG_INFO("Streaming interface %u, %s, %u altsetting%s\r\n", video_class->data_intf,
+                 video_class->is_bulk ? "Bulk" : "ISO", video_class->num_of_intf_altsettings, video_class->is_bulk ? "" : "s");
+
+    for (uint8_t i = video_class->is_bulk ? 0 : 1; i < video_class->num_of_intf_altsettings; i++) {
+        const struct usbh_endpoint *ep = &hport->config.intf[video_class->data_intf].altsetting[i].ep[0];
+        USB_LOG_INFO("Altsetting %u, EP 0x%02x, MPS %u, Mult %u, Interval %u\r\n",
+                     i, ep->ep_desc.bEndpointAddress, usbh_endpoint_max_packet(ep),
+                     USB_GET_MULT(ep->ep_desc.wMaxPacketSize) + 1, ep->ep_desc.bInterval);
+    }
+
     for (uint8_t i = 0; i < video_class->num_of_formats; i++) {
-        USB_LOG_RAW("  FormatIndex:%u\r\n", i + 1);
-        USB_LOG_RAW("  FormatType:%s\r\n", format_type[video_class->format[i].format_type]);
-        USB_LOG_RAW("  bNumFrames:%u\r\n", video_class->format[i].num_of_frames);
-        USB_LOG_RAW("  Resolution:\r\n");
-        for (uint8_t j = 0; j < video_class->format[i].num_of_frames; j++) {
-            USB_LOG_RAW("      FrameIndex:%u\r\n", j + 1);
-            USB_LOG_RAW("      wWidth: %d, wHeight: %d, fps: %d\r\n",
-                        video_class->format[i].frame[j].wWidth,
-                        video_class->format[i].frame[j].wHeight,
-                        (video_class->format[i].frame[j].dwDefaultFrameInterval ?
-                             10000000U / video_class->format[i].frame[j].dwDefaultFrameInterval :
-                             0U));
+        const struct usbh_video_format *format = &video_class->format[i];
+        if (format->format_type == USBH_VIDEO_FORMAT_UNKNOWN) {
+            continue;
+        }
+        USB_LOG_INFO("Found format %s\r\n", usbh_video_format_name(format->format_type));
+        for (uint8_t j = 0; j < format->num_of_frames; j++) {
+            const struct usbh_video_resolution *frame = &format->frame[j];
+            uint32_t fps = usbh_video_fps_x10(frame->dwDefaultFrameInterval);
+            USB_LOG_INFO("  - %ux%u (%u.%u fps)\r\n", frame->wWidth, frame->wHeight, fps / 10, fps % 10);
         }
     }
+}
 
-    USB_LOG_INFO("============= Video device information ===================\r\n");
+/* Offsets differ between the UVC frame descriptor layouts. */
+struct video_vs_layout {
+    uint8_t format_subtype;
+    uint8_t frame_subtype;
+    uint8_t type;
+    uint8_t format_size;
+    uint8_t interval_offset;
+};
+
+static const struct video_vs_layout video_layouts[] = {
+    { VIDEO_VS_FORMAT_UNCOMPRESSED_DESCRIPTOR_SUBTYPE, VIDEO_VS_FRAME_UNCOMPRESSED_DESCRIPTOR_SUBTYPE, USBH_VIDEO_FORMAT_UNKNOWN, 27, 21 },
+    { VIDEO_VS_FORMAT_MJPEG_DESCRIPTOR_SUBTYPE, VIDEO_VS_FRAME_MJPEG_DESCRIPTOR_SUBTYPE, USBH_VIDEO_FORMAT_MJPEG, 11, 21 },
+    { VIDEO_VS_FORMAT_FRAME_BASED_DESCRIPTOR_SUBTYPE, VIDEO_VS_FRAME_FRAME_BASED_DESCRIPTOR_SUBTYPE, USBH_VIDEO_FORMAT_UNKNOWN, 28, 17 },
+};
+
+static int usbh_video_parse_vs(struct usbh_video *video_class, const uint8_t *p, struct usbh_video_format **current)
+{
+    uint8_t subtype = p[DESC_bDescriptorSubType];
+    struct usbh_video_format *format = *current;
+
+    if (subtype == VIDEO_VS_INPUT_HEADER_DESCRIPTOR_SUBTYPE) {
+        if (p[DESC_bLength] < 4 || !p[DESC_bNumFormats] || p[DESC_bNumFormats] > CONFIG_USBHOST_VIDEO_MAX_FORMATS) {
+            return -USB_ERR_INVAL;
+        }
+        video_class->num_of_formats = p[DESC_bNumFormats];
+        for (uint8_t i = 0; i < video_class->num_of_formats; i++) {
+            video_class->format[i].format_type = USBH_VIDEO_FORMAT_UNKNOWN;
+        }
+        *current = NULL;
+        return 0;
+    }
+
+    for (size_t i = 0; i < ARRAY_SIZE(video_layouts); i++) {
+        const struct video_vs_layout *layout = &video_layouts[i];
+
+        if (subtype == layout->format_subtype) {
+            if (p[DESC_bLength] < layout->format_size || !p[DESC_bFormatIndex] ||
+                p[DESC_bFormatIndex] > video_class->num_of_formats || !p[DESC_bNumFrameDescriptors] ||
+                p[DESC_bNumFrameDescriptors] > CONFIG_USBHOST_VIDEO_MAX_FRAMES) {
+                return -USB_ERR_INVAL;
+            }
+
+            format = &video_class->format[p[DESC_bFormatIndex] - 1];
+            format->format_subtype = subtype;
+            format->format_type = layout->type;
+            format->num_of_frames = p[DESC_bNumFrameDescriptors];
+            if (subtype == VIDEO_VS_FORMAT_UNCOMPRESSED_DESCRIPTOR_SUBTYPE ||
+                subtype == VIDEO_VS_FORMAT_FRAME_BASED_DESCRIPTOR_SUBTYPE) {
+                format->format_type = usbh_video_format_by_guid(p + 5);
+                format->bits_per_pixel = p[21];
+                format->variable_size = subtype == VIDEO_VS_FORMAT_FRAME_BASED_DESCRIPTOR_SUBTYPE && p[27];
+                /* Some frame-based encoders leave bVariableSize cleared. */
+                if (usbh_video_format_is_compressed(format->format_type)) {
+                    format->variable_size = true;
+                }
+                if (format->format_type == USBH_VIDEO_FORMAT_UNKNOWN) {
+                    USB_LOG_WRN("Unknown format, GUID prefix %02x%02x%02x%02x\r\n",
+                                p[5], p[6], p[7], p[8]);
+                }
+            } else {
+                format->variable_size = true;
+            }
+            *current = format;
+            return 0;
+        }
+
+        if (format && format->format_subtype == layout->format_subtype && subtype == layout->frame_subtype) {
+            if (p[DESC_bLength] < VIDEO_SIZEOF_VS_FRAME_UNCOMPRESSED_DESC(0) || !p[DESC_bFrameIndex] || p[DESC_bFrameIndex] > format->num_of_frames) {
+                return -USB_ERR_INVAL;
+            }
+            struct usbh_video_resolution *frame = &format->frame[p[DESC_bFrameIndex] - 1];
+            frame->wWidth = GET_LE16(p + 5);
+            frame->wHeight = GET_LE16(p + 7);
+            frame->dwDefaultFrameInterval = GET_LE32(p + layout->interval_offset);
+            if (!frame->dwDefaultFrameInterval) {
+                return -USB_ERR_INVAL;
+            }
+            return 0;
+        }
+    }
+    return 0;
 }
 
 static int usbh_video_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
@@ -383,9 +537,7 @@ static int usbh_video_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
     int ret;
     uint8_t cur_iface = 0xff;
     // uint8_t cur_alt_setting = 0xff;
-    uint8_t frame_index = 0xff;
-    uint8_t format_index = 0xff;
-    uint8_t num_of_frames = 0xff;
+    struct usbh_video_format *format = NULL;
     uint32_t desc_len = 0;
     uint8_t *p;
 
@@ -439,85 +591,9 @@ static int usbh_video_ctrl_connect(struct usbh_hubport *hport, uint8_t intf)
                             break;
                     }
                 } else if (cur_iface == video_class->data_intf) {
-                    switch (p[DESC_bDescriptorSubType]) {
-                        case VIDEO_VS_INPUT_HEADER_DESCRIPTOR_SUBTYPE:
-                            if (p[DESC_bLength] < 4 || p[DESC_bNumFormats] == 0 ||
-                                p[DESC_bNumFormats] > CONFIG_USBHOST_VIDEO_MAX_FORMATS) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-                            video_class->num_of_formats = p[DESC_bNumFormats];
-                            break;
-                        case VIDEO_VS_FORMAT_UNCOMPRESSED_DESCRIPTOR_SUBTYPE:
-                            if (p[DESC_bLength] < 5) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-                            format_index = p[DESC_bFormatIndex];
-                            num_of_frames = p[DESC_bNumFrameDescriptors];
-                            if (format_index == 0 || format_index > CONFIG_USBHOST_VIDEO_MAX_FORMATS ||
-                                num_of_frames == 0 || num_of_frames > CONFIG_USBHOST_VIDEO_MAX_FRAMES) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-
-                            video_class->format[format_index - 1].num_of_frames = num_of_frames;
-                            video_class->format[format_index - 1].format_type = USBH_VIDEO_FORMAT_UNCOMPRESSED;
-                            break;
-                        case VIDEO_VS_FORMAT_MJPEG_DESCRIPTOR_SUBTYPE:
-                            if (p[DESC_bLength] < 5) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-                            format_index = p[DESC_bFormatIndex];
-                            num_of_frames = p[DESC_bNumFrameDescriptors];
-                            if (format_index == 0 || format_index > CONFIG_USBHOST_VIDEO_MAX_FORMATS ||
-                                num_of_frames == 0 || num_of_frames > CONFIG_USBHOST_VIDEO_MAX_FRAMES) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-
-                            video_class->format[format_index - 1].num_of_frames = num_of_frames;
-                            video_class->format[format_index - 1].format_type = USBH_VIDEO_FORMAT_MJPEG;
-                            break;
-                        case VIDEO_VS_FRAME_UNCOMPRESSED_DESCRIPTOR_SUBTYPE:
-                            if (p[DESC_bLength] < sizeof(struct video_cs_if_vs_frame_uncompressed_descriptor)) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-                            frame_index = p[DESC_bFrameIndex];
-                            if (format_index == 0 || format_index > CONFIG_USBHOST_VIDEO_MAX_FORMATS ||
-                                frame_index == 0 || frame_index > CONFIG_USBHOST_VIDEO_MAX_FRAMES ||
-                                frame_index > video_class->format[format_index - 1].num_of_frames ||
-                                ((struct video_cs_if_vs_frame_uncompressed_descriptor *)p)->dwDefaultFrameInterval == 0) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-
-                            video_class->format[format_index - 1].frame[frame_index - 1].wWidth = ((struct video_cs_if_vs_frame_uncompressed_descriptor *)p)->wWidth;
-                            video_class->format[format_index - 1].frame[frame_index - 1].wHeight = ((struct video_cs_if_vs_frame_uncompressed_descriptor *)p)->wHeight;
-                            video_class->format[format_index - 1].frame[frame_index - 1].dwDefaultFrameInterval = ((struct video_cs_if_vs_frame_uncompressed_descriptor *)p)->dwDefaultFrameInterval;
-                            break;
-                        case VIDEO_VS_FRAME_MJPEG_DESCRIPTOR_SUBTYPE:
-                            if (p[DESC_bLength] < sizeof(struct video_cs_if_vs_frame_mjpeg_descriptor)) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-                            frame_index = p[DESC_bFrameIndex];
-                            if (format_index == 0 || format_index > CONFIG_USBHOST_VIDEO_MAX_FORMATS ||
-                                frame_index == 0 || frame_index > CONFIG_USBHOST_VIDEO_MAX_FRAMES ||
-                                frame_index > video_class->format[format_index - 1].num_of_frames ||
-                                ((struct video_cs_if_vs_frame_mjpeg_descriptor *)p)->dwDefaultFrameInterval == 0) {
-                                ret = -USB_ERR_INVAL;
-                                goto errout;
-                            }
-
-                            video_class->format[format_index - 1].frame[frame_index - 1].wWidth = ((struct video_cs_if_vs_frame_mjpeg_descriptor *)p)->wWidth;
-                            video_class->format[format_index - 1].frame[frame_index - 1].wHeight = ((struct video_cs_if_vs_frame_mjpeg_descriptor *)p)->wHeight;
-                            video_class->format[format_index - 1].frame[frame_index - 1].dwDefaultFrameInterval = ((struct video_cs_if_vs_frame_mjpeg_descriptor *)p)->dwDefaultFrameInterval;
-                            break;
-                        default:
-                            break;
+                    ret = usbh_video_parse_vs(video_class, p, &format);
+                    if (ret < 0) {
+                        goto errout;
                     }
                 }
 

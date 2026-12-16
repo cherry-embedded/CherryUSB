@@ -108,15 +108,21 @@ static void usbh_video_frame_thread(void *argument)
 static int cmd_uvc_start(int argc, char **argv)
 {
     int ret;
+    char *end;
+    long type;
 
-    if (argc != 2 || (strcmp(argv[1], "0") && strcmp(argv[1], "1"))) {
-        printf("usbh_uvc_start 0 (YUYV) or 1 (MJPEG)\r\n");
+    if (argc != 2) {
+        printf("usbh_uvc_start <FormatType id> (0:YUY2, 1:MJPEG, 2:NV12, 7:H264)\r\n");
+        return -USB_ERR_INVAL;
+    }
+    type = strtol(argv[1], &end, 10);
+    if (end == argv[1] || *end || type < 0 || type >= USBH_VIDEO_FORMAT_UNKNOWN) {
         return -USB_ERR_INVAL;
     }
     if (video_started) {
         return -USB_ERR_BUSY;
     }
-    ret = usbh_video_stream_start(640, 480, argv[1][0] - '0');
+    ret = usbh_video_stream_start(640, 480, (uint8_t)type);
     if (ret < 0) {
         usbh_video_stream_stop();
         return ret;

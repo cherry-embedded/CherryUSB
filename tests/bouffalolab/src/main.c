@@ -158,7 +158,7 @@ int usbh_uvc_start(int argc, char **argv)
 
     if (argc < 2) {
         USB_LOG_ERR("please input correct command: usbh_uvc_start type\r\n");
-        USB_LOG_ERR("type 0:yuyv, type 1:mjpeg\r\n");
+        USB_LOG_ERR("Video format (0:YUY2, 1:MJPEG, 2:NV12, 7:H264)\r\n");
         return -1;
     }
 

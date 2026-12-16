@@ -118,7 +118,7 @@ extern volatile uint32_t g_uvc_fps;
 
 void usbh_video_run(struct usbh_video *video_class)
 {
-    usbh_video_stream_start(640, 480, USBH_VIDEO_FORMAT_UNCOMPRESSED);
+    usbh_video_stream_start(640, 480, USBH_VIDEO_FORMAT_YUY2);
     lcdc_turn_on_display(LCD);
 }
 
