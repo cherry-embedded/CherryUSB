@@ -41,6 +41,7 @@ struct usbd_tx_rx_msg {
     uint8_t ep_interval;
     uint8_t ep_maxburst;
     uint8_t ep_maxstream;
+    uint16_t ep_bytes_per_interval;
     uint32_t nbytes;
     usbd_endpoint_callback cb;
 };
@@ -74,7 +75,6 @@ USB_NOCACHE_RAM_SECTION struct usbd_core_priv {
     bool u2_enable;
     bool is_suspend;
     uint8_t speed;
-    uint16_t isoch_delay;
 #ifdef CONFIG_USBDEV_TEST_MODE
     bool test_req;
 #endif
@@ -184,33 +184,22 @@ static bool usbd_set_endpoint_extra(uint8_t busid, const struct usb_endpoint_des
                 ep_comp->bmAttributes,
                 ep_comp->wBytesPerInterval);
 
-    uint16_t wBytesPerInterval = 0;
-
-    (void)wBytesPerInterval;
-
     if (ep->bEndpointAddress & 0x80) {
         g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxburst = ep_comp->bMaxBurst + 1;
+        g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_bytes_per_interval = 0;
 
         switch (USB_GET_ENDPOINT_TYPE(ep->bmAttributes)) {
             case USB_ENDPOINT_TYPE_BULK:
-                g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxstream = 2 << (ep_comp->bmAttributes & 0x1f);
+                g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxstream = 1 << (ep_comp->bmAttributes & 0x1f);
                 break;
             case USB_ENDPOINT_TYPE_INTERRUPT:
                 g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxstream = 0;
-
-                wBytesPerInterval = g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxburst * USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
-                USB_ASSERT_MSG(wBytesPerInterval == ep_comp->wBytesPerInterval, "wBytesPerInterval mismatch");
+                g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_bytes_per_interval = ep_comp->wBytesPerInterval;
                 break;
 
             case USB_ENDPOINT_TYPE_ISOCHRONOUS:
                 g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxstream = 0;
-
-                USB_ASSERT_MSG((USB_GET_MULT(ep->wMaxPacketSize) == (ep_comp->bmAttributes & 0x03)), "mult mismatch");
-                wBytesPerInterval = g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_maxburst *
-                                    (USB_GET_MULT(ep->wMaxPacketSize) + 1) *
-                                    USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
-
-                USB_ASSERT_MSG(wBytesPerInterval == ep_comp->wBytesPerInterval, "wBytesPerInterval mismatch");
+                g_usbd_core[busid].tx_msg[ep->bEndpointAddress & 0x7f].ep_bytes_per_interval = ep_comp->wBytesPerInterval;
                 break;
 
             default:
@@ -218,6 +207,7 @@ static bool usbd_set_endpoint_extra(uint8_t busid, const struct usb_endpoint_des
         }
     } else {
         g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_maxburst = ep_comp->bMaxBurst + 1;
+        g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_bytes_per_interval = 0;
 
         switch (USB_GET_ENDPOINT_TYPE(ep->bmAttributes)) {
             case USB_ENDPOINT_TYPE_BULK:
@@ -225,20 +215,12 @@ static bool usbd_set_endpoint_extra(uint8_t busid, const struct usb_endpoint_des
                 break;
             case USB_ENDPOINT_TYPE_INTERRUPT:
                 g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_maxstream = 0;
-
-                wBytesPerInterval = g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_maxburst * USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
-                USB_ASSERT_MSG(wBytesPerInterval == ep_comp->wBytesPerInterval, "wBytesPerInterval mismatch");
+                g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_bytes_per_interval = ep_comp->wBytesPerInterval;
                 break;
 
             case USB_ENDPOINT_TYPE_ISOCHRONOUS:
                 g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_maxstream = 0;
-
-                USB_ASSERT_MSG((USB_GET_MULT(ep->wMaxPacketSize) == (ep_comp->bmAttributes & 0x03)), "mult mismatch");
-                wBytesPerInterval = g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_maxburst *
-                                    (USB_GET_MULT(ep->wMaxPacketSize) + 1) *
-                                    USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
-
-                USB_ASSERT_MSG(wBytesPerInterval == ep_comp->wBytesPerInterval, "wBytesPerInterval mismatch");
+                g_usbd_core[busid].rx_msg[ep->bEndpointAddress & 0x7f].ep_bytes_per_interval = ep_comp->wBytesPerInterval;
                 break;
 
             default:
@@ -702,7 +684,6 @@ static bool usbd_std_device_req_handler(uint8_t busid, struct usb_setup_packet *
             *len = 0;
             break;
         case USB_REQUEST_SET_ISOCH_DLY:
-            g_usbd_core[busid].isoch_delay = value;
             *len = 0;
             break;
 
@@ -1444,6 +1425,7 @@ int usbd_get_ep_info(uint8_t busid, uint8_t ep, struct usbd_endpoint_info *ep_in
         ep_info->ep_interval = g_usbd_core[busid].tx_msg[ep & 0x7f].ep_interval;
         ep_info->ep_maxburst = g_usbd_core[busid].tx_msg[ep & 0x7f].ep_maxburst;
         ep_info->ep_maxstream = g_usbd_core[busid].tx_msg[ep & 0x7f].ep_maxstream;
+        ep_info->ep_bytes_per_interval = g_usbd_core[busid].tx_msg[ep & 0x7f].ep_bytes_per_interval;
     } else {
         ep_info->ep_type = g_usbd_core[busid].rx_msg[ep & 0x7f].ep_type;
         ep_info->ep_mult = g_usbd_core[busid].rx_msg[ep & 0x7f].ep_mult;
@@ -1451,6 +1433,7 @@ int usbd_get_ep_info(uint8_t busid, uint8_t ep, struct usbd_endpoint_info *ep_in
         ep_info->ep_interval = g_usbd_core[busid].rx_msg[ep & 0x7f].ep_interval;
         ep_info->ep_maxburst = g_usbd_core[busid].rx_msg[ep & 0x7f].ep_maxburst;
         ep_info->ep_maxstream = g_usbd_core[busid].rx_msg[ep & 0x7f].ep_maxstream;
+        ep_info->ep_bytes_per_interval = g_usbd_core[busid].rx_msg[ep & 0x7f].ep_bytes_per_interval;
     }
     return 0;
 }

@@ -71,6 +71,7 @@ struct usbd_endpoint_info {
     uint8_t ep_interval;
     uint8_t ep_maxburst;
     uint8_t ep_maxstream;
+    uint16_t ep_bytes_per_interval;
 };
 
 struct usbd_endpoint {
