@@ -432,7 +432,7 @@ void usbh_video_list_info(struct usbh_video *video_class)
         const struct usbh_endpoint *ep = &hport->config.intf[video_class->data_intf].altsetting[i].ep[0];
         USB_LOG_INFO("Altsetting %u, EP 0x%02x, MPS %u, Mult %u, Interval %u\r\n",
                      i, ep->ep_desc.bEndpointAddress, usbh_endpoint_max_packet(ep),
-                     USB_GET_MULT(ep->ep_desc.wMaxPacketSize) + 1, ep->ep_desc.bInterval);
+                     (unsigned int)USB_GET_MULT(ep->ep_desc.wMaxPacketSize), ep->ep_desc.bInterval);
     }
 
     for (uint8_t i = 0; i < video_class->num_of_formats; i++) {

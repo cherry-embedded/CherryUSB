@@ -987,8 +987,8 @@ struct usbd_interface *usbd_msc_init_intf(uint8_t busid, struct usbd_interface *
     for (uint8_t i = 0u; i <= g_usbd_msc[busid].max_lun; i++) {
         usbd_msc_get_cap(busid, i, &g_usbd_msc[busid].scsi_blk_nbr[i], &g_usbd_msc[busid].scsi_blk_size[i]);
 
-        USB_ASSERT_MSG(((CONFIG_USBDEV_MSC_MAX_BUFSIZE % g_usbd_msc[busid].scsi_blk_size[i]) == 0 &&
-                        (g_usbd_msc[busid].scsi_blk_size[i] != 0)),
+        USB_ASSERT_MSG((g_usbd_msc[busid].scsi_blk_size[i] != 0) &&
+                           ((CONFIG_USBDEV_MSC_MAX_BUFSIZE % g_usbd_msc[busid].scsi_blk_size[i]) == 0),
                        "Block size must be multiple of max buffer size");
     }
 

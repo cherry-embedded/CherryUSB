@@ -48,6 +48,10 @@ static inline void usb_slist_add_tail(usb_slist_t *l, usb_slist_t *n)
 {
     usb_slist_t *tmp = l;
 
+    if(tmp == NULL) {
+        return;
+    }
+
     while (tmp->next) {
         tmp = tmp->next;
     }

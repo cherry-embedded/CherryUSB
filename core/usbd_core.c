@@ -1081,6 +1081,10 @@ static bool usbd_setup_request_handler(uint8_t busid, struct usb_setup_packet *s
 
 static void usbd_class_event_notify_handler(uint8_t busid, uint8_t event, void *arg)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     for (uint8_t i = 0; i < g_usbd_core[busid].intf_offset; i++) {
         struct usbd_interface *intf = g_usbd_core[busid].intf[i];
 
@@ -1099,28 +1103,48 @@ static void usbd_class_event_notify_handler(uint8_t busid, uint8_t event, void *
 
 void usbd_event_sof_handler(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     g_usbd_core[busid].event_handler(busid, USBD_EVENT_SOF);
 }
 
 void usbd_event_connect_handler(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     g_usbd_core[busid].event_handler(busid, USBD_EVENT_CONNECTED);
 }
 
 void usbd_event_disconnect_handler(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     g_usbd_core[busid].configuration = 0;
     g_usbd_core[busid].event_handler(busid, USBD_EVENT_DISCONNECTED);
 }
 
 void usbd_event_resume_handler(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     g_usbd_core[busid].is_suspend = false;
     g_usbd_core[busid].event_handler(busid, USBD_EVENT_RESUME);
 }
 
 void usbd_event_suspend_handler(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     if (g_usbd_core[busid].device_address > 0) {
         g_usbd_core[busid].is_suspend = true;
         g_usbd_core[busid].event_handler(busid, USBD_EVENT_SUSPEND);
@@ -1130,6 +1154,10 @@ void usbd_event_suspend_handler(uint8_t busid)
 void usbd_event_reset_handler(uint8_t busid)
 {
     struct usb_endpoint_descriptor ep0;
+
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
 
     usbd_set_address(busid, 0);
     g_usbd_core[busid].device_address = 0;
@@ -1240,6 +1268,10 @@ static void __usbd_event_ep0_setup_complete_handler(uint8_t busid, struct usb_se
 
 void usbd_event_ep0_setup_complete_handler(uint8_t busid, uint8_t *psetup)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     struct usb_setup_packet *setup = &g_usbd_core[busid].setup;
 
     memcpy(setup, psetup, 8);
@@ -1345,6 +1377,10 @@ static void usbd_event_ep0_out_complete_handler(uint8_t busid, uint8_t ep, uint3
 
 void usbd_event_ep_in_complete_handler(uint8_t busid, uint8_t ep, uint32_t nbytes)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     if (g_usbd_core[busid].tx_msg[ep & 0x7f].cb) {
         g_usbd_core[busid].tx_msg[ep & 0x7f].cb(busid, ep, nbytes);
     }
@@ -1352,6 +1388,10 @@ void usbd_event_ep_in_complete_handler(uint8_t busid, uint8_t ep, uint32_t nbyte
 
 void usbd_event_ep_out_complete_handler(uint8_t busid, uint8_t ep, uint32_t nbytes)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     if (g_usbd_core[busid].rx_msg[ep & 0x7f].cb) {
         g_usbd_core[busid].rx_msg[ep & 0x7f].cb(busid, ep, nbytes);
     }
@@ -1359,6 +1399,10 @@ void usbd_event_ep_out_complete_handler(uint8_t busid, uint8_t ep, uint32_t nbyt
 
 void usbd_desc_register(uint8_t busid, const struct usb_descriptor *desc)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     memset(&g_usbd_core[busid], 0, sizeof(struct usbd_core_priv));
 
     g_usbd_core[busid].descriptors = desc;
@@ -1381,6 +1425,10 @@ void usbd_add_interface(uint8_t busid, struct usbd_interface *intf)
 
 void usbd_add_endpoint(uint8_t busid, struct usbd_endpoint *ep)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return;
+    }
+
     if (ep->ep_addr & 0x80) {
         g_usbd_core[busid].tx_msg[ep->ep_addr & 0x7f].ep = ep->ep_addr;
         g_usbd_core[busid].tx_msg[ep->ep_addr & 0x7f].cb = ep->ep_cb;
@@ -1392,11 +1440,19 @@ void usbd_add_endpoint(uint8_t busid, struct usbd_endpoint *ep)
 
 uint8_t usbd_get_device_speed(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return 0;
+    }
+
     return g_usbd_core[busid].speed;
 }
 
 uint16_t usbd_get_ep_mps(uint8_t busid, uint8_t ep)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return 0;
+    }
+
     if (ep & 0x80) {
         return g_usbd_core[busid].tx_msg[ep & 0x7f].ep_mps;
     } else {
@@ -1406,6 +1462,10 @@ uint16_t usbd_get_ep_mps(uint8_t busid, uint8_t ep)
 
 uint8_t usbd_get_ep_mult(uint8_t busid, uint8_t ep)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return 0;
+    }
+
     if (ep & 0x80) {
         return g_usbd_core[busid].tx_msg[ep & 0x7f].ep_mult;
     } else {
@@ -1415,6 +1475,10 @@ uint8_t usbd_get_ep_mult(uint8_t busid, uint8_t ep)
 
 int usbd_get_ep_info(uint8_t busid, uint8_t ep, struct usbd_endpoint_info *ep_info)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return -1;
+    }
+
     if (g_usbd_core[busid].configuration == 0)
         return -1;
 
@@ -1440,16 +1504,28 @@ int usbd_get_ep_info(uint8_t busid, uint8_t ep, struct usbd_endpoint_info *ep_in
 
 bool usb_device_is_configured(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return false;
+    }
+
     return g_usbd_core[busid].configuration;
 }
 
 bool usb_device_is_suspend(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return false;
+    }
+
     return g_usbd_core[busid].is_suspend;
 }
 
 int usbd_send_remote_wakeup(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return -1;
+    }
+
     if (g_usbd_core[busid].remote_wakeup_support && g_usbd_core[busid].remote_wakeup_enabled && g_usbd_core[busid].is_suspend) {
         return usbd_set_remote_wakeup(busid);
     } else {
@@ -1468,6 +1544,10 @@ int usbd_send_remote_wakeup(uint8_t busid)
 
 uint8_t usbd_get_ep0_next_state(uint8_t busid)
 {
+    if (busid >= CONFIG_USBDEV_MAX_BUS) {
+        return 0;
+    }
+
     return g_usbd_core[busid].ep0_next_state;
 }
 

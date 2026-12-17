@@ -192,7 +192,7 @@ static int audio_class_interface_request_handler(uint8_t busid, struct usb_setup
                                     return -1;
                                 }
 
-                                memcpy(&volume_hex_curr, *data, 2);
+                                volume_hex_curr = (int16_t)GET_LE16(*data);
                                 volume_db_curr = volume_align_to_res(volume_hex_curr, volume_hex_res);
                                 volume_db_curr = MIN(MAX(volume_db_curr, volume_db_min), volume_db_max);
                                 USB_LOG_DBG("Set ep:0x%02x ch:%d vol_hex:0x%04x, vol_db:%.2f dB\r\n", ep, ch, volume_hex_curr, volume_db_curr);
@@ -234,7 +234,7 @@ static int audio_class_interface_request_handler(uint8_t busid, struct usb_setup
                                         return -1;
                                     }
 
-                                    memcpy(&volume_hex_curr, *data, 2);
+                                    volume_hex_curr = (int16_t)GET_LE16(*data);
                                     volume_db_curr = volume_align_to_res(volume_hex_curr, volume_hex_res);
                                     volume_db_curr = MIN(MAX(volume_db_curr, volume_db_min), volume_db_max);
                                     USB_LOG_DBG("Set ep:0x%02x ch:%d vol_hex:0x%04x, vol_db:%d dB\r\n", ep, ch, volume_hex_curr, volume_db_curr);

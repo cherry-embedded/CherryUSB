@@ -20,7 +20,7 @@
 #define EXTHUB_FIRST_INDEX 2
 
 USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_hub_buf[CONFIG_USBHOST_MAX_BUS][USB_ALIGN_UP(32, CONFIG_USB_ALIGN_SIZE)];
-USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_hub_intbuf[CONFIG_USBHOST_MAX_BUS][CONFIG_USBHOST_MAX_EXTHUBS + 1][USB_ALIGN_UP(1, CONFIG_USB_ALIGN_SIZE)];
+USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_hub_intbuf[CONFIG_USBHOST_MAX_BUS][CONFIG_USBHOST_MAX_EXTHUBS + 1][USB_ALIGN_UP(2, CONFIG_USB_ALIGN_SIZE)];
 
 extern int usbh_enumerate(struct usbh_hubport *hport);
 extern void usbh_hubport_release(struct usbh_hubport *hport);
@@ -406,7 +406,7 @@ static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
         goto errout;
     }
 
-    if (ep->ep_desc.bEndpointAddress & 0x80) {
+    if (ep->ep_desc.bEndpointAddress & 0x80 && ep->ep_desc.wMaxPacketSize <= 2) {
         USBH_EP_INIT(hub->intin, ep);
     } else {
         ret = -1;
@@ -426,7 +426,7 @@ static int usbh_hub_connect(struct usbh_hubport *hport, uint8_t intf)
 
     for (uint8_t port = 0; port < hub->nports; port++) {
         ret = usbh_hub_get_portstatus(hub, port + 1, &port_status);
-        USB_LOG_DBG("port %u, status:0x%03x, change:0x%02x\r\n", port + 1, port_status.wPortStatus, port_status.wPortChange);
+        USB_LOG_DBG("port %d, status:0x%03x, change:0x%02x\r\n", port + 1, port_status.wPortStatus, port_status.wPortChange);
         if (ret < 0) {
             goto errout;
         }
@@ -493,7 +493,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
     }
 
     flags = usb_osal_enter_critical_section();
-    memcpy(&portchange_index, hub->int_buffer, 2);
+    portchange_index = GET_LE16(hub->int_buffer);
     usb_osal_leave_critical_section(flags);
 
     for (uint8_t port = 0; port < hub->nports; port++) {
@@ -508,14 +508,14 @@ static void usbh_hub_events(struct usbh_hub *hub)
         /* Read hub port status */
         ret = usbh_hub_get_portstatus(hub, port + 1, &port_status);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to read port %u status, errorcode: %d\r\n", port + 1, ret);
+            USB_LOG_ERR("Failed to read port %d status, errorcode: %d\r\n", port + 1, ret);
             continue;
         }
 
         portstatus = port_status.wPortStatus;
         portchange = port_status.wPortChange;
 
-        USB_LOG_DBG("port %u, status:0x%03x, change:0x%02x\r\n", port + 1, portstatus, portchange);
+        USB_LOG_DBG("port %d, status:0x%03x, change:0x%02x\r\n", port + 1, portstatus, portchange);
 
         /* First, clear all change bits */
         mask = 1;
@@ -524,7 +524,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
             if (portchange & mask) {
                 ret = usbh_hub_clear_feature(hub, port + 1, feat);
                 if (ret < 0) {
-                    USB_LOG_ERR("Failed to clear port %u, change mask:%04x, errorcode:%d\r\n", port + 1, mask, ret);
+                    USB_LOG_ERR("Failed to clear port %d, change mask:%04x, errorcode:%d\r\n", port + 1, mask, ret);
                     break;
                 }
                 portchange &= (~mask);
@@ -543,14 +543,14 @@ static void usbh_hub_events(struct usbh_hub *hub)
                 /* Read hub port status */
                 ret = usbh_hub_get_portstatus(hub, port + 1, &port_status);
                 if (ret < 0) {
-                    USB_LOG_ERR("Failed to read port %u status, errorcode: %d\r\n", port + 1, ret);
+                    USB_LOG_ERR("Failed to read port %d status, errorcode: %d\r\n", port + 1, ret);
                     continue;
                 }
 
                 portstatus = port_status.wPortStatus;
                 portchange = port_status.wPortChange;
 
-                USB_LOG_DBG("Port %u, status:0x%03x, change:0x%02x\r\n", port + 1, portstatus, portchange);
+                USB_LOG_DBG("Port %d, status:0x%03x, change:0x%02x\r\n", port + 1, portstatus, portchange);
 
                 if (!(portchange & HUB_PORT_STATUS_C_CONNECTION) &&
                     ((portstatus & HUB_PORT_STATUS_CONNECTION) == connection)) {
@@ -572,7 +572,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
 
             /** check if debounce ok */
             if (debouncestable < HUB_DEBOUNCE_STABLE) {
-                USB_LOG_ERR("Failed to debounce port %u\r\n", port + 1);
+                USB_LOG_ERR("Failed to debounce port %d\r\n", port + 1);
                 break;
             }
 
@@ -582,7 +582,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
 
                 ret = usbh_hub_set_feature(hub, port + 1, HUB_PORT_FEATURE_RESET);
                 if (ret < 0) {
-                    USB_LOG_ERR("Failed to reset port %u, errorcode: %d\r\n", port + 1, ret);
+                    USB_LOG_ERR("Failed to reset port %d, errorcode: %d\r\n", port + 1, ret);
                     continue;
                 }
 
@@ -590,20 +590,20 @@ static void usbh_hub_events(struct usbh_hub *hub)
                 /* Read hub port status */
                 ret = usbh_hub_get_portstatus(hub, port + 1, &port_status);
                 if (ret < 0) {
-                    USB_LOG_ERR("Failed to read port %u status, errorcode: %d\r\n", port + 1, ret);
+                    USB_LOG_ERR("Failed to read port %d status, errorcode: %d\r\n", port + 1, ret);
                     continue;
                 }
 
                 portstatus = port_status.wPortStatus;
                 portchange = port_status.wPortChange;
 
-                USB_LOG_DBG("Port %u, status:0x%03x, change:0x%02x\r\n", port + 1, portstatus, portchange);
+                USB_LOG_DBG("Port %d, status:0x%03x, change:0x%02x\r\n", port + 1, portstatus, portchange);
 
                 if (!(portstatus & HUB_PORT_STATUS_RESET) && (portstatus & HUB_PORT_STATUS_ENABLE)) {
                     if (portchange & HUB_PORT_STATUS_C_RESET) {
                         ret = usbh_hub_clear_feature(hub, port + 1, HUB_PORT_FEATURE_C_RESET);
                         if (ret < 0) {
-                            USB_LOG_ERR("Failed to clear port %u reset change, errorcode: %d\r\n", port + 1, ret);
+                            USB_LOG_ERR("Failed to clear port %d reset change, errorcode: %d\r\n", port + 1, ret);
                             continue;
                         }
                     }
@@ -623,7 +623,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
                     } else if (portstatus & HUB_PORT_STATUS_POWER_SS) {
                         speed = USB_SPEED_SUPER;
                     } else {
-                        USB_LOG_WRN("Port %u does not enable power\r\n", port + 1);
+                        USB_LOG_WRN("Port %d does not enable power\r\n", port + 1);
                         continue;
                     }
 
@@ -641,14 +641,14 @@ static void usbh_hub_events(struct usbh_hub *hub)
                     child->mutex = usb_osal_mutex_create();
                     USB_ASSERT(child->mutex != NULL);
 
-                    USB_LOG_INFO("New %s device on Bus %u, Hub %u, Port %u connected\r\n", speed_table[speed], hub->bus->busid, hub->index, port + 1);
+                    USB_LOG_INFO("New %s device on Bus %u, Hub %u, Port %d connected\r\n", speed_table[speed], hub->bus->busid, hub->index, port + 1);
 
                     if (usbh_enumerate(child) < 0) {
-                        USB_LOG_ERR("Port %u enumerate fail\r\n", child->port);
+                        USB_LOG_ERR("Port %d enumerate fail\r\n", child->port);
                     }
                 } else {
                     /** some USB 3.0 ip may failed to enable USB 2.0 port for USB 3.0 device */
-                    USB_LOG_WRN("Failed to enable port %u\r\n", port + 1);
+                    USB_LOG_WRN("Failed to enable port %d\r\n", port + 1);
 
                     continue;
                 }

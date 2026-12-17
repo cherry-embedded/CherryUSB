@@ -84,16 +84,16 @@ enum usbh_event_type {
 
 #define USBH_GET_URB_INTERVAL(interval, speed) (speed < USB_SPEED_HIGH ? (interval * 1000) : ((1 << (interval - 1)) * 125))
 
-#define USBH_EP_INIT(ep, endpoint)                                           \
-    do {                                                                     \
-        (ep) = (endpoint);                                                   \
-        usb_dlist_init(&(ep)->urb_list);                                     \
-        USB_LOG_INFO("Ep=%02x Attr=%02u Mps=%d Interval=%02u Mult=%02u\r\n", \
-                     (ep)->ep_desc.bEndpointAddress,                         \
-                     (ep)->ep_desc.bmAttributes,                             \
-                     USB_GET_MAXPACKETSIZE((ep)->ep_desc.wMaxPacketSize),    \
-                     (ep)->ep_desc.bInterval,                                \
-                     USB_GET_MULT((ep)->ep_desc.wMaxPacketSize));            \
+#define USBH_EP_INIT(ep, endpoint)                                                      \
+    do {                                                                                \
+        (ep) = (endpoint);                                                              \
+        usb_dlist_init(&(ep)->urb_list);                                                \
+        USB_LOG_INFO("Ep=%02x Attr=%02u Mps=%u Interval=%02u Mult=%02u\r\n",            \
+                     (unsigned int)(ep)->ep_desc.bEndpointAddress,                      \
+                     (unsigned int)(ep)->ep_desc.bmAttributes,                          \
+                     (unsigned int)USB_GET_MAXPACKETSIZE((ep)->ep_desc.wMaxPacketSize), \
+                     (unsigned int)(ep)->ep_desc.bInterval,                             \
+                     (unsigned int)USB_GET_MULT((ep)->ep_desc.wMaxPacketSize));         \
     } while (0)
 
 typedef void (*usbh_event_handler_t)(uint8_t busid, uint8_t hub_index, uint8_t hub_port, uint8_t intf, uint8_t event);
