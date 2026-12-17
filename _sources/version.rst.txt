@@ -243,12 +243,13 @@ v1.7.0
 - host: only release hport in disconnect
 - host: **更新 hid 报告解析，增加 mouse，keyboard 解析**
 - host: **class xxx_connect 失败时直接释放资源，不等到断开处理**
+- host: host uvc 支持多种 format
 - port: **renesas 从机支持**
 - port: **esp32s31，esp32h4 支持**
 - port: **N32H49X和N32H7XX USBHS 支持**
 - port: **N32H4x (N32H47x_48x / N32H49x) FSDEV 支持**
 - port: **删除旧版本 wch 驱动，重构 usbfs，usbhs 主从驱动支持**
-- port: **wch usb3.0 主从支持**
+- port: **wch usb3.0 从机支持**
 - port: **dwc2 device desc dma 模式支持**
 - port: 统一 cache 处理到 usbh_submit_urb
 - port: 将部分 glue 文件放到厂家文件夹中
@@ -271,5 +272,5 @@ v1.7.0
 - **video 宏中的 frame interval 改成只支持一个**
 - 新增 AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL/AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL 宏
 - 更新 usb 测速工具
-- CI 功能新增 wch，sifli，phytium 支持
+- CI 功能新增 wch，sifli，phytium 支持，cppcheck  新增 misra-2012 检查
 - osal 的部分修复
