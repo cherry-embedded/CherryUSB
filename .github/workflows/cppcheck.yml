@@ -3,22 +3,58 @@ name: Cppcheck action
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
     name: cppcheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v2
-      - name: cppcheck
-        shell: bash
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
         run: |
-          set -o pipefail
-          sudo apt install cppcheck
-          cppcheck --enable=warning,portability,performance --language=c --platform=unix32 --std=c99 --quiet --force . -i third_party/ -i class/template -i port/template/ -i tests/ --include=tests/hpmicro/inc/usb_config.h 2>&1 | tee cppcheck.log
-      - name: Upload cppcheck log
-        if: always()
+          sudo apt-get update
+          sudo apt-get install -y cppcheck cmake ninja-build wget python3 python3-yaml
+
+      - name: Download hpm_sdk
+        run: |
+          cd ~
+          git clone --depth 1 https://github.com/hpmicro/hpm_sdk.git
+
+      - name: Download RISC-V toolchain
+        run: |
+          cd ~
+          wget -q https://github.com/hpmicro/riscv-gnu-toolchain/releases/download/2023.10.18/rv32imac_zicsr_zifencei_multilib_b_ext-linux.tar.gz
+          tar -xzf rv32imac_zicsr_zifencei_multilib_b_ext-linux.tar.gz
+
+      - name: Generate HPM compile database
+        run: |
+          cd tests/hpmicro
+          export HPM_SDK_BASE=~/hpm_sdk
+          export GNURISCV_TOOLCHAIN_PATH=~/rv32imac_zicsr_zifencei_multilib_b_ext-linux
+          export HPM_SDK_TOOLCHAIN_VARIANT=
+          cmake -S . -B build -GNinja \
+            -DBOARD=hpm6800evk \
+            -DHPM_BUILD_TYPE=flash_sdram_xip \
+            -DCMAKE_BUILD_TYPE=debug \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Run Cppcheck and MISRA C:2012
+        run: |
+          python3 tools/cppcheck/misra.py \
+            --compile-commands tests/hpmicro/build/compile_commands.json \
+            --rules tools/cppcheck/rule.json \
+            --dirs class core common \
+            --output tests/hpmicro/build/misra-report.md
+
+      - name: Upload combined log and both reports
         uses: actions/upload-artifact@v4
         with:
           name: cppcheck-log
-          path: cppcheck.log
+          if-no-files-found: error
+          path: |
+            tests/hpmicro/build/cppcheck.log
+            tests/hpmicro/build/cppcheck-report.md
+            tests/hpmicro/build/misra-report.md

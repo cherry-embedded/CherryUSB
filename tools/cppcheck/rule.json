@@ -1,0 +1,1111 @@
+{
+    "source": "MISRA C:2012 Guideline Headlines for CPPcheck v1.00 (2024-04-17), Copyright (C)2023 The MISRA Consortium Limited (\"MISRA\"), all rights reserved. English headlines and categories from rules.txt(https://gitlab.com/MISRA/MISRA-C/MISRA-C-2012/tools)",
+    "rules": [
+        {
+            "rule": "1.1",
+            "en": "The program shall contain no violations of the standard C syntax and constraints, and shall not exceed the implementation’s translation limits",
+            "zh": "检查 C 语法、约束及编译器的翻译限额",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "1.2",
+            "en": "Language extensions should not be used",
+            "zh": "避免使用编译器特有的语言扩展",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "1.3",
+            "en": "There shall be no occurrence of undefined or critical unspecified behaviour",
+            "zh": "检查未定义行为和可能造成严重后果的未指定行为",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "1.4",
+            "en": "Emergent language features shall not be used",
+            "zh": "禁用尚未纳入本版规则支持范围的新语言特性",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "2.1",
+            "en": "A project shall not contain unreachable code",
+            "zh": "检查无法执行到的代码",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "2.2",
+            "en": "There shall be no dead code",
+            "zh": "检查删除后不影响程序行为的无效操作",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "2.3",
+            "en": "A project should not contain unused type declarations",
+            "zh": "检查未使用的类型声明",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "2.4",
+            "en": "A project should not contain unused tag declarations",
+            "zh": "检查未使用的结构体、联合体或枚举标签",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "2.5",
+            "en": "A project should not contain unused macro definitions",
+            "zh": "检查未使用的宏定义",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "2.6",
+            "en": "A function should not contain unused label declarations",
+            "zh": "检查函数中未被引用的跳转标签",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "2.7",
+            "en": "There shall be no unused parameters in function",
+            "zh": "检查未使用的函数形参",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "3.1",
+            "en": "The character sequences /* and // shall not be used within a comment",
+            "zh": "检查注释内部是否再次出现 `/*` 或 `//`",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "3.2",
+            "en": "Line-splicing shall not be used in // comments",
+            "zh": "禁止在单行注释末尾用反斜杠续行",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "4.1",
+            "en": "Octal and hexadecimal escape sequences shall be terminated",
+            "zh": "检查八进制和十六进制转义序列是否明确结束",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "4.2",
+            "en": "Trigraphs should not be used",
+            "zh": "避免使用三字符序列（trigraph）",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "5.1",
+            "en": "External identifiers shall be distinct",
+            "zh": "检查外部标识符在有效字符范围内能否区分",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.2",
+            "en": "Identifiers declared in the same scope and name space shall be distinct",
+            "zh": "检查同一作用域和名字空间内的标识符能否区分",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.3",
+            "en": "An identifier declared in an inner scope shall not hide an identifier declared in an outer scope",
+            "zh": "检查内层声明是否遮蔽外层同名标识符",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.4",
+            "en": "Macro identifiers shall be distinct",
+            "zh": "检查宏标识符在有效字符范围内能否区分",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.5",
+            "en": "Identifiers shall be distinct from macro names",
+            "zh": "检查普通标识符是否与宏名冲突",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.6",
+            "en": "A typedef name shall be a unique identifier",
+            "zh": "检查 typedef 名称是否唯一",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.7",
+            "en": "A tag name shall be a unique identifier",
+            "zh": "检查结构体、联合体和枚举的标签名是否唯一",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.8",
+            "en": "Identifiers that define objects or functions with external linkage shall be unique",
+            "zh": "检查具有外部链接的对象和函数的定义名称是否唯一",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "5.9",
+            "en": "Identifiers that define objects or functions with internal linkage should be unique",
+            "zh": "检查具有内部链接的对象和函数的定义名称是否唯一",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "6.1",
+            "en": "Bit-fields shall only be declared with an appropriate type",
+            "zh": "检查位域的声明类型是否适合用作位域",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "6.2",
+            "en": "Single-bit named bit-fields shall not be of a signed type",
+            "zh": "禁止将具名的单比特位域声明为有符号类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "7.1",
+            "en": "Octal constants shall not be used",
+            "zh": "禁止使用八进制整数常量",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "7.2",
+            "en": "A “u” or “U” suffix shall be applied to all integer constants that are represented in an unsigned type",
+            "zh": "无符号整数常量须带 u 或 U 后缀",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "7.3",
+            "en": "The lowercase character “l” shall not be used in a literal suffix",
+            "zh": "字面量后缀禁止使用易与数字 1 混淆的小写 l",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "7.4",
+            "en": "A string literal shall not be assigned to an object unless the object’s type is “pointer to const-qualified char”",
+            "zh": "字符串字面量赋给指针时，指针须指向 const char",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.1",
+            "en": "Types shall be explicitly specified",
+            "zh": "声明时须显式写明类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.2",
+            "en": "Function types shall be in prototype form with named parameters",
+            "zh": "函数类型须使用原型形式，并写出形参名",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.3",
+            "en": "All declarations of an object or function shall use the same names and type qualifiers",
+            "zh": "检查同一对象或函数的各次声明中名称和类型限定符是否一致",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.4",
+            "en": "A compatible declaration shall be visible when an object or function with external linkage is defined",
+            "zh": "定义具有外部链接的对象或函数时，须已有可见且兼容的声明",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.5",
+            "en": "An external object or function shall be declared once in one and only one file",
+            "zh": "外部对象或函数的声明应集中在一个文件中且只写一次",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.6",
+            "en": "An identifier with external linkage shall have exactly one external definition",
+            "zh": "具有外部链接的标识符须恰有一个外部定义",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.7",
+            "en": "Functions and objects should not be defined with external linkage if they are referenced in only one translation unit",
+            "zh": "仅在一个翻译单元内引用的函数或对象应使用内部链接",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "8.8",
+            "en": "The static storage class specifier shall be used in all declarations of objects and functions that have internal linkage",
+            "zh": "具有内部链接的对象和函数的每次声明都须带 static",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.9",
+            "en": "An object should be defined at block scope if its identifier only appears in a single function",
+            "zh": "仅在一个函数中使用的对象应在块作用域内定义",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "8.10",
+            "en": "An inline function shall be declared with the static storage class",
+            "zh": "inline 函数须声明为 static",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.11",
+            "en": "When an array with external linkage is declared, its size should be explicitly specified",
+            "zh": "声明具有外部链接的数组时应显式指定长度",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "8.12",
+            "en": "Within an enumerator list, the value of an implicitly-specified enumeration constant shall be unique",
+            "zh": "检查隐式赋值的枚举常量是否与同一枚举中的其他值重复",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "8.13",
+            "en": "A pointer should point to a const-qualified type whenever possible",
+            "zh": "指针不用于修改所指对象时，所指类型应加 const",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "8.14",
+            "en": "The restrict type qualifier shall not be used",
+            "zh": "禁止使用 restrict 类型限定符",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "9.1",
+            "en": "The value of an object with automatic storage duration shall not be read before it has been set",
+            "zh": "检查自动存储期对象是否在赋值前被读取",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "9.2",
+            "en": "The initializer for an aggregate or union shall be enclosed in braces",
+            "zh": "检查数组、结构体和联合体是否按层次用花括号初始化",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "9.3",
+            "en": "Arrays shall not be partially initialized",
+            "zh": "检查数组是否仅初始化了部分元素",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "9.4",
+            "en": "An element of an object shall not be initialized more than once",
+            "zh": "检查同一元素或成员是否被重复初始化",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "9.5",
+            "en": "Where designated initializers are used to initialize an array object the size of the array shall be specified explicitly",
+            "zh": "使用指定下标初始化数组时须显式写明数组长度",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.1",
+            "en": "Operands shall not be of an inappropriate essential type",
+            "zh": "检查操作数的本质类型是否适用于该运算符",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.2",
+            "en": "Expressions of essentially character type shall not be used inappropriately in addition and subtraction operations",
+            "zh": "检查字符类型参与加减运算的方式是否合法",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.3",
+            "en": "The value of an expression shall not be assigned to an object with a narrower essential type or of a different essential type category",
+            "zh": "检查赋值是否缩窄本质类型或改变本质类型类别",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.4",
+            "en": "Both operands of an operator in which the usual arithmetic conversions are performed shall have the same essential type category",
+            "zh": "进行通常算术转换时，两个操作数的本质类型类别须相同",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.5",
+            "en": "The value of an expression should not be cast to an inappropriate essential type",
+            "zh": "避免将表达式强制转换为不适合的本质类型",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "10.6",
+            "en": "The value of a composite expression shall not be assigned to an object with wider essential type",
+            "zh": "禁止将复合表达式的结果直接赋给本质类型更宽的对象",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.7",
+            "en": "If a composite expression is used as one operand of an operator in which the usual arithmetic conversions are performed then the other operand shall not have wider essential type",
+            "zh": "复合表达式参与通常算术转换时，另一操作数的本质类型不得更宽",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "10.8",
+            "en": "The value of a composite expression shall not be cast to a different essential type category or a wider essential type",
+            "zh": "禁止将复合表达式结果强制转换到另一种本质类型类别或更宽的本质类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.1",
+            "en": "Conversions shall not be performed between a pointer to a function and any other type",
+            "zh": "禁止函数指针与其他类型互转",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.2",
+            "en": "Conversions shall not be performed between a pointer to an incomplete type and any other type",
+            "zh": "禁止指向不完整类型的指针与其他类型互转",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.3",
+            "en": "A cast shall not be performed between a pointer to object type and a pointer to a different object type",
+            "zh": "检查不同对象类型的指针之间的强制转换",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.4",
+            "en": "A conversion should not be performed between a pointer to object and an integer type",
+            "zh": "避免对象指针与整数互转",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "11.5",
+            "en": "A conversion should not be performed from pointer to void into pointer to object",
+            "zh": "避免将 `void *` 转换为具体对象指针",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "11.6",
+            "en": "A cast shall not be performed between pointer to void and an arithmetic type",
+            "zh": "禁止在 `void *` 与算术类型之间强制转换",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.7",
+            "en": "A cast shall not be performed between pointer to object and a non-integer arithmetic type",
+            "zh": "禁止在对象指针与非整数算术类型之间强制转换",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.8",
+            "en": "A cast shall not remove any const, volatile or _Atomic qualification from the type pointed to by a pointer",
+            "zh": "强制转换不得去掉所指类型的 const、volatile 或 _Atomic 限定",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "11.9",
+            "en": "The macro NULL shall be the only permitted form of integer null pointer constant",
+            "zh": "用整数空指针常量表示空指针时须使用 NULL 宏",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "12.1",
+            "en": "The precedence of operators within expressions should be made explicit",
+            "zh": "混合运算时应加括号明确运算符优先级",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "12.2",
+            "en": "The right hand operand of a shift operator shall lie in the range zero to one less than the width in bits of the essential type of the left hand operand",
+            "zh": "移位位数须非负且小于左操作数本质类型的位宽",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "12.3",
+            "en": "The comma operator should not be used",
+            "zh": "避免使用逗号运算符",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "12.4",
+            "en": "Evaluation of constant expressions should not lead to unsigned integer wrap-around",
+            "zh": "检查常量表达式求值是否发生无符号整数回绕",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "12.5",
+            "en": "The sizeof operator shall not have an operand which is a function parameter declared as “array of type”",
+            "zh": "禁止对声明为数组的形参用 sizeof 求数组大小，结果是指针大小",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "13.1",
+            "en": "Initializer lists shall not contain persistent side effects",
+            "zh": "初始化列表中不得有持久副作用",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "13.2",
+            "en": "The value of an expression and its persistent side effects shall be the same under all permitted evaluation orders",
+            "zh": "检查不同合法求值顺序下表达式的值和持久副作用是否一致",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "13.3",
+            "en": "A full expression containing an increment (++) or decrement (--) operator should have no other potential side effects other than that caused by the increment or decrement operator",
+            "zh": "含自增或自减的完整表达式应避免其他潜在副作用",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "13.4",
+            "en": "The result of an assignment operator should not be used",
+            "zh": "避免把赋值表达式的结果用于其他运算或判断",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "13.5",
+            "en": "The right hand operand of a logical && or || operator shall not contain persistent side effects",
+            "zh": "逻辑与、逻辑或的右操作数可能被短路，不得含持久副作用",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "13.6",
+            "en": "The operand of the sizeof operator shall not contain any expression which has potential side effects",
+            "zh": "sizeof 的操作数不得包含有潜在副作用的表达式",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "14.1",
+            "en": "A loop counter shall not have essentially floating type",
+            "zh": "禁止使用浮点类型作为循环计数器",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "14.2",
+            "en": "A for loop shall be well-formed",
+            "zh": "检查 for 循环的初始化、终止条件和计数器更新是否规范",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "14.3",
+            "en": "Controlling expressions shall not be invariant",
+            "zh": "检查控制表达式的结果是否恒定",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "14.4",
+            "en": "The controlling expression of an if statement and the controlling expression of an iteration-statement shall have essentially Boolean type",
+            "zh": "if 和循环的控制表达式须具有布尔本质类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "15.1",
+            "en": "The goto statement should not be used",
+            "zh": "避免使用 goto",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "15.2",
+            "en": "The goto statement shall jump to a label declared later in the same function",
+            "zh": "goto 只能跳到同一函数中位于其后的标签",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "15.3",
+            "en": "Any label referenced by a goto statement shall be declared in the same block, or in any block enclosing the goto statement",
+            "zh": "goto 的目标标签须在当前块或其外层块中",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "15.4",
+            "en": "There should be no more than one break or goto statement used to terminate any iteration statement",
+            "zh": "每个循环应至多有一条用于退出该循环的 break 或 goto",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "15.5",
+            "en": "A function should have a single point of exit at the end",
+            "zh": "函数应只在末尾有一个返回出口",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "15.6",
+            "en": "The body of an iteration-statement or a selection-statement shall be a compound-statement",
+            "zh": "条件分支和循环的语句体须用花括号包围",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "15.7",
+            "en": "All if … else if constructs shall be terminated with an else statement",
+            "zh": "if 和 else if 组成的分支链须以 else 结束",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.1",
+            "en": "All switch statements shall be well-formed",
+            "zh": "检查 switch 的标签、分支及整体结构是否规范",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.2",
+            "en": "A switch label shall only be used when the most closely-enclosing compound statement is the body of a switch statement",
+            "zh": "case 和 default 标签须直接位于 switch 语句体内",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.3",
+            "en": "An unconditional break statement shall terminate every switch-clause",
+            "zh": "每个 switch 分支须以无条件 break 结束，防止贯穿",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.4",
+            "en": "Every switch statement shall have a default label",
+            "zh": "switch 须包含 default 标签",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.5",
+            "en": "A default label shall appear as either the first or the last switch label of a switch statement",
+            "zh": "default 须位于所有 switch 标签的首位或末位",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.6",
+            "en": "Every switch statement shall have at least two switch-clauses",
+            "zh": "switch 须至少包含两个分支",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "16.7",
+            "en": "A switch-expression shall not have essentially Boolean type",
+            "zh": "switch 的控制表达式不得为布尔本质类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "17.1",
+            "en": "The features of <stdarg.h> shall not be used",
+            "zh": "禁止使用 stdarg.h 的可变参数机制",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "17.2",
+            "en": "Functions shall not call themselves, either directly or indirectly",
+            "zh": "禁止函数直接或间接递归调用自身",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "17.3",
+            "en": "A function shall not be declared implicitly",
+            "zh": "禁止隐式声明函数，调用前须有可见声明",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "17.4",
+            "en": "All exit paths from a function with non-void return type shall have an explicit return statement with an expression",
+            "zh": "非 void 函数的每条退出路径都须显式返回一个值",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "17.5",
+            "en": "The function argument corresponding to a parameter declared to have an array type shall have an appropriate number of elements",
+            "zh": "检查传给数组形参的实参数组元素数量是否满足要求",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "17.6",
+            "en": "The declaration of an array parameter shall not contain the static keyword between the [ ]",
+            "zh": "数组形参的方括号内不得使用 static",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "17.7",
+            "en": "The value returned by a function having non-void return type shall be used",
+            "zh": "检查非 void 函数的返回值是否被使用或显式转为 void 丢弃",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "17.8",
+            "en": "A function parameter should not be modified",
+            "zh": "避免在函数内修改形参本身",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "18.1",
+            "en": "A pointer resulting from arithmetic on a pointer operand shall address an element of the same array as that pointer operand",
+            "zh": "检查指针运算结果是否超出原数组允许的范围",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "18.2",
+            "en": "Subtraction between pointers shall only be applied to pointers that address elements of the same array",
+            "zh": "相减的两个指针须指向同一数组的元素",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "18.3",
+            "en": "The relational operators >, >=, < and <= shall not be applied to expressions of pointer type except where they point into the same object",
+            "zh": "用大小关系比较指针时须指向同一对象内部",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "18.4",
+            "en": "The +, -, += and -= operators should not be applied to an expression of pointer type",
+            "zh": "避免对指针使用加、减、加赋值或减赋值运算",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "18.5",
+            "en": "Declarations should contain no more than two levels of pointer nesting",
+            "zh": "指针嵌套应不超过两层",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "18.6",
+            "en": "The address of an object with automatic storage shall not be copied to another object that persists after the first object has ceased to exist",
+            "zh": "禁止将自动存储期对象的地址保存到比它存活更久的对象中",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "18.7",
+            "en": "Flexible array members shall not be declared",
+            "zh": "禁止声明柔性数组成员",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "18.8",
+            "en": "Variable-length arrays types shall not be used",
+            "zh": "禁止使用变长数组类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "19.1",
+            "en": "An object shall not be assigned or copied to an overlapping object",
+            "zh": "检查赋值或复制时源对象与目标对象的存储区域是否重叠",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "19.2",
+            "en": "The union keyword should not be used",
+            "zh": "避免使用 union 让多个成员共享存储空间",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "20.1",
+            "en": "#include directives should only be preceded by preprocessor directives or comments",
+            "zh": "#include 前应只有注释或预处理指令",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "20.2",
+            "en": "The ', \" or \\ characters and the /* or // character sequences shall not occur in a header file name",
+            "zh": "检查头文件名中是否含引号、反斜杠或注释起始符",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.3",
+            "en": "The #include directive shall be followed by either a <filename> or \"filename\" sequence",
+            "zh": "#include 的头文件名须用尖括号或双引号包围",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.4",
+            "en": "A macro shall not be defined with the same name as a keyword",
+            "zh": "禁止定义与关键字同名的宏",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.5",
+            "en": "#undef should not be used",
+            "zh": "避免使用 #undef",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "20.6",
+            "en": "Tokens that look like a preprocessing directive shall not occur within a macro argument",
+            "zh": "宏实参中不得出现类似预处理指令的记号",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.7",
+            "en": "Expressions resulting from the expansion of macro parameters shall be enclosed in parentheses",
+            "zh": "宏形参展开后的表达式须用括号包围",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.8",
+            "en": "The controlling expression of a #if or #elif preprocessing directive shall evaluate to 0 or 1",
+            "zh": "#if 和 #elif 条件的求值结果须为 0 或 1",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.9",
+            "en": "All identifiers used in the controlling expression of #if or #elif preprocessing directives shall be #define'd before evaluation",
+            "zh": "检查 #if 和 #elif 条件中引用的标识符是否已定义为宏",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.10",
+            "en": "The # and ## preprocessor operators should not be used",
+            "zh": "避免使用宏的字符串化 `#` 和记号拼接 `##` 运算符",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "20.11",
+            "en": "A macro parameter immediately following a # operator shall not immediately be followed by a ## operator",
+            "zh": "禁止在被 `#` 字符串化的形参后紧接 `##`",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.12",
+            "en": "A macro parameter used as an operand to the # or ## operators, which is itself subject to further macro replacement, shall only be used as an operand to these operators",
+            "zh": "可继续展开的宏实参若用于字符串化或拼接，同一形参不得再作其他用途",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.13",
+            "en": "A line whose first token is # shall be a valid preprocessing directive",
+            "zh": "以 # 开头的预处理行须构成有效指令",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "20.14",
+            "en": "All #else, #elif and #endif preprocessor directives shall reside in the same file as the #if, #ifdef or #ifndef directive to which they are related",
+            "zh": "条件编译的各分支及结束指令须与起始指令位于同一文件",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.1",
+            "en": "#define and #undef shall not be used on a reserved identifier or reserved macro name",
+            "zh": "禁止用 #define 或 #undef 操作保留标识符或保留宏名",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.2",
+            "en": "A reserved identifier or reserved macro name shall not be declared",
+            "zh": "禁止声明与保留标识符或保留宏同名的名字",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.3",
+            "en": "The memory allocation and deallocation functions of <stdlib.h> shall not be used",
+            "zh": "禁止使用 stdlib.h 的动态内存分配和释放函数",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.4",
+            "en": "The standard header file <setjmp.h> shall not be used",
+            "zh": "禁止包含 setjmp.h",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.5",
+            "en": "The standard header file <signal.h> shall not be used",
+            "zh": "禁止包含 signal.h",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.6",
+            "en": "The Standard Library input/output functions shall not be used",
+            "zh": "禁止使用标准库输入输出函数，如 printf",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.7",
+            "en": "The Standard Library functions atof, atoi, atol and atoll of <stdlib.h> shall not be used",
+            "zh": "禁止使用 atof、atoi、atol、atoll 进行字符串转数值",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.8",
+            "en": "The Standard Library termination functions of <stdlib.h> shall not be used",
+            "zh": "禁止使用 stdlib.h 的程序终止函数，如 exit 和 abort",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.9",
+            "en": "The Standard Library functions bsearch and qsort of <stdlib.h> shall not be used",
+            "zh": "禁止使用 bsearch 和 qsort",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.10",
+            "en": "The Standard Library time and date functions shall not be used",
+            "zh": "禁止使用标准库日期和时间函数",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.11",
+            "en": "The standard header file <tgmath.h> shall not be used",
+            "zh": "禁止包含 tgmath.h",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.12",
+            "en": "The exception handling features of <fenv.h> should not be used",
+            "zh": "避免使用 fenv.h 的浮点异常处理功能",
+            "category": "Advisory",
+            "enabled": true
+        },
+        {
+            "rule": "21.13",
+            "en": "Any value passed to a function in <ctype.h> shall be representable as an unsigned char or be the value EOF",
+            "zh": "ctype.h 函数的实参须为 EOF 或可用 unsigned char 表示的值",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "21.14",
+            "en": "The Standard Library function memcmp shall not be used to compare null terminated strings",
+            "zh": "禁止用 memcmp 比较以空字符结尾的字符串",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.15",
+            "en": "The pointer arguments to the Standard Library functions memcpy, memmove and memcmp shall be pointers to qualified or unqualified versions of compatible types",
+            "zh": "memcpy、memmove 和 memcmp 的两个指针须指向忽略限定符后相容的类型",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.16",
+            "en": "The pointer arguments to the Standard Library function memcmp shall point to either a pointer type, an essentially signed type, an essentially unsigned type, an essentially Boolean type or an essentially enum type",
+            "zh": "memcmp 仅可比较指针、有符号整数、无符号整数、布尔或枚举类型的对象",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "21.17",
+            "en": "Use of the string handling functions from <string.h> shall not result in accesses beyond the bounds of the objects referenced by their pointer parameters",
+            "zh": "检查 string.h 函数是否越界访问指针所指的对象",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "21.18",
+            "en": "The size_t argument passed to any function in <string.h> shall have an appropriate value",
+            "zh": "检查传给 string.h 函数的 size_t 长度参数是否合适",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "21.19",
+            "en": "The pointers returned by the Standard Library functions localeconv, getenv, setlocale or, strerror shall only be used as if they have pointer to const-qualified type",
+            "zh": "须将 localeconv、getenv、setlocale 和 strerror 返回的指针视为指向只读对象",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "21.20",
+            "en": "The pointer returned by the Standard Library functions asctime, ctime, gmtime, localtime, localeconv, getenv, setlocale or strerror shall not be used following a subsequent call to the same function",
+            "zh": "再次调用同一函数后，不得继续使用 asctime、ctime、gmtime、localtime、localeconv、getenv、setlocale 或 strerror 先前返回的指针",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "21.21",
+            "en": "The Standard Library function system of <stdlib.h> shall not be used",
+            "zh": "禁止调用 system 执行系统命令",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "22.1",
+            "en": "All resources obtained dynamically by means of Standard Library functions shall be explicitly released",
+            "zh": "通过标准库动态获取的资源须显式释放",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "22.2",
+            "en": "A block of memory shall only be freed if it was allocated by means of a Standard Library function",
+            "zh": "只允许释放由标准库分配的内存块",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "22.3",
+            "en": "The same file shall not be open for read and write access at the same time on different streams",
+            "zh": "禁止通过不同流同时对同一文件进行读和写",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "22.4",
+            "en": "There shall be no attempt to write to a stream which has been opened as read-only",
+            "zh": "禁止向只读方式打开的流写入数据",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "22.5",
+            "en": "A pointer to a FILE object shall not be dereferenced",
+            "zh": "禁止解引用指向 FILE 对象的指针",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "22.6",
+            "en": "The value of a pointer to a FILE shall not be used after the associated stream has been closed",
+            "zh": "关闭流后不得再使用对应的 FILE 指针值",
+            "category": "Mandatory",
+            "enabled": true
+        },
+        {
+            "rule": "22.7",
+            "en": "The macro EOF shall only be compared with the unmodified return value from any Standard Library function capable of returning EOF",
+            "zh": "EOF 只能与可能返回 EOF 的标准库函数的未经转换或修改的返回值比较",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "22.8",
+            "en": "The value of errno shall be set to zero prior to a call to an errno-setting-function",
+            "zh": "调用可能设置 errno 的函数前须将 errno 清零",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "22.9",
+            "en": "The value of errno shall be tested against zero after calling an errno-setting-function",
+            "zh": "调用可能设置 errno 的函数后须检查 errno 是否非零",
+            "category": "Required",
+            "enabled": true
+        },
+        {
+            "rule": "22.10",
+            "en": "The value of errno shall only be tested when the last function to be called was an errno-setting-function",
+            "zh": "仅当最近一次调用的函数可能设置 errno 时才检查 errno",
+            "category": "Required",
+            "enabled": true
+        }
+    ]
+}
