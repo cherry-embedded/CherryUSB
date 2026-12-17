@@ -221,12 +221,13 @@ v1.7.0
 - Host: Release the hub port only on disconnect.
 - Host: **Release class resources immediately when ``*_connect()`` fails.**
 - Host: **Updated HID report parsing to include mouse and keyboard support.**
+- Host: **Added support for multiple UVC formats.**
 - Port: **Added Renesas device support.**
 - Port: **Added ESP32-S31 and ESP32-H4 support.**
 - Port: **Added N32H49X and N32H7XX USBHS support.**
 - Port: **Added N32H4x FSDEV support for N32H47x_48x and N32H49x.**
 - Port: **Removed the legacy WCH drivers and reworked USBFS and USBHS host and device support.**
-- Port: **Added WCH USB 3.0 host and device support.**
+- Port: **Added WCH USB 3.0 device support.**
 - Port: **Added DWC2 device descriptor DMA support.**
 - Port: Consolidated cache maintenance in ``usbh_submit_urb()``.
 - Port: Moved some glue files into vendor-specific directories.
@@ -249,5 +250,5 @@ v1.7.0
 - **Video frame descriptor macros now take one frame interval.**
 - Added the ``AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL`` and ``AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL`` macros.
 - Updated the USB throughput test tools.
-- Added WCH, SiFli, and Phytium to CI.
+- Added WCH, SiFli, and Phytium to CI. Added MISRA-2012 check for cppcheck.
 - Fixed issues in the OS abstraction layer.
