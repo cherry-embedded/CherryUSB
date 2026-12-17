@@ -21,13 +21,7 @@ int usbh_aoa_switch(struct usbh_hubport *hport, struct aoa_string_info *info)
     struct usb_setup_packet setup;
     int ret;
 
-    if (!hport || !info ||
-        !info->acc_manufacturer ||
-        !info->acc_model ||
-        !info->acc_description ||
-        !info->acc_version ||
-        !info->acc_uri ||
-        !info->acc_serial) {
+    if (!hport || !info){
         return -USB_ERR_INVAL;
     }
 
