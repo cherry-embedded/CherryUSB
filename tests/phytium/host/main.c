@@ -32,11 +32,6 @@ extern uintptr_t usb_get_xhci_regbase(uint8_t id);
 #include "demo/usb_host.c"
 
 #ifdef USBH_UVC_STREAM_DEMO
-static USB_MEM_ALIGNX uint8_t frame_buffer[2][640 * 480 * 2];
-static struct usbh_videoframe frame_pool[2];
-static bool video_started;
-static volatile uint32_t video_frames;
-
 /* The AArch32 port copies payloads synchronously in the UVC worker. */
 void usbh_video_dma_lli_fill(uint32_t desc_index, uint32_t src_addr, uint32_t dst_addr, uint32_t nbytes)
 {
@@ -61,79 +56,85 @@ bool usbh_video_dma_isbusy(void)
     return false;
 }
 
-void usbh_video_fps_record(void)
+static USB_MEM_ALIGNX uint8_t frame_buffer[2][640 * 480 * 2];
+static struct usbh_videoframe frame_pool[2];
+
+static volatile uint32_t g_video_frames = 0;
+static volatile uint8_t g_uvc_fps = 0;
+
+ATTR_FAST_RAM_SECTION void usbh_video_fps_record(void)
 {
-    video_frames++;
+    g_video_frames++;
 }
 
 void usbh_video_transfer_abort_callback(void)
 {
-    video_frames = 0;
+    g_video_frames = 0;
+    g_uvc_fps = 0;
+}
+
+void usbh_video_run(struct usbh_video *video_class)
+{
+    (void)video_class;
 }
 
 void usbh_video_stop(struct usbh_video *video_class)
 {
     (void)video_class;
-    if (video_started) {
-        usbh_video_stream_stop();
-        video_started = false;
-    }
+
+    usbh_video_stream_stop();
 }
 
 static void usbh_video_frame_thread(void *argument)
 {
     struct usbh_videoframe *frame;
-    TickType_t last = xTaskGetTickCount();
-    uint32_t frames = 0;
+    uint32_t start_time;
+    uint32_t frame_count = 0;
+    uint32_t frame_size = 0;
 
     (void)argument;
+
+    start_time = xTaskGetTickCount();
     while (1) {
         if (usbh_video_stream_dequeue(&frame, USB_OSAL_WAITING_FOREVER) < 0) {
             continue;
         }
-        uint32_t size = frame->frame_size;
+
+        frame_size = frame->frame_size;
         usbh_video_stream_enqueue(frame);
-        TickType_t now = xTaskGetTickCount();
-        uint32_t count = video_frames;
-        if (now - last >= configTICK_RATE_HZ || count < frames) {
-            if (count >= frames) {
-                printf("UVC %u fps, frame %u bytes\r\n", (unsigned)((count - frames) * configTICK_RATE_HZ / (now - last)), (unsigned)size);
+
+        // Calculate FPS every second
+        uint32_t now = xTaskGetTickCount();
+        uint32_t count = g_video_frames;
+        if (now - start_time >= configTICK_RATE_HZ || count < frame_count) {
+            if (count >= frame_count) {
+                g_uvc_fps = (uint8_t)((count - frame_count) * configTICK_RATE_HZ / (now - start_time));
+                printf("UVC %u fps, frame %u bytes\r\n", (unsigned)g_uvc_fps, (unsigned)frame_size);
             }
-            last = now;
-            frames = count;
+            start_time = now;
+            frame_count = count;
         }
     }
 }
 
 static int cmd_uvc_start(int argc, char **argv)
 {
-    int ret;
-    char *end;
-    long type;
+    uint8_t type;
 
-    if (argc != 2) {
-        printf("usbh_uvc_start <FormatType id> (0:YUY2, 1:MJPEG, 2:NV12, 7:H264)\r\n");
-        return -USB_ERR_INVAL;
+    if (argc < 2) {
+        USB_LOG_ERR("please input correct command: usbh_uvc_start type\r\n");
+        USB_LOG_ERR("Video format (0:YUY2, 1:MJPEG, 2:NV12, 7:H264)\r\n");
+        return -1;
     }
-    type = strtol(argv[1], &end, 10);
-    if (end == argv[1] || *end || type < 0 || type >= USBH_VIDEO_FORMAT_UNKNOWN) {
-        return -USB_ERR_INVAL;
-    }
-    if (video_started) {
-        return -USB_ERR_BUSY;
-    }
-    ret = usbh_video_stream_start(640, 480, (uint8_t)type);
-    if (ret < 0) {
-        usbh_video_stream_stop();
-        return ret;
-    }
-    video_started = true;
+
+    type = atoi(argv[1]);
+    usbh_video_stream_start(640, 480, type);
     return 0;
 }
 
 static int cmd_uvc_stop(int argc, char **argv)
 {
-    usbh_video_stop(NULL);
+    usbh_video_stream_stop();
     return 0;
 }
 
@@ -148,61 +149,47 @@ SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uvc_stop, cmd_uvc_st
 
 static USB_MEM_ALIGNX uint8_t mic_buffer[AUDIO_MIC_POOL_SIZE][AUDIO_MIC_EP_MAX_MPS * AUDIO_MIC_ISO_PACKETS];
 static struct usbh_audioframe mic_pool[AUDIO_MIC_POOL_SIZE];
-static bool mic_started;
+
+void usbh_audio_run(struct usbh_audio *audio_class)
+{
+    //usbh_audio_mic_stream_start(16000);
+}
 
 void usbh_audio_stop(struct usbh_audio *audio_class)
 {
     (void)audio_class;
-    if (mic_started) {
-        usbh_audio_mic_stream_stop();
-        mic_started = false;
-    }
+
+    usbh_audio_mic_stream_stop();
 }
 
 static void usbh_audio_mic_frame_thread(void *argument)
 {
+    int ret;
     struct usbh_audioframe *frame;
-    TickType_t last = xTaskGetTickCount();
-    uint32_t bytes = 0;
 
-    (void)argument;
     while (1) {
-        if (usbh_audio_mic_stream_dequeue(&frame, USB_OSAL_WAITING_FOREVER) < 0) {
+        ret = usbh_audio_mic_stream_dequeue(&frame, 0xfffffff);
+        if (ret < 0) {
             continue;
         }
-        bytes += frame->frame_size;
+
+        USB_LOG_RAW("frame buf:%p,frame len:%d\r\n", frame->frame_buf, frame->frame_size);
+
         usbh_audio_mic_stream_enqueue(frame);
-        TickType_t now = xTaskGetTickCount();
-        if (now - last >= configTICK_RATE_HZ) {
-            printf("UAC mic %u bytes/s\r\n", (unsigned)((uint64_t)bytes * configTICK_RATE_HZ / (now - last)));
-            last = now;
-            bytes = 0;
-        }
     }
 }
 
 static int cmd_uac_start(int argc, char **argv)
 {
-    char *end;
-    unsigned long freq;
-    int ret;
+    uint32_t freq;
 
-    if (argc != 2 || argv[1][0] == '-') {
-        return -USB_ERR_INVAL;
+    if (argc < 2) {
+        USB_LOG_ERR("please input correct command: usbh_uac_start freq\r\n");
+        return -1;
     }
-    freq = strtoul(argv[1], &end, 10);
-    if (!freq || *end || freq > 0xffffff) {
-        return -USB_ERR_INVAL;
-    }
-    if (mic_started) {
-        return -USB_ERR_BUSY;
-    }
-    ret = usbh_audio_mic_stream_start(freq);
-    if (ret < 0) {
-        usbh_audio_mic_stream_stop();
-        return ret;
-    }
-    mic_started = true;
+
+    freq = atoi(argv[1]);
+    usbh_audio_mic_stream_start(freq);
     return 0;
 }
 
@@ -214,25 +201,21 @@ static int cmd_uac_stop(int argc, char **argv)
 
 static int cmd_uac_volume(int argc, char **argv)
 {
-    struct usbh_audio *audio;
-    char *end;
-    unsigned long volume;
-    bool is_tx;
+    struct usbh_audio *audio_class;
 
-    if (argc != 3 || (strcmp(argv[2], "0") && strcmp(argv[2], "1"))) {
-        return -USB_ERR_INVAL;
+    if (argc < 3) {
+        USB_LOG_ERR("please input correct command: usbh_uac_volume volume is_tx\r\n");
+        return -1;
     }
-    volume = strtoul(argv[1], &end, 10);
-    if (end == argv[1] || *end || volume > 100) {
-        return -USB_ERR_INVAL;
+
+    audio_class = (struct usbh_audio *)usbh_find_class_instance("/dev/audio0");
+
+    usbh_audio_set_mute(audio_class, false, false);
+    int ret = usbh_audio_set_volume(audio_class, atoi(argv[1]), atoi(argv[2]));
+    if (ret < 0) {
+        USB_LOG_ERR("set volume failed, ret: %d\r\n", ret);
     }
-    audio = usbh_find_class_instance("/dev/audio0");
-    if (!audio) {
-        return -USB_ERR_NODEV;
-    }
-    is_tx = argv[2][0] == '1';
-    usbh_audio_set_mute(audio, false, is_tx);
-    return usbh_audio_set_volume(audio, volume, is_tx);
+    return ret;
 }
 
 SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_start, cmd_uac_start, Start microphone at sample rate in Hz)

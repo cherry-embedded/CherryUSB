@@ -282,7 +282,7 @@ int usbh_uac_volume(int argc, char **argv)
     if (ret < 0) {
         USB_LOG_ERR("set volume failed, ret: %d\r\n", ret);
     }
-    return 0;
+    return ret;
 }
 
 CSH_CMD_EXPORT(usbh_uac_volume, usbh_uac_volume);

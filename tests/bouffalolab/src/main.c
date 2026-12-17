@@ -1,5 +1,5 @@
-#include <FreeRTOS.h>
-#include "semphr.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include "usbh_core.h"
 #include "usbh_hid.h"
 #include "usbh_serial.h"
@@ -20,27 +20,61 @@ extern void shell_init_with_task(struct bflb_device_s *shell);
 static ATTR_NOINIT_PSRAM_SECTION USB_MEM_ALIGNX uint8_t frame_buffer[2][640 * 480 * 2];
 static struct usbh_videoframe frame_pool[2];
 
+static volatile uint32_t g_video_frames = 0;
+static volatile uint8_t g_uvc_fps = 0;
+
+void usbh_video_fps_record(void)
+{
+    g_video_frames++;
+}
+
+void usbh_video_transfer_abort_callback(void)
+{
+    g_video_frames = 0;
+    g_uvc_fps = 0;
+}
+
 void usbh_video_run(struct usbh_video *video_class)
 {
+    (void)video_class;
 }
 
 void usbh_video_stop(struct usbh_video *video_class)
 {
+    (void)video_class;
+
     usbh_video_stream_stop();
 }
 
 static void usbh_video_frame_thread(void *argument)
 {
-    int ret;
     struct usbh_videoframe *frame;
+    uint32_t start_time;
+    uint32_t frame_count = 0;
+    uint32_t frame_size = 0;
 
+    (void)argument;
+
+    start_time = xTaskGetTickCount();
     while (1) {
-        ret = usbh_video_stream_dequeue(&frame, 0xfffffff);
-        if (ret < 0) {
+        if (usbh_video_stream_dequeue(&frame, USB_OSAL_WAITING_FOREVER) < 0) {
             continue;
         }
-        USB_LOG_RAW("frame buf:%p,frame len:%d\r\n", frame->frame_buf, frame->frame_size);
+
+        frame_size = frame->frame_size;
         usbh_video_stream_enqueue(frame);
+
+        // Calculate FPS every second
+        uint32_t now = xTaskGetTickCount();
+        uint32_t count = g_video_frames;
+        if (now - start_time >= configTICK_RATE_HZ || count < frame_count) {
+            if (count >= frame_count) {
+                g_uvc_fps = (uint8_t)((count - frame_count) * configTICK_RATE_HZ / (now - start_time));
+                printf("UVC %u fps, frame %u bytes\r\n", (unsigned)g_uvc_fps, (unsigned)frame_size);
+            }
+            start_time = now;
+            frame_count = count;
+        }
     }
 }
 
@@ -105,9 +139,6 @@ int main(void)
 
     usbh_audio_mic_stream_create(frame_mic_pool, AUDIP_MIC_POOL_SIZE);
     usb_osal_thread_create("uac_mic", 2048, CONFIG_USBHOST_PSC_PRIO - 1, usbh_audio_mic_frame_thread, NULL);
-
-    extern void usbh_video_fps_init(void);
-    usbh_video_fps_init();
 #endif
     vTaskStartScheduler();
 
@@ -217,7 +248,7 @@ int usbh_uac_volume(int argc, char **argv)
     if (ret < 0) {
         USB_LOG_ERR("set volume failed, ret: %d\r\n", ret);
     }
-    return 0;
+    return ret;
 }
 
 SHELL_CMD_EXPORT_ALIAS(usbh_uac_volume, usbh_uac_volume, usbh_uac_volume);

@@ -2,6 +2,8 @@
 #include "hpm_lcdc_drv.h"
 #include "hpm_l1c_drv.h"
 #include "usbh_uvc_stream.h"
+#include "FreeRTOS.h"
+#include "task.h"
 
 #define LCD          BOARD_LCD_BASE
 #define PIXEL_FORMAT display_pixel_format_ycbcr422
@@ -114,30 +116,52 @@ char string2font(uint16_t line, uint16_t column, uint8_t *string, uint8_t string
 }
 
 extern const unsigned char nAsciiDot24x48[];
-extern volatile uint32_t g_uvc_fps;
+
+static volatile uint32_t g_video_frames = 0;
+static volatile uint8_t g_uvc_fps = 0;
+
+ATTR_FAST_RAM_SECTION void usbh_video_fps_record(void)
+{
+    g_video_frames++;
+}
+
+void usbh_video_transfer_abort_callback(void)
+{
+    g_video_frames = 0;
+    g_uvc_fps = 0;
+}
 
 void usbh_video_run(struct usbh_video *video_class)
 {
-    usbh_video_stream_start(640, 480, USBH_VIDEO_FORMAT_YUY2);
+    (void)video_class;
     lcdc_turn_on_display(LCD);
 }
 
 void usbh_video_stop(struct usbh_video *video_class)
 {
+    (void)video_class;
+
     usbh_video_stream_stop();
     lcdc_turn_off_display(LCD);
 }
 
 static void usbh_video_frame_thread(void *argument)
 {
-    int ret;
     struct usbh_videoframe *frame;
+    uint32_t start_time;
+    uint32_t frame_count = 0;
+    uint32_t frame_size = 0;
 
+    (void)argument;
+
+    start_time = xTaskGetTickCount();
     while (1) {
-        ret = usbh_video_stream_dequeue(&frame, 0xfffffff);
-        if (ret < 0) {
+        if (usbh_video_stream_dequeue(&frame, USB_OSAL_WAITING_FOREVER) < 0) {
             continue;
         }
+
+        frame_size = frame->frame_size;
+
         char font_display_buf[50];
 
         //USB_LOG_RAW("frame buf:%p,frame len:%d\r\n", frame->frame_buf, frame->frame_size);
@@ -148,6 +172,18 @@ static void usbh_video_frame_thread(void *argument)
         lcdc_layer_set_next_buffer(LCD, 0, (uint32_t)frame->frame_buf);
 
         usbh_video_stream_enqueue(frame);
+
+        // Calculate FPS every second
+        uint32_t now = xTaskGetTickCount();
+        uint32_t count = g_video_frames;
+        if (now - start_time >= configTICK_RATE_HZ || count < frame_count) {
+            if (count >= frame_count) {
+                g_uvc_fps = (uint8_t)((count - frame_count) * configTICK_RATE_HZ / (now - start_time));
+                printf("UVC %u fps, frame %u bytes\r\n", (unsigned)g_uvc_fps, (unsigned)frame_size);
+            }
+            start_time = now;
+            frame_count = count;
+        }
     }
 }
 
@@ -164,6 +200,4 @@ void uvc2lcd_init(void)
     usbh_video_stream_create(frame_pool, 2);
 
     usb_osal_thread_create("uvc_frame", 2048, CONFIG_USBHOST_PSC_PRIO - 2, usbh_video_frame_thread, NULL);
-    extern void usbh_video_fps_init(void);
-    usbh_video_fps_init();
 }
