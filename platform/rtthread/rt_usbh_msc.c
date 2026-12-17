@@ -55,6 +55,9 @@ static rt_size_t rt_udisk_read(rt_device_t dev, rt_off_t pos, void *buffer,
     ret = usbh_msc_scsi_read10(msc_class, pos, (uint8_t *)align_buf, size);
     if (ret < 0) {
         rt_kprintf("usb mass_storage read failed\n");
+        if ((uint32_t)buffer & (CONFIG_USB_ALIGN_SIZE - 1)) {
+            rt_free_align(align_buf);
+        }
         return 0;
     }
 
@@ -93,6 +96,9 @@ static rt_size_t rt_udisk_write(rt_device_t dev, rt_off_t pos, const void *buffe
     ret = usbh_msc_scsi_write10(msc_class, pos, (uint8_t *)align_buf, size);
     if (ret < 0) {
         rt_kprintf("usb mass_storage write failed\n");
+        if ((uint32_t)buffer & (CONFIG_USB_ALIGN_SIZE - 1)) {
+            rt_free_align(align_buf);
+        }
         return 0;
     }
 
