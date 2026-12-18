@@ -27,10 +27,13 @@ static struct usbh_serial *usbh_serial_alloc(bool is_cdcacm)
 {
     uint8_t devno;
     uint8_t devno2;
+    size_t flags = usb_osal_enter_critical_section();
 
     for (devno = 0; devno < CONFIG_USBHOST_MAX_SERIAL_CLASS; devno++) {
         if ((g_devinuse & (1U << devno)) == 0) {
             g_devinuse |= (1U << devno);
+            usb_osal_leave_critical_section(flags);
+
             memset(&g_serial_class[devno], 0, sizeof(struct usbh_serial));
             g_serial_class[devno].minor = devno;
             g_serial_class[devno].cdc_minor = -1;
@@ -38,50 +41,57 @@ static struct usbh_serial *usbh_serial_alloc(bool is_cdcacm)
             g_serial_class[devno].rx_complete_sem = usb_osal_sem_create(0);
 
             if (g_serial_class[devno].rx_complete_sem == NULL) {
-                g_devinuse &= ~(1U << devno);
-                return NULL;
+                goto release_slot;
             }
 
             g_serial_class[devno].close_sem = usb_osal_sem_create(0);
             if (g_serial_class[devno].close_sem == NULL) {
                 usb_osal_sem_delete(g_serial_class[devno].rx_complete_sem);
-                g_devinuse &= ~(1U << devno);
-                return NULL;
+                goto release_slot;
             }
 
             g_serial_class[devno].mutex = usb_osal_mutex_create();
             if (g_serial_class[devno].mutex == NULL) {
                 usb_osal_sem_delete(g_serial_class[devno].close_sem);
                 usb_osal_sem_delete(g_serial_class[devno].rx_complete_sem);
-                g_devinuse &= ~(1U << devno);
-                return NULL;
+                goto release_slot;
             }
 
             if (is_cdcacm) {
+                flags = usb_osal_enter_critical_section();
                 for (devno2 = 0; devno2 < CONFIG_USBHOST_MAX_SERIAL_CLASS; devno2++) {
                     if ((g_cdcacm_devinuse & (1U << devno2)) == 0) {
                         g_cdcacm_devinuse |= (1U << devno2);
                         g_serial_class[devno].cdc_minor = devno2;
+                        usb_osal_leave_critical_section(flags);
                         return &g_serial_class[devno];
                     }
                 }
+                usb_osal_leave_critical_section(flags);
 
                 usb_osal_mutex_delete(g_serial_class[devno].mutex);
                 usb_osal_sem_delete(g_serial_class[devno].close_sem);
                 usb_osal_sem_delete(g_serial_class[devno].rx_complete_sem);
-                g_devinuse &= ~(1U << devno);
-                return NULL;
+                goto release_slot;
             } else {
                 return &g_serial_class[devno];
             }
         }
     }
+    usb_osal_leave_critical_section(flags);
+    return NULL;
+
+release_slot:
+    flags = usb_osal_enter_critical_section();
+    g_devinuse &= ~(1U << devno);
+    usb_osal_leave_critical_section(flags);
     return NULL;
 }
 
 static void usbh_serial_free(struct usbh_serial *serial)
 {
     uint8_t devno = serial->minor;
+    size_t flags;
 
     usb_osal_sem_delete(serial->rx_complete_sem);
     usb_osal_sem_delete(serial->close_sem);
@@ -94,10 +104,12 @@ static void usbh_serial_free(struct usbh_serial *serial)
     serial->bulkout = NULL;
     serial->rx_complete_callback = NULL;
 
+    flags = usb_osal_enter_critical_section();
     if (serial->cdc_minor >= 0) {
         g_cdcacm_devinuse &= ~(1U << serial->cdc_minor);
     }
     g_devinuse &= ~(1U << devno);
+    usb_osal_leave_critical_section(flags);
 }
 
 static int usbh_serial_rx_restart(struct usbh_serial *serial)

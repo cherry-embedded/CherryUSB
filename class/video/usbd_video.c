@@ -809,7 +809,7 @@ int usbd_video_stream_start_write(uint8_t busid, uint8_t ep, uint8_t *ep_buf, ui
 {
     struct video_payload_header *header;
 
-    if ((usb_device_is_configured(busid) == 0) || (stream_len == 0)) {
+    if ((usb_device_is_configured(busid) == 0) || (stream_len == 0) || !ep_buf || !stream_buf) {
         return -1;
     }
 

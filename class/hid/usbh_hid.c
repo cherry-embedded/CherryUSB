@@ -28,26 +28,33 @@ static uint32_t g_devinuse = 0;
 static struct usbh_hid *usbh_hid_class_alloc(void)
 {
     uint8_t devno;
+    size_t flags = usb_osal_enter_critical_section();
 
     for (devno = 0; devno < CONFIG_USBHOST_MAX_HID_CLASS; devno++) {
         if ((g_devinuse & (1U << devno)) == 0) {
             g_devinuse |= (1U << devno);
+            usb_osal_leave_critical_section(flags);
+
             memset(&g_hid_class[devno], 0, sizeof(struct usbh_hid));
             g_hid_class[devno].minor = devno;
             return &g_hid_class[devno];
         }
     }
+    usb_osal_leave_critical_section(flags);
     return NULL;
 }
 
 static void usbh_hid_class_free(struct usbh_hid *hid_class)
 {
     uint8_t devno = hid_class->minor;
+    size_t flags;
 
+    memset(hid_class, 0, sizeof(struct usbh_hid));
+    flags = usb_osal_enter_critical_section();
     if (devno < 32) {
         g_devinuse &= ~(1U << devno);
     }
-    memset(hid_class, 0, sizeof(struct usbh_hid));
+    usb_osal_leave_critical_section(flags);
 }
 
 int usbh_hid_get_report_descriptor(struct usbh_hid *hid_class, uint8_t *buffer, uint32_t buflen)

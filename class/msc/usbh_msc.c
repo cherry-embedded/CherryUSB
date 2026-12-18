@@ -26,26 +26,33 @@ static uint32_t g_devinuse = 0;
 static struct usbh_msc *usbh_msc_class_alloc(void)
 {
     uint8_t devno;
+    size_t flags = usb_osal_enter_critical_section();
 
     for (devno = 0; devno < CONFIG_USBHOST_MAX_MSC_CLASS; devno++) {
         if ((g_devinuse & (1U << devno)) == 0) {
             g_devinuse |= (1U << devno);
+            usb_osal_leave_critical_section(flags);
+
             memset(&g_msc_class[devno], 0, sizeof(struct usbh_msc));
             g_msc_class[devno].sdchar = 'a' + devno;
             return &g_msc_class[devno];
         }
     }
+    usb_osal_leave_critical_section(flags);
     return NULL;
 }
 
 static void usbh_msc_class_free(struct usbh_msc *msc_class)
 {
     uint8_t devno = msc_class->sdchar - 'a';
+    size_t flags;
 
+    memset(msc_class, 0, sizeof(struct usbh_msc));
+    flags = usb_osal_enter_critical_section();
     if (devno < 32) {
         g_devinuse &= ~(1U << devno);
     }
-    memset(msc_class, 0, sizeof(struct usbh_msc));
+    usb_osal_leave_critical_section(flags);
 }
 
 static int usbh_msc_get_maxlun(struct usbh_msc *msc_class, uint8_t *buffer)

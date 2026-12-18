@@ -99,26 +99,33 @@ static uint32_t g_devinuse = 0;
 static struct usbh_video *usbh_video_class_alloc(void)
 {
     uint8_t devno;
+    size_t flags = usb_osal_enter_critical_section();
 
     for (devno = 0; devno < CONFIG_USBHOST_MAX_VIDEO_CLASS; devno++) {
         if ((g_devinuse & (1U << devno)) == 0) {
             g_devinuse |= (1U << devno);
+            usb_osal_leave_critical_section(flags);
+
             memset(&g_video_class[devno], 0, sizeof(struct usbh_video));
             g_video_class[devno].minor = devno;
             return &g_video_class[devno];
         }
     }
+    usb_osal_leave_critical_section(flags);
     return NULL;
 }
 
 static void usbh_video_class_free(struct usbh_video *video_class)
 {
     uint8_t devno = video_class->minor;
+    size_t flags;
 
+    memset(video_class, 0, sizeof(struct usbh_video));
+    flags = usb_osal_enter_critical_section();
     if (devno < 32) {
         g_devinuse &= ~(1U << devno);
     }
-    memset(video_class, 0, sizeof(struct usbh_video));
+    usb_osal_leave_critical_section(flags);
 }
 
 int usbh_video_get(struct usbh_video *video_class, uint8_t request, uint8_t intf, uint8_t entity_id, uint8_t cs, uint8_t *buf, uint16_t len)

@@ -391,7 +391,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_xhci_alloc_device(hport->bus, hport);
     if (ret < 0) {
-        USB_LOG_ERR("Failed to allocate xHCI device,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to allocate xHCI device, errorcode:%d\r\n", ret);
         goto errout;
     }
 
@@ -404,7 +404,10 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < 8) {
-        USB_LOG_ERR("Failed to get device descriptor,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to get device descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
@@ -432,7 +435,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->slot_id) {
         ret = usbh_xhci_address_device(hport->bus, hport);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to address xHCI device,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to address xHCI device, errorcode:%d\r\n", ret);
             goto errout;
         }
     } else {
@@ -440,7 +443,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
         dev_addr = usbh_allocate_devaddr(&hport->bus->devgen);
         if (dev_addr < 0) {
             ret = dev_addr;
-            USB_LOG_ERR("Failed to allocate devaddr,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to allocate devaddr, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -453,7 +456,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
         ret = usbh_control_transfer(hport, &setup, NULL);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to set devaddr,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to set devaddr, errorcode:%d\r\n", ret);
             __usbh_free_devaddr(&hport->bus->devgen, (uint8_t)dev_addr);
             goto errout;
         }
@@ -473,7 +476,10 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < USB_SIZEOF_DEVICE_DESC) {
-        USB_LOG_ERR("Failed to get full device descriptor,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to get full device descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
@@ -483,7 +489,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
         goto errout;
     }
 
-    USB_LOG_INFO("New device found,idVendor:%04x,idProduct:%04x,bcdDevice:%04x\r\n",
+    USB_LOG_INFO("New device found,idVendor:%04x, idProduct:%04x, bcdDevice:%04x\r\n",
                  ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->idVendor,
                  ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->idProduct,
                  ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->bcdDevice);
@@ -503,7 +509,10 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < USB_SIZEOF_CONFIG_DESC) {
-        USB_LOG_ERR("Failed to get config descriptor,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to get config descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
@@ -530,7 +539,10 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < wTotalLength) {
-        USB_LOG_ERR("Failed to get full config descriptor,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to get full config descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
@@ -559,9 +571,9 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->device_desc.iManufacturer > 0) {
         /* Get Manufacturer string */
         memset(string_buffer, 0, 128);
-        ret = usbh_get_string_desc(hport, USB_STRING_MFC_INDEX, string_buffer, 128);
+        ret = usbh_get_string_desc(hport, USB_STRING_MFC_INDEX, string_buffer, sizeof(string_buffer) - 1);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to get Manufacturer string,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to get Manufacturer string, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -573,9 +585,9 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->device_desc.iProduct > 0) {
         /* Get Product string */
         memset(string_buffer, 0, 128);
-        ret = usbh_get_string_desc(hport, USB_STRING_PRODUCT_INDEX, string_buffer, 128);
+        ret = usbh_get_string_desc(hport, USB_STRING_PRODUCT_INDEX, string_buffer, sizeof(string_buffer) - 1);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to get Product string,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to get Product string, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -587,9 +599,9 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->device_desc.iSerialNumber > 0) {
         /* Get SerialNumber string */
         memset(string_buffer, 0, 128);
-        ret = usbh_get_string_desc(hport, USB_STRING_SERIAL_INDEX, string_buffer, 128);
+        ret = usbh_get_string_desc(hport, USB_STRING_SERIAL_INDEX, string_buffer, sizeof(string_buffer) - 1);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to get SerialNumber string,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to get SerialNumber string, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -607,7 +619,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_control_transfer(hport, &setup, NULL);
     if (ret < 0) {
-        USB_LOG_ERR("Failed to set configuration,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to set configuration, errorcode:%d\r\n", ret);
         goto errout;
     }
 
@@ -620,13 +632,14 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < 0 && (ret != -USB_ERR_STALL)) {
-        USB_LOG_ERR("Failed to get msosv1 compat id,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to get msosv1 compat id, errorcode:%d\r\n", ret);
         goto errout;
     }
 #endif
     USB_LOG_INFO("Enumeration success, start loading class driver\r\n");
     hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, USB_INTERFACE_ANY, USBH_EVENT_DEVICE_CONFIGURED);
-    /*search supported class driver*/
+
+    /*Search supported class driver*/
     for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
         intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
 
@@ -1231,7 +1244,7 @@ static void usbh_list_device(struct usbh_hub *hub, bool astree, bool verbose, in
             ret = 0;
             if (hport->device_desc.iManufacturer) {
                 memset(imbuf, 0, sizeof(imbuf));
-                ret = usbh_get_string_desc(hport, hport->device_desc.iManufacturer, imbuf, sizeof(imbuf));
+                ret = usbh_get_string_desc(hport, hport->device_desc.iManufacturer, imbuf, sizeof(imbuf) - 1);
                 if (ret == 0) {
                     imvalid = true;
                 }
@@ -1239,7 +1252,7 @@ static void usbh_list_device(struct usbh_hub *hub, bool astree, bool verbose, in
 
             if (hport->device_desc.iProduct) {
                 memset(ipbuf, 0, sizeof(ipbuf));
-                ret = usbh_get_string_desc(hport, hport->device_desc.iProduct, ipbuf, sizeof(ipbuf));
+                ret = usbh_get_string_desc(hport, hport->device_desc.iProduct, ipbuf, sizeof(ipbuf) - 1);
                 if (ret == 0) {
                     ipvalid = true;
                 }

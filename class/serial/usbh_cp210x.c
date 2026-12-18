@@ -70,6 +70,10 @@ static uint32_t cp210x_get_an205_rate(uint32_t baud)
             break;
     }
 
+    if (i == ARRAY_SIZE(cp210x_an205_table1)) {
+        return 0;
+    }
+
     return cp210x_an205_table1[i].rate;
 }
 

@@ -158,7 +158,8 @@ struct usbd_interface *usbd_display_init_intf(struct usbd_interface *intf,
         USB_ASSERT_MSG((frame[i].frame_bufsize % 16384) == 0, "frame_bufsize must be the multiple of 16384");
     }
 
-    usbd_display_frame_create(frame, count);
+    int ret = usbd_display_frame_create(frame, count);
+    USB_ASSERT(ret == 0);
     return intf;
 }
 

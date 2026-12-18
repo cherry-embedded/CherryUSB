@@ -314,8 +314,15 @@ static bool usbd_get_descriptor(uint8_t busid, uint16_t type_index, uint8_t **da
                     return true;
                 }
 
-                uint16_t str_size = strlen(string);
-                uint16_t total_size = 2 * str_size + 2;
+                size_t str_size;
+                uint16_t total_size;
+
+                str_size = strlen(string);
+                if (str_size > ((UINT8_MAX - 2) / 2)) {
+                    return false;
+                }
+
+                total_size = 2 * str_size + 2;
                 if (total_size > CONFIG_USBDEV_REQUEST_BUFFER_LEN) {
                     USB_LOG_ERR("string size overflow\r\n");
                     return false;
@@ -411,6 +418,9 @@ static bool usbd_set_configuration(uint8_t busid, uint8_t config_index, uint8_t 
     uint32_t current_desc_len = 0;
 
     p = g_usbd_core[busid].descriptors->config_descriptor_callback(g_usbd_core[busid].speed);
+    if (p == NULL) {
+        return false;
+    }
 
     /* configure endpoints for this configuration/altsetting */
     while (p[DESC_bLength] != 0U) {
@@ -493,6 +503,9 @@ static bool usbd_set_interface(uint8_t busid, uint8_t iface, uint8_t alt_setting
     uint32_t current_desc_len = 0;
 
     p = g_usbd_core[busid].descriptors->config_descriptor_callback(g_usbd_core[busid].speed);
+    if (p == NULL) {
+        return false;
+    }
 
     USB_LOG_DBG("iface %u alt_setting %u\r\n", iface, alt_setting);
 
@@ -1165,9 +1178,6 @@ void usbd_event_reset_handler(uint8_t busid)
     g_usbd_core[busid].ep0_next_state = USBD_EP0_STATE_SETUP;
     g_usbd_core[busid].speed = USB_SPEED_UNKNOWN;
 
-    USB_ASSERT_MSG(g_usbd_core[busid].descriptors->device_descriptor_callback != NULL,
-                   "device_descriptor_callback is NULL\r\n");
-
     struct usb_device_descriptor *device_desc = (struct usb_device_descriptor *)g_usbd_core[busid].descriptors->device_descriptor_callback(g_usbd_core[busid].speed);
     ep0.wMaxPacketSize = device_desc->bMaxPacketSize0;
 
@@ -1399,9 +1409,10 @@ void usbd_event_ep_out_complete_handler(uint8_t busid, uint8_t ep, uint32_t nbyt
 
 void usbd_desc_register(uint8_t busid, const struct usb_descriptor *desc)
 {
-    if (busid >= CONFIG_USBDEV_MAX_BUS) {
-        return;
-    }
+    USB_ASSERT(busid < CONFIG_USBDEV_MAX_BUS);
+    USB_ASSERT(desc != NULL &&
+               desc->device_descriptor_callback != NULL &&
+               desc->config_descriptor_callback != NULL);
 
     memset(&g_usbd_core[busid], 0, sizeof(struct usbd_core_priv));
 
@@ -1416,7 +1427,9 @@ void usbd_desc_register(uint8_t busid, const struct usb_descriptor *desc)
 
 void usbd_add_interface(uint8_t busid, struct usbd_interface *intf)
 {
-    USB_ASSERT_MSG(g_usbd_core[busid].intf_offset < CONFIG_USBDEV_MAX_INTERFACES, "Too many interfaces\r\n");
+    USB_ASSERT(busid < CONFIG_USBDEV_MAX_BUS);
+    USB_ASSERT(intf != NULL);
+    USB_ASSERT(g_usbd_core[busid].intf_offset < CONFIG_USBDEV_MAX_INTERFACES);
 
     intf->intf_num = g_usbd_core[busid].intf_offset;
     g_usbd_core[busid].intf[g_usbd_core[busid].intf_offset] = intf;
@@ -1425,9 +1438,8 @@ void usbd_add_interface(uint8_t busid, struct usbd_interface *intf)
 
 void usbd_add_endpoint(uint8_t busid, struct usbd_endpoint *ep)
 {
-    if (busid >= CONFIG_USBDEV_MAX_BUS) {
-        return;
-    }
+    USB_ASSERT(busid < CONFIG_USBDEV_MAX_BUS);
+    USB_ASSERT(ep != NULL && ep->ep_cb != NULL);
 
     if (ep->ep_addr & 0x80) {
         g_usbd_core[busid].tx_msg[ep->ep_addr & 0x7f].ep = ep->ep_addr;
@@ -1599,13 +1611,14 @@ int usbd_initialize(uint8_t busid, uintptr_t reg_base, void (*event_handler)(uin
     int ret;
     struct usbd_bus *bus;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBDEV_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBDEV_MAX_BUS);
+    USB_ASSERT(event_handler != NULL);
 
     bus = &g_usbdev_bus[busid];
     bus->busid = busid;
     bus->reg_base = reg_base;
 #if defined(CONFIG_USBDEV_MULT_DC)
-    USB_ASSERT_MSG(g_usbdev_bus[busid].driver != NULL, "usb dc driver is not registered");
+    USB_ASSERT(g_usbdev_bus[busid].driver != NULL);
 #endif
 
 #ifdef CONFIG_USBDEV_EP0_THREAD
@@ -1624,10 +1637,10 @@ int usbd_initialize(uint8_t busid, uintptr_t reg_base, void (*event_handler)(uin
 
 int usbd_deinitialize(uint8_t busid)
 {
-    USB_ASSERT_MSG(busid < CONFIG_USBDEV_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBDEV_MAX_BUS);
 
 #if defined(CONFIG_USBDEV_MULT_DC)
-    USB_ASSERT_MSG(g_usbdev_bus[busid].driver != NULL, "usb dc driver is not registered");
+    USB_ASSERT(g_usbdev_bus[busid].driver != NULL);
 #endif
 
     usb_dc_deinit(busid);
@@ -1660,8 +1673,8 @@ void usbd_register_dc_driver(uint8_t busid, const struct usbd_dc_driver *driver)
 {
     struct usbd_bus *bus;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBDEV_MAX_BUS, "bus overflow\r\n");
-    USB_ASSERT_MSG(driver != NULL, "dc driver driver is NULL\r\n");
+    USB_ASSERT(busid < CONFIG_USBDEV_MAX_BUS);
+    USB_ASSERT(driver != NULL);
 
     bus = &g_usbdev_bus[busid];
 

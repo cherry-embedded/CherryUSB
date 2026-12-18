@@ -60,26 +60,33 @@ static float volume_roundf(float x)
 static struct usbh_audio *usbh_audio_class_alloc(void)
 {
     uint8_t devno;
+    size_t flags = usb_osal_enter_critical_section();
 
     for (devno = 0; devno < CONFIG_USBHOST_MAX_AUDIO_CLASS; devno++) {
         if ((g_devinuse & (1U << devno)) == 0) {
             g_devinuse |= (1U << devno);
+            usb_osal_leave_critical_section(flags);
+
             memset(&g_audio_class[devno], 0, sizeof(struct usbh_audio));
             g_audio_class[devno].minor = devno;
             return &g_audio_class[devno];
         }
     }
+    usb_osal_leave_critical_section(flags);
     return NULL;
 }
 
 static void usbh_audio_class_free(struct usbh_audio *audio_class)
 {
     uint8_t devno = audio_class->minor;
+    size_t flags;
 
+    memset(audio_class, 0, sizeof(struct usbh_audio));
+    flags = usb_osal_enter_critical_section();
     if (devno < 32) {
         g_devinuse &= ~(1U << devno);
     }
-    memset(audio_class, 0, sizeof(struct usbh_audio));
+    usb_osal_leave_critical_section(flags);
 }
 
 static int usbh_audio_check_ac_descriptors(const uint8_t *desc, uint32_t remaining_length)
