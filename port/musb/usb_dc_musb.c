@@ -6,6 +6,11 @@
 #include "usbd_core.h"
 #include "usb_musb_reg.h"
 
+#if defined(CONFIG_USB_MUSB_SUNXI) && defined(CONFIG_USB_MUSB_DMA_ENABLE)
+#error "MUSB device DMA is not supported on sunxi. Disable CONFIG_USB_MUSB_DMA_ENABLE."
+#undef CONFIG_USB_MUSB_DMA_ENABLE
+#endif
+
 #define MUSB_REGS ((struct musb_regs *)(uintptr_t)g_usbdev_bus[0].reg_base)
 
 typedef enum {
@@ -24,6 +29,10 @@ struct musb_ep_state {
     uint8_t ep_type;    /* Endpoint type */
     uint8_t ep_stalled; /* Endpoint stall flag */
     uint8_t ep_enable;  /* Endpoint enable */
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    bool dma_active;
+    uint16_t rx_count;
+#endif
     uint8_t *xfer_buf;
     uint32_t xfer_len;
     uint32_t actual_xfer_len;
@@ -32,16 +41,13 @@ struct musb_ep_state {
 /* Driver state */
 struct musb_udc {
     volatile uint8_t dev_addr;
+    uint8_t total_ep_num;
+    uint8_t dma_channels;
+    uint32_t ram_size;
     __attribute__((aligned(32))) struct usb_setup_packet setup;
-    struct musb_ep_state in_ep[CONFIG_USB_MUSB_EP_NUM];  /*!< IN endpoint parameters*/
-    struct musb_ep_state out_ep[CONFIG_USB_MUSB_EP_NUM]; /*!< OUT endpoint parameters */
+    struct musb_ep_state in_ep[8];  /*!< IN endpoint parameters*/
+    struct musb_ep_state out_ep[8]; /*!< OUT endpoint parameters */
 } g_musb_udc;
-
-#define MUSB_EP_AUTO_SET   (1U << 0)
-#define MUSB_EP_AUTO_CLEAR (1U << 2)
-#define MUSB_EP_DMA_MODE_0 (1U << 3)
-#define MUSB_EP_DMA_MODE_1 (1U << 4)
-#define MUSB_EP_DIS_NYET   (1U << 5)
 
 static volatile uint8_t usb_ep0_state = USB_EP0_STATE_SETUP;
 
@@ -157,6 +163,77 @@ static uint32_t usbd_musb_fifo_config(struct musb_fifo_cfg *cfg, uint32_t offset
     return (offset + fifo_used);
 }
 
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+static struct musb_ep_state *musb_ep_state(uint8_t ep)
+{
+    uint8_t idx = USB_EP_GET_IDX(ep);
+
+    return USB_EP_DIR_IS_IN(ep) ? &g_musb_udc.in_ep[idx] : &g_musb_udc.out_ep[idx];
+}
+
+static void musb_dma_start(uint8_t ep, uint32_t len)
+{
+    uint8_t idx = USB_EP_GET_IDX(ep);
+    struct musb_ep_state *state = musb_ep_state(ep);
+    struct __musb_dma_regs *dma = MUSB_DMA(idx);
+    uint16_t ctl = (idx << MUSB_DMACTL_EP_SHIFT) | MUSB_DMACTL_BRSTM_INC16 | MUSB_DMACTL_IE;
+    uint8_t csr = 0;
+
+    if (USB_EP_DIR_IS_IN(ep)) {
+        csr = MUSB_EP(idx)->txcsrh | MUSB_TXCSRH_MODE | MUSB_TXCSRH_DMAEN;
+
+        ctl |= MUSB_DMACTL_DIR;
+        if (len > state->ep_mps) {
+            csr |= MUSB_TXCSRH_AUTOSET | MUSB_TXCSRH_DMAMOD;
+            ctl |= MUSB_DMACTL_MODE;
+        }
+    }
+
+    state->dma_active = true;
+    dma->dmaaddr = (uint32_t)(uintptr_t)state->xfer_buf;
+    dma->dmacount = len;
+    dma->dmactl = ctl | MUSB_DMACTL_ENABLE;
+
+    /* Arm the channel before allowing the FIFO to request DMA. */
+    if (USB_EP_DIR_IS_IN(ep)) {
+        MUSB_EP(idx)->txcsrh = csr;
+        MUSB_REGS->txie |= MUSB_TXIE_EP(idx);
+    } else {
+        MUSB_EP(idx)->rxcsrh |= MUSB_RXCSRH_DMAEN;
+    }
+}
+
+static void musb_dma_stop(uint8_t ep)
+{
+    struct musb_ep_state *state = musb_ep_state(ep);
+    uint8_t idx = USB_EP_GET_IDX(ep);
+
+    if (!state->dma_active) {
+        return;
+    }
+
+    if (USB_EP_DIR_IS_IN(ep)) {
+        /* DMAEN must be cleared before DMAMOD. */
+        MUSB_EP(idx)->txcsrh &= ~(MUSB_TXCSRH_DMAEN | MUSB_TXCSRH_AUTOSET);
+        MUSB_EP(idx)->txcsrh &= ~MUSB_TXCSRH_DMAMOD;
+    } else {
+        MUSB_EP(idx)->rxcsrh &= ~MUSB_RXCSRH_DMAEN;
+    }
+    MUSB_DMA(idx)->dmactl = 0;
+    state->dma_active = false;
+}
+
+static void musb_dma_reset(void)
+{
+    for (uint8_t idx = 1; idx < g_musb_udc.total_ep_num; idx++) {
+        musb_dma_stop(g_musb_udc.in_ep[idx].ep_enable ? USB_ENDPOINT_IN(idx) : idx);
+    }
+    if (g_musb_udc.dma_channels) {
+        (void)MUSB_REGS->dmaintr;
+    }
+}
+#endif
+
 extern void usb_dc_low_level_init(uint8_t busid);
 extern void usb_dc_low_level_deinit(uint8_t busid);
 
@@ -167,6 +244,28 @@ int usb_dc_init(uint8_t busid)
     struct musb_fifo_cfg *cfg;
 
     usb_dc_low_level_init(busid);
+
+    memset(&g_musb_udc, 0, sizeof(g_musb_udc));
+#ifdef CONFIG_USB_MUSB_SUNXI
+    g_musb_udc.total_ep_num = MUSB_SUNXI_EP_NUM;
+    g_musb_udc.dma_channels = MUSB_SUNXI_DMA_CHANNELS;
+    g_musb_udc.ram_size = MUSB_SUNXI_RAM_SIZE;
+#else
+    uint8_t raminfo = MUSB_REGS->raminfo;
+    uint8_t epinfo = MUSB_REGS->epinfo;
+    uint8_t ram_bits = (raminfo & MUSB_RAMINFO_RAMBITS_MASK) >> MUSB_RAMINFO_RAMBITS_SHIFT;
+    uint8_t tx_ep = (epinfo & MUSB_EPINFO_TXEP_MASK) >> MUSB_EPINFO_TXEP_SHIFT;
+    uint8_t rx_ep = (epinfo & MUSB_EPINFO_RXEP_MASK) >> MUSB_EPINFO_RXEP_SHIFT;
+
+    /* TX and RX share endpoint numbers. EP0 is separate. */
+    g_musb_udc.total_ep_num = MIN(MAX(tx_ep, rx_ep) + 1U, ARRAY_SIZE(g_musb_udc.in_ep));
+    g_musb_udc.dma_channels = (raminfo & MUSB_RAMINFO_DMACHAN_MASK) >> MUSB_RAMINFO_DMACHAN_SHIFT;
+    g_musb_udc.ram_size = 1U << ram_bits;
+
+    USB_LOG_INFO("MUSB RAMINFO=0x%02x RAM bits=%u RAM size=%u bytes DMA channels=%u\r\n",
+                 raminfo, ram_bits, (unsigned int)g_musb_udc.ram_size, g_musb_udc.dma_channels);
+    USB_LOG_INFO("MUSB EPINFO=0x%02x TX endpoints=%u RX endpoints=%u\r\n", epinfo, tx_ep, rx_ep);
+#endif
 
 #ifdef CONFIG_USB_HS
     MUSB_REGS->power |= MUSB_POWER_HSENAB;
@@ -185,7 +284,7 @@ int usb_dc_init(uint8_t busid)
         offset = usbd_musb_fifo_config(&cfg[i], offset);
     }
 
-    USB_ASSERT_MSG(offset <= usb_get_musb_ram_size(), "Your fifo config is overflow, please check");
+    USB_ASSERT_MSG(offset <= g_musb_udc.ram_size, "Your fifo config is overflow, please check");
 
     /* Enable USB interrupts */
     MUSB_REGS->ie = MUSB_IE_RESET | MUSB_IE_SUSPEND | MUSB_IE_RESUME;
@@ -206,6 +305,9 @@ int usb_dc_deinit(uint8_t busid)
     MUSB_REGS->txie = 0;
     MUSB_REGS->rxie = 0;
 
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    musb_dma_reset();
+#endif
     MUSB_REGS->power &= ~MUSB_POWER_SOFTCONN;
 
     usb_dc_low_level_deinit(busid);
@@ -249,8 +351,7 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
 {
     uint8_t ep_idx = USB_EP_GET_IDX(ep->bEndpointAddress);
     uint8_t old_ep_idx;
-    uint32_t ui32Flags = 0;
-    uint16_t ui32Register = 0;
+    uint8_t csr = 0;
 
     if (ep_idx == 0) {
         g_musb_udc.out_ep[0].ep_mps = USB_CTRL_EP_MPS;
@@ -262,7 +363,16 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
         return 0;
     }
 
-    USB_ASSERT_MSG(ep_idx < CONFIG_USB_MUSB_EP_NUM, "Ep addr %02x overflow", ep->bEndpointAddress);
+    USB_ASSERT_MSG(ep_idx < g_musb_udc.total_ep_num, "Ep addr %02x overflow", ep->bEndpointAddress);
+
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (musb_ep_state(ep->bEndpointAddress ^ USB_EP_DIR_MASK)->ep_enable) {
+        return -USB_ERR_BUSY;
+    }
+    if (musb_ep_state(ep->bEndpointAddress)->ep_enable) {
+        usbd_ep_close(busid, ep->bEndpointAddress);
+    }
+#endif
 
     old_ep_idx = MUSB_REGS->epidx;
     MUSB_REGS->epidx = ep_idx;
@@ -279,37 +389,10 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
 
         MUSB_EP(ep_idx)->rxmaxp = USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
 
-        //
-        // Allow auto clearing of RxPktRdy when packet of size max packet
-        // has been unloaded from the FIFO.
-        //
-        if (ui32Flags & MUSB_EP_AUTO_CLEAR) {
-            ui32Register = MUSB_RXCSRH_AUTOCL;
+        if (USB_GET_ENDPOINT_TYPE(ep->bmAttributes) == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+            csr = MUSB_RXCSRH_ISO;
         }
-        //
-        // Configure the DMA mode.
-        //
-        if (ui32Flags & MUSB_EP_DMA_MODE_1) {
-            ui32Register |= MUSB_RXCSRH_DMAEN | MUSB_RXCSRH_DMAMOD;
-        } else if (ui32Flags & MUSB_EP_DMA_MODE_0) {
-            ui32Register |= MUSB_RXCSRH_DMAEN;
-        }
-        //
-        // If requested, disable NYET responses for high-speed bulk and
-        // interrupt endpoints.
-        //
-        if (ui32Flags & MUSB_EP_DIS_NYET) {
-            ui32Register |= MUSB_RXCSRH_DISNYET;
-        }
-
-        //
-        // Enable isochronous mode if requested.
-        //
-        if (USB_GET_ENDPOINT_TYPE(ep->bmAttributes) == 0x01) {
-            ui32Register |= MUSB_RXCSRH_ISO;
-        }
-
-        MUSB_EP(ep_idx)->rxcsrh = ui32Register;
+        MUSB_EP(ep_idx)->rxcsrh = csr;
 
         // Reset the Data toggle to zero.
         if (MUSB_EP(ep_idx)->rxcsrl & MUSB_RXCSRL_RXRDY) {
@@ -318,7 +401,9 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
             MUSB_EP(ep_idx)->rxcsrl = MUSB_RXCSRL_CLRDT;
         }
 
-        MUSB_EP(ep_idx)->txcsrh &= ~MUSB_TXCSRH_MODE;
+        if (!g_musb_udc.in_ep[ep_idx].ep_enable) {
+            MUSB_EP(ep_idx)->txcsrh &= ~MUSB_TXCSRH_MODE;
+        }
     } else {
         g_musb_udc.in_ep[ep_idx].ep_mps = USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
         g_musb_udc.in_ep[ep_idx].ep_type = USB_GET_ENDPOINT_TYPE(ep->bmAttributes);
@@ -331,31 +416,10 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
 
         MUSB_EP(ep_idx)->txmaxp = USB_GET_MAXPACKETSIZE(ep->wMaxPacketSize);
 
-        //
-        // Allow auto setting of TxPktRdy when max packet size has been loaded
-        // into the FIFO.
-        //
-        if (ui32Flags & MUSB_EP_AUTO_SET) {
-            ui32Register |= MUSB_TXCSRH_AUTOSET;
+        if (USB_GET_ENDPOINT_TYPE(ep->bmAttributes) == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+            csr = MUSB_TXCSRH_ISO;
         }
-
-        //
-        // Configure the DMA mode.
-        //
-        if (ui32Flags & MUSB_EP_DMA_MODE_1) {
-            ui32Register |= MUSB_TXCSRH_DMAEN | MUSB_TXCSRH_DMAMOD;
-        } else if (ui32Flags & MUSB_EP_DMA_MODE_0) {
-            ui32Register |= MUSB_TXCSRH_DMAEN;
-        }
-
-        //
-        // Enable isochronous mode if requested.
-        //
-        if (USB_GET_ENDPOINT_TYPE(ep->bmAttributes) == 0x01) {
-            ui32Register |= MUSB_TXCSRH_ISO;
-        }
-
-        MUSB_EP(ep_idx)->txcsrh = ui32Register | MUSB_TXCSRH_MODE;
+        MUSB_EP(ep_idx)->txcsrh = csr | MUSB_TXCSRH_MODE;
 
         // Reset the Data toggle to zero.
         if (MUSB_EP(ep_idx)->txcsrl & MUSB_TXCSRL_TXRDY) {
@@ -372,6 +436,20 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
 
 int usbd_ep_close(uint8_t busid, const uint8_t ep)
 {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    uint8_t idx = USB_EP_GET_IDX(ep);
+    struct musb_ep_state *state = musb_ep_state(ep);
+
+    if (idx && state->ep_enable) {
+        if (USB_EP_DIR_IS_IN(ep)) {
+            MUSB_REGS->txie &= ~MUSB_TXIE_EP(idx);
+        } else {
+            MUSB_REGS->rxie &= ~MUSB_RXIE_EP(idx);
+        }
+        musb_dma_stop(ep);
+        state->ep_enable = false;
+    }
+#endif
     return 0;
 }
 
@@ -388,6 +466,10 @@ int usbd_ep_set_stall(uint8_t busid, const uint8_t ep)
             usb_ep0_state = USB_EP0_STATE_STALL;
             MUSB_EP(ep_idx)->csrl0 |= (MUSB_CSRL0_STALL | MUSB_CSRL0_RXRDYC);
         } else {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+            MUSB_REGS->rxie &= ~MUSB_RXIE_EP(ep_idx);
+            musb_dma_stop(ep);
+#endif
             MUSB_EP(ep_idx)->rxcsrl |= MUSB_RXCSRL_STALL;
         }
     } else {
@@ -395,6 +477,10 @@ int usbd_ep_set_stall(uint8_t busid, const uint8_t ep)
             usb_ep0_state = USB_EP0_STATE_STALL;
             MUSB_EP(ep_idx)->csrl0 |= (MUSB_CSRL0_STALL | MUSB_CSRL0_RXRDYC);
         } else {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+            MUSB_REGS->txie &= ~MUSB_TXIE_EP(ep_idx);
+            musb_dma_stop(ep);
+#endif
             MUSB_EP(ep_idx)->txcsrl |= MUSB_TXCSRL_STALL;
         }
     }
@@ -465,12 +551,22 @@ int usbd_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data, ui
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
+#ifdef CONFIG_USB_DCACHE_ENABLE
+    USB_ASSERT_MSG(!((uintptr_t)data % CONFIG_USB_ALIGN_SIZE), "data is not aligned %d", CONFIG_USB_ALIGN_SIZE);
+#endif
+
     if (!data && data_len) {
         return -1;
     }
+
     if (!g_musb_udc.in_ep[ep_idx].ep_enable) {
         return -2;
     }
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (g_musb_udc.in_ep[ep_idx].dma_active) {
+        return -3;
+    }
+#endif
 
     old_ep_idx = MUSB_REGS->epidx;
     MUSB_REGS->epidx = ep_idx;
@@ -499,6 +595,15 @@ int usbd_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data, ui
         MUSB_REGS->epidx = old_ep_idx;
         return 0;
     }
+
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (ep_idx && ep_idx < g_musb_udc.dma_channels) {
+        usb_dcache_clean((uintptr_t)data, USB_ALIGN_UP(data_len, CONFIG_USB_ALIGN_SIZE));
+        musb_dma_start(ep, data_len);
+        MUSB_REGS->epidx = old_ep_idx;
+        return 0;
+    }
+#endif
     data_len = MIN(data_len, g_musb_udc.in_ep[ep_idx].ep_mps);
 
     musb_write_packet(ep_idx, (uint8_t *)data, data_len);
@@ -524,12 +629,22 @@ int usbd_ep_start_read(uint8_t busid, const uint8_t ep, uint8_t *data, uint32_t 
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
+#ifdef CONFIG_USB_DCACHE_ENABLE
+    USB_ASSERT_MSG(!((uintptr_t)data % CONFIG_USB_ALIGN_SIZE), "data is not aligned %d", CONFIG_USB_ALIGN_SIZE);
+#endif
+
     if (!data && data_len) {
         return -1;
     }
+
     if (!g_musb_udc.out_ep[ep_idx].ep_enable) {
         return -2;
     }
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (g_musb_udc.out_ep[ep_idx].dma_active) {
+        return -3;
+    }
+#endif
 
     old_ep_idx = MUSB_REGS->epidx;
     MUSB_REGS->epidx = ep_idx;
@@ -548,6 +663,11 @@ int usbd_ep_start_read(uint8_t busid, const uint8_t ep, uint8_t *data, uint32_t 
     if (ep_idx == 0) {
         usb_ep0_state = USB_EP0_STATE_OUT_DATA;
     } else {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+        if (ep_idx < g_musb_udc.dma_channels) {
+            usb_dcache_invalidate((uintptr_t)data, USB_ALIGN_UP(data_len, CONFIG_USB_ALIGN_SIZE));
+        }
+#endif
         MUSB_REGS->rxie |= MUSB_RXIE_EP(ep_idx);
     }
     MUSB_REGS->epidx = old_ep_idx;
@@ -575,6 +695,12 @@ static void handle_ep0(void)
         g_musb_udc.dev_addr = 0;
     }
 
+    /* The next SETUP can already be in the FIFO at the status IN interrupt. */
+    if (usb_ep0_state == USB_EP0_STATE_IN_STATUS || usb_ep0_state == USB_EP0_STATE_IN_ZLP) {
+        usb_ep0_state = USB_EP0_STATE_SETUP;
+        usbd_event_ep_in_complete_handler(0, 0x80, 0);
+    }
+
     switch (usb_ep0_state) {
         case USB_EP0_STATE_SETUP:
             if (ep0_status & MUSB_CSRL0_RXRDY) {
@@ -584,7 +710,7 @@ static void handle_ep0(void)
                     return;
                 }
 
-                musb_read_packet(0, (uint8_t *)&g_musb_udc.setup, 8);
+                musb_read_packet(ep_idx, (uint8_t *)&g_musb_udc.setup, 8);
                 if (g_musb_udc.setup.wLength) {
                     MUSB_EP(ep_idx)->csrl0 = MUSB_CSRL0_RXRDYC;
                 } else {
@@ -624,13 +750,71 @@ static void handle_ep0(void)
                 }
             }
             break;
-        case USB_EP0_STATE_IN_STATUS:
-        case USB_EP0_STATE_IN_ZLP:
-            usb_ep0_state = USB_EP0_STATE_SETUP;
-            usbd_event_ep_in_complete_handler(0, 0x80, 0);
+        default:
             break;
     }
 }
+
+static void musb_rx_complete(uint8_t idx, uint16_t count)
+{
+    struct musb_ep_state *state = &g_musb_udc.out_ep[idx];
+
+    MUSB_EP(idx)->rxcsrl &= ~MUSB_RXCSRL_RXRDY;
+    state->xfer_buf += count;
+    state->actual_xfer_len += count;
+    state->xfer_len -= count;
+
+    if (count < state->ep_mps || !state->xfer_len) {
+        MUSB_REGS->rxie &= ~MUSB_RXIE_EP(idx);
+        usbd_event_ep_out_complete_handler(0, idx, state->actual_xfer_len);
+    } else {
+        MUSB_REGS->rxie |= MUSB_RXIE_EP(idx);
+    }
+}
+
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+static uint32_t musb_dma_irq(uint32_t txis)
+{
+    uint8_t status = MUSB_REGS->dmaintr;
+
+    for (uint8_t idx = 1; status && idx < g_musb_udc.total_ep_num; idx++) {
+        uint8_t ep;
+        struct musb_ep_state *state;
+        uint16_t ctl;
+
+        ep = g_musb_udc.in_ep[idx].ep_enable ? USB_ENDPOINT_IN(idx) : idx;
+        state = musb_ep_state(ep);
+        if (!state->dma_active || !(status & MUSB_DMAINTR_CH(idx))) {
+            continue;
+        }
+        status &= ~MUSB_DMAINTR_CH(idx);
+
+        MUSB_REGS->epidx = idx;
+        ctl = MUSB_DMA(idx)->dmactl;
+        musb_dma_stop(ep);
+        if (ctl & MUSB_DMACTL_ERR) {
+            if (USB_EP_DIR_IS_IN(ep)) {
+                txis &= ~MUSB_TXIS_EP(idx);
+            }
+            USB_LOG_ERR("MUSB DMA bus error on ep %02x\r\n", ep);
+            usbd_ep_set_stall(0, ep);
+            continue;
+        }
+
+        if (USB_EP_DIR_IS_OUT(ep)) {
+            musb_rx_complete(idx, state->rx_count);
+        } else if (!(ctl & MUSB_DMACTL_MODE) || (state->xfer_len % state->ep_mps)) {
+            /* AUTOSET leaves a short tail in the FIFO. */
+            txis &= ~MUSB_TXIS_EP(idx);
+            MUSB_EP(idx)->txcsrl = MUSB_TXCSRL_TXRDY;
+        } else {
+            /* The host may already have consumed the last full packet. */
+            txis |= MUSB_TXIS_EP(idx);
+        }
+    }
+    return txis;
+}
+#endif
 
 void USBD_IRQHandler(uint8_t busid)
 {
@@ -639,7 +823,6 @@ void USBD_IRQHandler(uint8_t busid)
     uint32_t rxis;
     uint8_t old_ep_idx;
     uint8_t ep_idx;
-    uint16_t write_count, read_count;
 
     if (MUSB_REGS->devctl & MUSB_DEVCTL_HOST) {
         return;
@@ -655,7 +838,13 @@ void USBD_IRQHandler(uint8_t busid)
 
     /* Receive a reset signal from the USB bus */
     if (is & MUSB_IS_RESET) {
-        memset(&g_musb_udc, 0, sizeof(struct musb_udc));
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+        musb_dma_reset();
+#endif
+        g_musb_udc.dev_addr = 0;
+        memset(&g_musb_udc.setup, 0, sizeof(g_musb_udc.setup));
+        memset(g_musb_udc.in_ep, 0, sizeof(g_musb_udc.in_ep));
+        memset(g_musb_udc.out_ep, 0, sizeof(g_musb_udc.out_ep));
         usbd_event_reset_handler(0);
         MUSB_REGS->txie = MUSB_TXIE_EP(0);
         MUSB_REGS->rxie = 0;
@@ -678,6 +867,12 @@ void USBD_IRQHandler(uint8_t busid)
     }
 
     txis &= MUSB_REGS->txie;
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (g_musb_udc.dma_channels) {
+        txis = musb_dma_irq(txis);
+    }
+#endif
+
     /* Handle EP0 interrupt */
     if (txis & MUSB_TXIS_EP(0)) {
         MUSB_REGS->txis = MUSB_TXIS_EP(0);
@@ -686,66 +881,67 @@ void USBD_IRQHandler(uint8_t busid)
         txis &= ~MUSB_TXIS_EP(0);
     }
 
-    ep_idx = 1;
-    while (txis) {
+    for (ep_idx = 1; txis && ep_idx < g_musb_udc.total_ep_num; ep_idx++) {
         if (txis & MUSB_TXIS_EP(ep_idx)) {
+            struct musb_ep_state *state = &g_musb_udc.in_ep[ep_idx];
+            uint32_t count = MIN(state->xfer_len, state->ep_mps);
+
             MUSB_REGS->epidx = ep_idx;
             MUSB_REGS->txis = MUSB_TXIS_EP(ep_idx);
+            txis &= ~MUSB_TXIS_EP(ep_idx);
             if (MUSB_EP(ep_idx)->txcsrl & MUSB_TXCSRL_UNDRN) {
                 MUSB_EP(ep_idx)->txcsrl &= ~MUSB_TXCSRL_UNDRN;
             }
 
-            if (g_musb_udc.in_ep[ep_idx].xfer_len > g_musb_udc.in_ep[ep_idx].ep_mps) {
-                g_musb_udc.in_ep[ep_idx].xfer_buf += g_musb_udc.in_ep[ep_idx].ep_mps;
-                g_musb_udc.in_ep[ep_idx].actual_xfer_len += g_musb_udc.in_ep[ep_idx].ep_mps;
-                g_musb_udc.in_ep[ep_idx].xfer_len -= g_musb_udc.in_ep[ep_idx].ep_mps;
-            } else {
-                g_musb_udc.in_ep[ep_idx].xfer_buf += g_musb_udc.in_ep[ep_idx].xfer_len;
-                g_musb_udc.in_ep[ep_idx].actual_xfer_len += g_musb_udc.in_ep[ep_idx].xfer_len;
-                g_musb_udc.in_ep[ep_idx].xfer_len = 0;
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+            if (ep_idx < g_musb_udc.dma_channels) {
+                if (state->dma_active || (MUSB_EP(ep_idx)->txcsrl & (MUSB_TXCSRL_TXRDY | MUSB_TXCSRL_FIFONE))) {
+                    continue;
+                }
+                count = state->xfer_len;
             }
-
-            if (g_musb_udc.in_ep[ep_idx].xfer_len == 0) {
+#endif
+            state->actual_xfer_len += count;
+            state->xfer_len -= count;
+            if (!state->xfer_len) {
                 MUSB_REGS->txie &= ~MUSB_TXIE_EP(ep_idx);
-                usbd_event_ep_in_complete_handler(0, ep_idx | 0x80, g_musb_udc.in_ep[ep_idx].actual_xfer_len);
+                usbd_event_ep_in_complete_handler(0, ep_idx | 0x80, state->actual_xfer_len);
             } else {
-                write_count = MIN(g_musb_udc.in_ep[ep_idx].xfer_len, g_musb_udc.in_ep[ep_idx].ep_mps);
-
-                musb_write_packet(ep_idx, g_musb_udc.in_ep[ep_idx].xfer_buf, write_count);
+                state->xfer_buf += count;
+                musb_write_packet(ep_idx, state->xfer_buf, MIN(state->xfer_len, state->ep_mps));
                 MUSB_EP(ep_idx)->txcsrl = MUSB_TXCSRL_TXRDY;
             }
-
-            txis &= ~MUSB_TXIS_EP(ep_idx);
         }
-        ep_idx++;
     }
 
     rxis &= MUSB_REGS->rxie;
-    ep_idx = 1;
-    while (rxis) {
+    for (ep_idx = 1; rxis && ep_idx < g_musb_udc.total_ep_num; ep_idx++) {
         if (rxis & MUSB_RXIS_EP(ep_idx)) {
+            struct musb_ep_state *state = &g_musb_udc.out_ep[ep_idx];
+
             MUSB_REGS->epidx = ep_idx;
             MUSB_REGS->rxis = MUSB_RXIS_EP(ep_idx);
-            if (MUSB_EP(ep_idx)->rxcsrl & MUSB_RXCSRL_RXRDY) {
-                read_count = MUSB_EP(ep_idx)->rxcount;
-
-                musb_read_packet(ep_idx, g_musb_udc.out_ep[ep_idx].xfer_buf, read_count);
-                MUSB_EP(ep_idx)->rxcsrl &= ~(MUSB_RXCSRL_RXRDY);
-
-                g_musb_udc.out_ep[ep_idx].xfer_buf += read_count;
-                g_musb_udc.out_ep[ep_idx].actual_xfer_len += read_count;
-                g_musb_udc.out_ep[ep_idx].xfer_len -= read_count;
-
-                if ((read_count < g_musb_udc.out_ep[ep_idx].ep_mps) || (g_musb_udc.out_ep[ep_idx].xfer_len == 0)) {
-                    MUSB_REGS->rxie &= ~MUSB_RXIE_EP(ep_idx);
-                    usbd_event_ep_out_complete_handler(0, ep_idx, g_musb_udc.out_ep[ep_idx].actual_xfer_len);
-                } else {
-                }
-            }
-
             rxis &= ~MUSB_RXIS_EP(ep_idx);
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+            if (state->dma_active) {
+                continue;
+            }
+#endif
+            if (MUSB_EP(ep_idx)->rxcsrl & MUSB_RXCSRL_RXRDY) {
+                uint16_t read_count = MUSB_EP(ep_idx)->rxcount;
+
+                read_count = MIN(read_count, state->xfer_len);
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+                if (ep_idx < g_musb_udc.dma_channels && read_count) {
+                    state->rx_count = read_count;
+                    musb_dma_start(ep_idx, read_count);
+                    continue;
+                }
+#endif
+                musb_read_packet(ep_idx, state->xfer_buf, read_count);
+                musb_rx_complete(ep_idx, read_count);
+            }
         }
-        ep_idx++;
     }
 
     MUSB_REGS->epidx = old_ep_idx;

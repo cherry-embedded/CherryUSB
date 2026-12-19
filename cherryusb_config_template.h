@@ -398,8 +398,9 @@
 // #define CONFIG_USB_DWC2_ISO
 
 /* ---------------- MUSB Configuration ---------------- */
-#define CONFIG_USB_MUSB_EP_NUM   8
-#define CONFIG_USB_MUSB_PIPE_NUM CONFIG_USB_MUSB_EP_NUM
+
+/* Do not enable MUSB DMA on Sunxi platforms because their regs are not standard*/
+// #define CONFIG_USB_MUSB_DMA_ENABLE
 // #define CONFIG_USB_MUSB_SUNXI
 // #define CONFIG_USB_MUSB_SIFLI
 // #define CONFIG_USB_MUSB_WITHOUT_MULTIPOINT

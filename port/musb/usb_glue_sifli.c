@@ -44,11 +44,6 @@ uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg)
     return 0;
 }
 
-uint32_t usb_get_musb_ram_size(void)
-{
-    return 0xFFFF; // No specific RAM size for this implementation
-}
-
 void usbd_musb_delay_ms(uint8_t ms)
 {
     /* implement later */
@@ -186,10 +181,19 @@ void musb_sifli_reset_port(struct usbh_bus *bus)
 
 void USBC_IRQHandler(void)
 {
-#if defined(PKG_CHERRYUSB_DEVICE) || defined(CONFIG_CHERRYUSB_DEVICE)
+#if (defined(PKG_CHERRYUSB_DEVICE) || defined(CONFIG_CHERRYUSB_DEVICE)) && \
+    (defined(PKG_CHERRYUSB_HOST) || defined(CONFIG_CHERRYUSB_HOST))
+    /* Only the active role may read the shared interrupt status registers. */
+    struct musb_regs *regs = (struct musb_regs *)(uintptr_t)hwp_usbc;
+
+    if (regs->devctl & MUSB_DEVCTL_HOST) {
+        USBH_IRQHandler(0);
+    } else {
+        USBD_IRQHandler(0);
+    }
+#elif defined(PKG_CHERRYUSB_DEVICE) || defined(CONFIG_CHERRYUSB_DEVICE)
     USBD_IRQHandler(0);
-#endif
-#if defined(PKG_CHERRYUSB_HOST) || defined(CONFIG_CHERRYUSB_HOST)
+#elif defined(PKG_CHERRYUSB_HOST) || defined(CONFIG_CHERRYUSB_HOST)
     USBH_IRQHandler(0);
 #endif
 }

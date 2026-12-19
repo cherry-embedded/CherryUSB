@@ -19,8 +19,7 @@
 #include "driverlib/pin_map.h"
 #include "driverlib/rom.h"
 
-#define MUSB_REGS          ((struct musb_regs *)(uintptr_t)USB0_BASE)
-#define TM4C_MUSB_RAM_SIZE 4096
+#define MUSB_REGS ((struct musb_regs *)(uintptr_t)USB0_BASE)
 
 // clang-format off
 static struct musb_fifo_cfg musb_device_table[] = {
@@ -78,11 +77,6 @@ uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg)
 {
     *cfg = musb_host_table;
     return sizeof(musb_host_table) / sizeof(musb_host_table[0]);
-}
-
-uint32_t usb_get_musb_ram_size(void)
-{
-    return TM4C_MUSB_RAM_SIZE;
 }
 
 void usbd_musb_delay_ms(uint8_t ms)

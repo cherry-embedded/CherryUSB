@@ -7,6 +7,11 @@
 #include "usbh_hub.h"
 #include "usb_musb_reg.h"
 
+#if defined(CONFIG_USB_MUSB_SUNXI) && defined(CONFIG_USB_MUSB_DMA_ENABLE)
+#error "MUSB host DMA is not supported on sunxi. Disable CONFIG_USB_MUSB_DMA_ENABLE."
+#undef CONFIG_USB_MUSB_DMA_ENABLE
+#endif
+
 #define MUSB_REGS ((struct musb_regs *)(uintptr_t)bus->hcd.reg_base)
 
 #if defined(CONFIG_USB_MUSB_SIFLI) && (defined(SF32LB52X) || defined(SF32LB56X))
@@ -30,8 +35,13 @@ struct musb_pipe {
     uint8_t chidx;
     bool inuse;
     bool is_timeout;
-    uint32_t xfrd;
     volatile uint8_t ep0_state;
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    uint8_t dma_ch;
+    bool dma_in;
+    bool dma_active;
+    uint16_t rx_count;
+#endif
     usb_osal_sem_t waitsem;
     struct usbh_urb *urb;
 };
@@ -40,7 +50,10 @@ struct musb_hcd {
     volatile bool port_csc;
     volatile bool port_pec;
     volatile bool port_pe;
-    struct musb_pipe pipe_pool[CONFIG_USB_MUSB_PIPE_NUM];
+    uint8_t total_ep_num;
+    uint8_t dma_channels;
+    uint32_t ram_size;
+    struct musb_pipe pipe_pool[8];
 #ifdef MUSB_SIFLI_EP_MAP
     uint8_t sifli_ep_map[MUSB_EP_SLOT_NUM]; /* slot layout: 0-3 = IN (ch1..ch4), 4-6 = OUT (ch5..ch7) */
 #endif
@@ -222,8 +235,75 @@ static void musb_set_data_toggle(struct usbh_bus *bus, uint8_t chidx, const stru
     }
 }
 
-static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+static void musb_dma_start(struct usbh_bus *bus, struct musb_pipe *pipe, uint32_t len)
 {
+    struct __musb_dma_regs *dma = MUSB_DMA(pipe->dma_ch);
+    uint8_t chidx = pipe->chidx;
+    uint32_t ctl = chidx << MUSB_DMACTL_EP_SHIFT;
+
+    ctl |= MUSB_DMACTL_BRSTM_INC16 | MUSB_DMACTL_IE;
+
+    pipe->dma_active = true;
+
+    if (pipe->dma_in) {
+        MUSB_REGS->rxie &= ~MUSB_RXIE_EP(chidx);
+        MUSB_EP(chidx)->rxcsrh |= MUSB_RXCSRH_DMAEN;
+    } else {
+        uint8_t csr = MUSB_EP(chidx)->txcsrh | MUSB_TXCSRH_DMAEN;
+
+        ctl |= MUSB_DMACTL_DIR;
+        if (len >= USB_GET_MAXPACKETSIZE(pipe->urb->ep->ep_desc.wMaxPacketSize)) {
+            csr |= MUSB_TXCSRH_AUTOSET | MUSB_TXCSRH_DMAMOD;
+            ctl |= MUSB_DMACTL_MODE;
+        }
+        MUSB_EP(chidx)->txcsrh = csr;
+        MUSB_REGS->txie |= MUSB_TXIE_EP(chidx);
+    }
+
+    dma->dmaaddr = (uint32_t)(uintptr_t)pipe->urb->transfer_buffer;
+    dma->dmacount = len;
+    dma->dmactl = ctl | MUSB_DMACTL_ENABLE;
+}
+
+static void musb_dma_stop(struct usbh_bus *bus, struct musb_pipe *pipe)
+{
+    uint8_t chidx = pipe->chidx;
+
+    MUSB_REGS->epidx = chidx;
+    if (pipe->dma_in) {
+        MUSB_EP(chidx)->rxcsrh &= ~MUSB_RXCSRH_DMAEN;
+    } else {
+        /* Disable DMA requests before clearing DMAMOD. */
+        MUSB_EP(chidx)->txcsrh &= ~(MUSB_TXCSRH_DMAEN | MUSB_TXCSRH_AUTOSET);
+        MUSB_EP(chidx)->txcsrh &= ~MUSB_TXCSRH_DMAMOD;
+    }
+    MUSB_DMA(pipe->dma_ch)->dmactl = 0;
+    pipe->dma_active = false;
+}
+#endif
+
+static void musb_ep_tx_packet(struct usbh_bus *bus, struct musb_pipe *pipe)
+{
+    struct usbh_urb *urb = pipe->urb;
+
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (pipe->dma_ch < MUSB_DMA_CHANNELS) {
+        musb_dma_start(bus, pipe, urb->transfer_buffer_length);
+        return;
+    }
+#endif
+    uint32_t size = MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
+
+    musb_write_packet(bus, pipe->chidx, urb->transfer_buffer, size);
+    MUSB_EP(pipe->chidx)->txcsrl = MUSB_TXCSRL_TXRDY;
+    MUSB_REGS->txie |= MUSB_TXIE_EP(pipe->chidx);
+}
+
+static void musb_bulk_urb_init(struct usbh_bus *bus, struct musb_pipe *pipe)
+{
+    struct usbh_urb *urb = pipe->urb;
+    uint8_t chidx = pipe->chidx;
     uint8_t speed = MUSB_TXTYPE_SPEED_FULL;
 
     MUSB_REGS->epidx = chidx;
@@ -252,9 +332,8 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
 #endif
         MUSB_EP(chidx)->txcsrh &= ~MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        MUSB_EP(chidx)->rxcsrl = MUSB_RXCSRL_REQPKT;
-
         MUSB_REGS->rxie |= MUSB_RXIE_EP(chidx);
+        MUSB_EP(chidx)->rxcsrl = MUSB_RXCSRL_REQPKT;
     } else {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
         MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
@@ -270,21 +349,16 @@ static void musb_bulk_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         MUSB_HUBCTL(chidx)->txhubport = 0;
 #endif
 
-        if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
-            buflen = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        }
-
-        musb_write_packet(bus, chidx, buffer, buflen);
         MUSB_EP(chidx)->txcsrh |= MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        MUSB_EP(chidx)->txcsrl = MUSB_TXCSRL_TXRDY;
-
-        MUSB_REGS->txie |= MUSB_TXIE_EP(chidx);
+        musb_ep_tx_packet(bus, pipe);
     }
 }
 
-static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
+static void musb_intr_urb_init(struct usbh_bus *bus, struct musb_pipe *pipe)
 {
+    struct usbh_urb *urb = pipe->urb;
+    uint8_t chidx = pipe->chidx;
     uint8_t speed = MUSB_TXTYPE_SPEED_FULL;
 
     MUSB_REGS->epidx = chidx;
@@ -313,9 +387,8 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
 #endif
         MUSB_EP(chidx)->txcsrh &= ~MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        MUSB_EP(chidx)->rxcsrl = MUSB_RXCSRL_REQPKT;
-
         MUSB_REGS->rxie |= MUSB_RXIE_EP(chidx);
+        MUSB_EP(chidx)->rxcsrl = MUSB_RXCSRL_REQPKT;
     } else {
 #ifdef CONFIG_USB_MUSB_WITHOUT_MULTIPOINT
         MUSB_REGS->faddr = (urb->hport->dev_addr & MUSB_FADDR_VALUE_MASK);
@@ -331,16 +404,9 @@ static void musb_intr_urb_init(struct usbh_bus *bus, uint8_t chidx, struct usbh_
         MUSB_HUBCTL(chidx)->txhubport = 0;
 #endif
 
-        if (buflen > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
-            buflen = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
-        }
-
-        musb_write_packet(bus, chidx, buffer, buflen);
         MUSB_EP(chidx)->txcsrh |= MUSB_TXCSRH_MODE;
         musb_set_data_toggle(bus, chidx, urb->ep);
-        MUSB_EP(chidx)->txcsrl = MUSB_TXCSRL_TXRDY;
-
-        MUSB_REGS->txie |= MUSB_TXIE_EP(chidx);
+        musb_ep_tx_packet(bus, pipe);
     }
 }
 
@@ -382,7 +448,7 @@ static int musb_pipe_alloc(struct usbh_bus *bus)
     uintptr_t flags;
 
     flags = usb_osal_enter_critical_section();
-    for (chidx = 1; chidx < CONFIG_USB_MUSB_PIPE_NUM; chidx++) {
+    for (chidx = 1; chidx < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; chidx++) {
         if (!g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx].inuse) {
             g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx].inuse = true;
             usb_osal_leave_critical_section(flags);
@@ -399,7 +465,7 @@ static int sifli_ep_map_take_slot(struct musb_hcd *hcd, uint8_t map_base, uint8_
 {
     uint8_t slot_cnt = (map_base == 0U) ? MUSB_IN_SLOT_NUM : MUSB_OUT_SLOT_NUM;
 
-    for (uint8_t i = 0; i < slot_cnt; i++) {
+    for (uint8_t i = 0; i < slot_cnt && ch_base + i < hcd->total_ep_num; i++) {
         uint8_t *slot = &hcd->sifli_ep_map[map_base + i];
 
         if (*slot == 0xFF) {
@@ -422,7 +488,7 @@ static int sifli_ep_map_alloc(struct usbh_bus *bus, uint8_t ep_num, bool is_in)
     uint8_t ch_base = is_in ? 1 : (1 + MUSB_IN_SLOT_NUM);
     uint8_t slot_cnt = is_in ? MUSB_IN_SLOT_NUM : MUSB_OUT_SLOT_NUM;
 
-    for (uint8_t i = 0; i < slot_cnt; i++) {
+    for (uint8_t i = 0; i < slot_cnt && ch_base + i < hcd->total_ep_num; i++) {
         if (hcd->sifli_ep_map[map_base + i] == ep_num) {
             return ch_base + i;
         }
@@ -513,6 +579,7 @@ extern void usb_hc_low_level_deinit(struct usbh_bus *bus);
 
 int usb_hc_init(struct usbh_bus *bus)
 {
+    struct musb_hcd *hcd = &g_musb_hcd[bus->hcd.hcd_id];
     uint8_t regval;
     uint16_t offset = 0;
     uint8_t cfg_num;
@@ -520,17 +587,41 @@ int usb_hc_init(struct usbh_bus *bus)
 
     usb_hc_low_level_init(bus);
 
-    memset(&g_musb_hcd[bus->hcd.hcd_id], 0, sizeof(struct musb_hcd));
+    memset(hcd, 0, sizeof(*hcd));
+#ifdef CONFIG_USB_MUSB_SUNXI
+    hcd->total_ep_num = MUSB_SUNXI_EP_NUM;
+    hcd->dma_channels = MUSB_SUNXI_DMA_CHANNELS;
+    hcd->ram_size = MUSB_SUNXI_RAM_SIZE;
+#else
+    uint8_t raminfo = MUSB_REGS->raminfo;
+    uint8_t epinfo = MUSB_REGS->epinfo;
+    uint8_t ram_bits = (raminfo & MUSB_RAMINFO_RAMBITS_MASK) >> MUSB_RAMINFO_RAMBITS_SHIFT;
+    uint8_t tx_ep = (epinfo & MUSB_EPINFO_TXEP_MASK) >> MUSB_EPINFO_TXEP_SHIFT;
+    uint8_t rx_ep = (epinfo & MUSB_EPINFO_RXEP_MASK) >> MUSB_EPINFO_RXEP_SHIFT;
+
+    /* TX and RX share endpoint numbers. EP0 is separate. */
+    hcd->total_ep_num = MIN(MAX(tx_ep, rx_ep) + 1U, ARRAY_SIZE(hcd->pipe_pool));
+    hcd->dma_channels = (raminfo & MUSB_RAMINFO_DMACHAN_MASK) >> MUSB_RAMINFO_DMACHAN_SHIFT;
+    hcd->ram_size = 1U << ram_bits;
+
+    USB_LOG_INFO("MUSB RAMINFO=0x%02x RAM bits=%u RAM size=%u bytes DMA channels=%u\r\n",
+                 raminfo, ram_bits, (unsigned int)hcd->ram_size, hcd->dma_channels);
+    USB_LOG_INFO("MUSB EPINFO=0x%02x TX endpoints=%u RX endpoints=%u\r\n", epinfo, tx_ep, rx_ep);
+#endif
 
 #ifdef MUSB_SIFLI_EP_MAP
     for (uint8_t i = 0; i < MUSB_EP_SLOT_NUM; i++) {
-        g_musb_hcd[bus->hcd.hcd_id].sifli_ep_map[i] = 0xFF;
+        hcd->sifli_ep_map[i] = 0xFF;
     }
 #endif
 
-    for (uint8_t i = 0; i < CONFIG_USB_MUSB_PIPE_NUM; i++) {
-        g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem = usb_osal_sem_create(0);
-        USB_ASSERT(g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem != NULL);
+    for (uint8_t i = 0; i < hcd->total_ep_num; i++) {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+        /* Pipe n uses channel n - 1. EP0 and pipes without a channel use PIO. */
+        hcd->pipe_pool[i].dma_ch = (i && i <= hcd->dma_channels) ? (i - 1) : MUSB_DMA_CHANNELS;
+#endif
+        hcd->pipe_pool[i].waitsem = usb_osal_sem_create(0);
+        USB_ASSERT(hcd->pipe_pool[i].waitsem != NULL);
     }
 
     cfg_num = usbh_get_musb_fifo_cfg(&cfg);
@@ -539,7 +630,7 @@ int usb_hc_init(struct usbh_bus *bus)
         offset = usbh_musb_fifo_config(bus, &cfg[i], offset);
     }
 
-    USB_ASSERT_MSG(offset <= usb_get_musb_ram_size(), "Your fifo config is overflow, please check");
+    USB_ASSERT_MSG(offset <= hcd->ram_size, "Your fifo config is overflow, please check");
 
     /* Enable USB interrupts */
     regval = MUSB_IE_RESET | MUSB_IE_CONN | MUSB_IE_DISCON |
@@ -570,7 +661,14 @@ int usb_hc_deinit(struct usbh_bus *bus)
     MUSB_REGS->power &= ~MUSB_POWER_HSENAB;
     MUSB_REGS->devctl &= ~MUSB_DEVCTL_SESSION;
 
-    for (uint8_t i = 0; i < CONFIG_USB_MUSB_PIPE_NUM; i++) {
+    for (uint8_t i = 0; i < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; i++) {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+        struct musb_pipe *pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i];
+
+        if (pipe->dma_active) {
+            musb_dma_stop(bus, pipe);
+        }
+#endif
         usb_osal_sem_delete(g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem);
     }
 
@@ -709,6 +807,11 @@ int usbh_submit_urb(struct usbh_urb *urb)
         return -USB_ERR_INVAL;
     }
 
+#ifdef CONFIG_USB_DCACHE_ENABLE
+    USB_ASSERT_MSG(!((uintptr_t)urb->transfer_buffer % CONFIG_USB_ALIGN_SIZE),
+                   "urb->transfer_buffer is not aligned %d", CONFIG_USB_ALIGN_SIZE);
+#endif
+
     bus = urb->hport->bus;
 
     flags = usb_osal_enter_critical_section();
@@ -782,6 +885,20 @@ int usbh_submit_urb(struct usbh_urb *urb)
             }
         }
 #endif
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+        pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
+        MUSB_REGS->txie &= ~MUSB_TXIE_EP(chidx);
+        MUSB_REGS->rxie &= ~MUSB_RXIE_EP(chidx);
+
+        if (pipe->dma_ch < MUSB_DMA_CHANNELS) {
+            pipe->dma_in = (urb->ep->ep_desc.bEndpointAddress & 0x80) != 0;
+            if (pipe->dma_in) {
+                usb_dcache_invalidate((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
+            } else {
+                usb_dcache_clean((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
+            }
+        }
+#endif
     }
 
     pipe = &g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx];
@@ -801,10 +918,10 @@ int usbh_submit_urb(struct usbh_urb *urb)
             musb_control_urb_init(bus, 0, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
             break;
         case USB_ENDPOINT_TYPE_BULK:
-            musb_bulk_urb_init(bus, chidx, urb, urb->transfer_buffer, urb->transfer_buffer_length);
+            musb_bulk_urb_init(bus, pipe);
             break;
         case USB_ENDPOINT_TYPE_INTERRUPT:
-            musb_intr_urb_init(bus, chidx, urb, urb->transfer_buffer, urb->transfer_buffer_length);
+            musb_intr_urb_init(bus, pipe);
             break;
         case USB_ENDPOINT_TYPE_ISOCHRONOUS:
             USB_ASSERT_MSG(0, "Do not support iso transfer");
@@ -861,6 +978,11 @@ int usbh_kill_urb(struct usbh_urb *urb)
             MUSB_REGS->txis = MUSB_TXIS_EP(pipe->chidx);
         }
 
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+        if (pipe->dma_active) {
+            musb_dma_stop(bus, pipe);
+        }
+#endif
         musb_fifo_flush(bus, pipe->chidx | (urb->ep->ep_desc.bEndpointAddress & 0x80));
         urb->errorcode = -USB_ERR_SHUTDOWN;
         if (pipe->is_timeout) {
@@ -988,6 +1110,72 @@ void handle_ep0(struct usbh_bus *bus)
     }
 }
 
+static void musb_rx_complete(struct usbh_bus *bus, struct musb_pipe *pipe, uint32_t size)
+{
+    struct usbh_urb *urb = pipe->urb;
+    uint8_t ep_idx = pipe->chidx;
+
+    MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_RXRDY;
+    urb->transfer_buffer += size;
+    urb->transfer_buffer_length -= size;
+    urb->actual_length += size;
+
+    if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
+        urb->errorcode = 0;
+        musb_urb_waitup(urb);
+    } else {
+        MUSB_REGS->rxie |= MUSB_RXIE_EP(ep_idx);
+        MUSB_EP(ep_idx)->rxcsrl = MUSB_RXCSRL_REQPKT;
+    }
+}
+
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+static uint32_t musb_dma_irq(struct usbh_bus *bus, uint32_t txis)
+{
+    struct musb_hcd *hcd = &g_musb_hcd[bus->hcd.hcd_id];
+    uint8_t status = MUSB_REGS->dmaintr;
+
+    for (uint8_t i = 1; status && i < hcd->total_ep_num; i++) {
+        struct musb_pipe *pipe = &hcd->pipe_pool[i];
+        uint16_t ctl;
+
+        if (!pipe->dma_active || !(status & (1U << pipe->dma_ch))) {
+            continue;
+        }
+        status &= ~(1U << pipe->dma_ch);
+
+        ctl = MUSB_DMA(pipe->dma_ch)->dmactl;
+        if (ctl & MUSB_DMACTL_ERR) {
+            txis &= ~MUSB_TXIS_EP(i);
+            musb_dma_stop(bus, pipe);
+            musb_fifo_flush(bus, i | (pipe->dma_in ? 0x80 : 0));
+            pipe->urb->errorcode = -USB_ERR_IO;
+            musb_urb_waitup(pipe->urb);
+            continue;
+        }
+
+        musb_dma_stop(bus, pipe);
+        if (pipe->dma_in) {
+            musb_rx_complete(bus, pipe, pipe->rx_count);
+        } else {
+            struct usbh_urb *urb = pipe->urb;
+            uint16_t mps = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+
+            /* Mode 0 and the short tail of a Mode 1 transfer need TXRDY. */
+            if ((!(ctl & MUSB_DMACTL_MODE) || (urb->transfer_buffer_length % mps)) &&
+                !(MUSB_EP(i)->txcsrl & (MUSB_TXCSRL_ERROR | MUSB_TXCSRL_NAKTO | MUSB_TXCSRL_STALLED))) {
+                txis &= ~MUSB_TXIS_EP(i);
+                MUSB_EP(i)->txcsrl = MUSB_TXCSRL_TXRDY;
+            } else {
+                /* The last packet may have left the FIFO before the DMA IRQ. */
+                txis |= MUSB_TXIS_EP(i);
+            }
+        }
+    }
+    return txis;
+}
+#endif
+
 void USBH_IRQHandler(uint8_t busid)
 {
     uint32_t is;
@@ -998,7 +1186,6 @@ void USBH_IRQHandler(uint8_t busid)
     struct usbh_urb *urb;
     uint8_t ep_idx;
     struct usbh_bus *bus;
-    uint32_t size;
 
     bus = &g_usbhost_bus[busid];
 
@@ -1009,8 +1196,8 @@ void USBH_IRQHandler(uint8_t busid)
 #endif
 
     is = MUSB_REGS->is;
-    txis = MUSB_REGS->txis;
-    rxis = MUSB_REGS->rxis;
+    txis = MUSB_REGS->txis & MUSB_REGS->txie;
+    rxis = MUSB_REGS->rxis & MUSB_REGS->rxie;
 
     MUSB_REGS->is = is;
 
@@ -1048,7 +1235,12 @@ void USBH_IRQHandler(uint8_t busid)
     if (is & MUSB_IS_BABBLE) {
     }
 
-    txis &= MUSB_REGS->txie;
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+    if (g_musb_hcd[bus->hcd.hcd_id].dma_channels) {
+        txis = musb_dma_irq(bus, txis);
+    }
+#endif
+
     /* Handle EP0 interrupt */
     if (txis & MUSB_TXIS_EP(0)) {
         txis &= ~MUSB_TXIS_EP(0);
@@ -1056,7 +1248,7 @@ void USBH_IRQHandler(uint8_t busid)
         handle_ep0(bus);
     }
 
-    for (ep_idx = 1; ep_idx < CONFIG_USB_MUSB_PIPE_NUM; ep_idx++) {
+    for (ep_idx = 1; ep_idx < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; ep_idx++) {
         if (txis & MUSB_TXIS_EP(ep_idx)) {
             MUSB_REGS->txis = MUSB_TXIS_EP(ep_idx);
 
@@ -1070,6 +1262,11 @@ void USBH_IRQHandler(uint8_t busid)
 
             ep_csrl_status = MUSB_EP(ep_idx)->txcsrl;
             if (ep_csrl_status & (MUSB_TXCSRL_ERROR | MUSB_TXCSRL_NAKTO | MUSB_TXCSRL_STALLED)) {
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+                if (pipe->dma_active) {
+                    musb_dma_stop(bus, pipe);
+                }
+#endif
                 musb_fifo_flush(bus, ep_idx);
             }
 
@@ -1087,11 +1284,15 @@ void USBH_IRQHandler(uint8_t busid)
                 musb_urb_waitup(urb);
             } else {
                 if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
-                    uint32_t size = urb->transfer_buffer_length;
-
-                    if (size > USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) {
-                        size = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
+                    uint32_t size = MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize));
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+                    if (pipe->dma_ch < MUSB_DMA_CHANNELS) {
+                        if (pipe->dma_active || (ep_csrl_status & (MUSB_TXCSRL_TXRDY | MUSB_TXCSRL_FIFONE))) {
+                            continue;
+                        }
+                        size = urb->transfer_buffer_length;
                     }
+#endif
 
                     urb->transfer_buffer += size;
                     urb->transfer_buffer_length -= size;
@@ -1101,16 +1302,14 @@ void USBH_IRQHandler(uint8_t busid)
                         urb->errorcode = 0;
                         musb_urb_waitup(urb);
                     } else {
-                        musb_write_packet(bus, ep_idx, urb->transfer_buffer, MIN(urb->transfer_buffer_length, USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)));
-                        MUSB_EP(ep_idx)->txcsrl = MUSB_TXCSRL_TXRDY;
+                        musb_ep_tx_packet(bus, pipe);
                     }
                 }
             }
         }
     }
 
-    rxis &= MUSB_REGS->rxie;
-    for (ep_idx = 1; ep_idx < CONFIG_USB_MUSB_PIPE_NUM; ep_idx++) {
+    for (ep_idx = 1; ep_idx < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; ep_idx++) {
         if (rxis & MUSB_RXIS_EP(ep_idx)) {
             MUSB_REGS->rxis = MUSB_RXIS_EP(ep_idx); // clear isr flag
 
@@ -1141,22 +1340,17 @@ void USBH_IRQHandler(uint8_t busid)
                 musb_urb_waitup(urb);
             } else if (ep_csrl_status & MUSB_RXCSRL_RXRDY) {
                 if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
-                    size = MUSB_EP(ep_idx)->rxcount;
+                    uint16_t size = MUSB_EP(ep_idx)->rxcount;
 
-                    musb_read_packet(bus, ep_idx, urb->transfer_buffer, size);
-
-                    MUSB_EP(ep_idx)->rxcsrl &= ~MUSB_RXCSRL_RXRDY;
-
-                    urb->transfer_buffer += size;
-                    urb->transfer_buffer_length -= size;
-                    urb->actual_length += size;
-
-                    if ((size < USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize)) || (urb->transfer_buffer_length == 0)) {
-                        urb->errorcode = 0;
-                        musb_urb_waitup(urb);
-                    } else {
-                        MUSB_EP(ep_idx)->rxcsrl = MUSB_RXCSRL_REQPKT;
+#ifdef CONFIG_USB_MUSB_DMA_ENABLE
+                    if (pipe->dma_ch < MUSB_DMA_CHANNELS) {
+                        pipe->rx_count = size;
+                        musb_dma_start(bus, pipe, size);
+                        continue;
                     }
+#endif
+                    musb_read_packet(bus, ep_idx, urb->transfer_buffer, size);
+                    musb_rx_complete(bus, pipe, size);
                 }
             }
         }

@@ -297,6 +297,12 @@
 #define MUSB_DMA_CHANNELS 8U
 
 #ifdef CONFIG_USB_MUSB_SUNXI
+#define MUSB_SUNXI_EP_NUM       4U
+#define MUSB_SUNXI_DMA_CHANNELS 0U
+#define MUSB_SUNXI_RAM_SIZE     8192U
+#endif
+
+#ifdef CONFIG_USB_MUSB_SUNXI
 #define MUSB_DMAINTE_CH(n) (1U << (n))
 #define MUSB_DMAINTS_CH(n) (1U << (n))
 #define MUSB_DMAINTC_CH(n) (1U << (n))
@@ -325,13 +331,13 @@
 #define MUSB_DMACTL_MODE        (1U << 2)
 #define MUSB_DMACTL_DIR         (1U << 1)
 #define MUSB_DMACTL_ENABLE      (1U << 0)
+#endif
 
 #define MUSB_DMAADDR_ADDR_SHIFT 2
 #define MUSB_DMAADDR_ADDR_MASK  (0x3fffffffU << MUSB_DMAADDR_ADDR_SHIFT)
 
 #define MUSB_DMACOUNT_COUNT_SHIFT 2
 #define MUSB_DMACOUNT_COUNT_MASK  (0x3fffffffU << MUSB_DMACOUNT_COUNT_SHIFT)
-#endif
 
 #define MUSB_RQPKTCOUNT_VALUE_SHIFT 0
 #define MUSB_RQPKTCOUNT_VALUE_MASK  (0xffffU << MUSB_RQPKTCOUNT_VALUE_SHIFT)
@@ -684,7 +690,6 @@ struct musb_fifo_cfg {
 
 uint8_t usbd_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg);
 uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg);
-uint32_t usb_get_musb_ram_size(void);
 void usbd_musb_delay_ms(uint8_t ms);
 
 #endif

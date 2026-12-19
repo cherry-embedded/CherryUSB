@@ -189,10 +189,10 @@ Only standard and commercial USB IP are listed.
 | EHCI (Intel) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high speed<br>Support companion controller with OHCI<br>Support submit more async urbs for one endpoint (only for iso)<br>Support cache process |
 | xHCI (Intel) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high, super speed<br>Support submit more async urbs for one endpoint (only for iso)<br>Support cache process |
 | DWC2 (Synopsys) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Support hub with low, full, high speed<br>Support device with Slave, Buffer DMA, Descriptor DMA mode<br>Support host with Buffer DMA, Descriptor DMA mode<br>Support submit more async urbs for one endpoint (only for iso)<br>Support device remote wakeup<br>Support cache process |
-| MUSB (Mentor) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Do not support hub because musb has a few hardware pipes<br>Do not support device remote wakeup<br>Only support fifo mode, no dma support |
+| MUSB (Mentor) | Support control, bulk, intr, iso<br>Support more endpoint bInterval<br>Do not support hub because musb has a few hardware pipes<br>Support device remote wakeup<br>Support FIFO and DMA mode |
 | FOTG210 (Faraday) | Support control, bulk, intr, iso<br>Support device vdma mode<br>Support device remote wakeup<br>Host is EHCI <br>Support cache process|
 | CHIPIDEA (Synopsys) | Support control, bulk, intr, iso<br>Support device remote wakeup<br>Host is EHCI <br>Support cache process|
-| CDNS2 (Cadence) | Support control, bulk, intr, iso<br>The hardware does not support devices connected on an external hub<br>Support device remote wakeup <br>Support cache process|
+| CDNS2 (Cadence) | Support control, bulk, intr, iso<br>The hardware does not support devices connected on an external hub<br>Support submit more async urbs for one endpoint (only for iso) <br>Support device remote wakeup <br>Support cache process|
 | CDNS3 (Cadence) | Support control, bulk, intr, iso<br>Host is xHCI <br>Support cache process|
 | DWC3 (Synopsys) | Device in todo because of no hardware to develop in baremental <br>Host is xHCI |
 
