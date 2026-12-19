@@ -325,13 +325,13 @@
 #define MUSB_DMACTL_MODE        (1U << 2)
 #define MUSB_DMACTL_DIR         (1U << 1)
 #define MUSB_DMACTL_ENABLE      (1U << 0)
+#endif
 
 #define MUSB_DMAADDR_ADDR_SHIFT 2
 #define MUSB_DMAADDR_ADDR_MASK  (0x3fffffffU << MUSB_DMAADDR_ADDR_SHIFT)
 
 #define MUSB_DMACOUNT_COUNT_SHIFT 2
 #define MUSB_DMACOUNT_COUNT_MASK  (0x3fffffffU << MUSB_DMACOUNT_COUNT_SHIFT)
-#endif
 
 #define MUSB_RQPKTCOUNT_VALUE_SHIFT 0
 #define MUSB_RQPKTCOUNT_VALUE_MASK  (0xffffU << MUSB_RQPKTCOUNT_VALUE_SHIFT)
@@ -684,6 +684,7 @@ struct musb_fifo_cfg {
 
 uint8_t usbd_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg);
 uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg);
+uint8_t usb_get_musb_ep_num(void); /* Includes EP0, up to 8 endpoints. */
 uint32_t usb_get_musb_ram_size(void);
 void usbd_musb_delay_ms(uint8_t ms);
 

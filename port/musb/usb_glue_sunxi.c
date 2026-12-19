@@ -11,14 +11,6 @@
 #error must define CONFIG_USB_MUSB_SUNXI when use sunxi chips
 #endif
 
-#if CONFIG_USB_MUSB_EP_NUM != 4
-#error sunxi chips only support 4 endpoints
-#endif
-
-#if CONFIG_USB_MUSB_PIPE_NUM != 4
-#error sunxi chips only support 4 pipes
-#endif
-
 // clang-format off
 static struct musb_fifo_cfg musb_device_table[] = {
 { .ep_num =  0, .style = FIFO_TXRX,   .maxpacket = 64, },
@@ -51,6 +43,11 @@ uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg)
 {
     *cfg = musb_host_table;
     return sizeof(musb_host_table) / sizeof(musb_host_table[0]);
+}
+
+uint8_t usb_get_musb_ep_num(void)
+{
+    return 4;
 }
 
 uint32_t usb_get_musb_ram_size(void)

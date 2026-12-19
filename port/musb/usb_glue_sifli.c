@@ -44,6 +44,11 @@ uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg)
     return 0;
 }
 
+uint8_t usb_get_musb_ep_num(void)
+{
+    return 8;
+}
+
 uint32_t usb_get_musb_ram_size(void)
 {
     return 0xFFFF; // No specific RAM size for this implementation

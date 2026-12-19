@@ -29,14 +29,6 @@ struct musb_bk_regs {
 #define USB_DP_CAPABILITY_VALUE (0xF)
 #define USB_DN_CAPABILITY_VALUE (0xF)
 
-#if CONFIG_USB_MUSB_EP_NUM != 8
-#error beken chips only support 8 endpoints
-#endif
-
-#if CONFIG_USB_MUSB_PIPE_NUM != 8
-#error beken chips only support 8 pipes
-#endif
-
 // clang-format off
 static struct musb_fifo_cfg musb_device_table[] = {
 { .ep_num =  0, .style = FIFO_TXRX, .maxpacket = 64, },
@@ -81,6 +73,11 @@ uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg)
 {
     *cfg = musb_host_table;
     return sizeof(musb_host_table) / sizeof(musb_host_table[0]);
+}
+
+uint8_t usb_get_musb_ep_num(void)
+{
+    return 8;
 }
 
 uint32_t usb_get_musb_ram_size(void)

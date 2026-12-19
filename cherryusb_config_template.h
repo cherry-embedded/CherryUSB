@@ -398,8 +398,6 @@
 // #define CONFIG_USB_DWC2_ISO
 
 /* ---------------- MUSB Configuration ---------------- */
-#define CONFIG_USB_MUSB_EP_NUM   8
-#define CONFIG_USB_MUSB_PIPE_NUM CONFIG_USB_MUSB_EP_NUM
 // #define CONFIG_USB_MUSB_SUNXI
 // #define CONFIG_USB_MUSB_SIFLI
 // #define CONFIG_USB_MUSB_WITHOUT_MULTIPOINT

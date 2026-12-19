@@ -40,7 +40,8 @@ struct musb_hcd {
     volatile bool port_csc;
     volatile bool port_pec;
     volatile bool port_pe;
-    struct musb_pipe pipe_pool[CONFIG_USB_MUSB_PIPE_NUM];
+    uint8_t total_ep_num;
+    struct musb_pipe pipe_pool[8];
 #ifdef MUSB_SIFLI_EP_MAP
     uint8_t sifli_ep_map[MUSB_EP_SLOT_NUM]; /* slot layout: 0-3 = IN (ch1..ch4), 4-6 = OUT (ch5..ch7) */
 #endif
@@ -382,7 +383,7 @@ static int musb_pipe_alloc(struct usbh_bus *bus)
     uintptr_t flags;
 
     flags = usb_osal_enter_critical_section();
-    for (chidx = 1; chidx < CONFIG_USB_MUSB_PIPE_NUM; chidx++) {
+    for (chidx = 1; chidx < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; chidx++) {
         if (!g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx].inuse) {
             g_musb_hcd[bus->hcd.hcd_id].pipe_pool[chidx].inuse = true;
             usb_osal_leave_critical_section(flags);
@@ -521,6 +522,7 @@ int usb_hc_init(struct usbh_bus *bus)
     usb_hc_low_level_init(bus);
 
     memset(&g_musb_hcd[bus->hcd.hcd_id], 0, sizeof(struct musb_hcd));
+    g_musb_hcd[bus->hcd.hcd_id].total_ep_num = usb_get_musb_ep_num();
 
 #ifdef MUSB_SIFLI_EP_MAP
     for (uint8_t i = 0; i < MUSB_EP_SLOT_NUM; i++) {
@@ -528,7 +530,7 @@ int usb_hc_init(struct usbh_bus *bus)
     }
 #endif
 
-    for (uint8_t i = 0; i < CONFIG_USB_MUSB_PIPE_NUM; i++) {
+    for (uint8_t i = 0; i < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; i++) {
         g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem = usb_osal_sem_create(0);
         USB_ASSERT(g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem != NULL);
     }
@@ -570,7 +572,7 @@ int usb_hc_deinit(struct usbh_bus *bus)
     MUSB_REGS->power &= ~MUSB_POWER_HSENAB;
     MUSB_REGS->devctl &= ~MUSB_DEVCTL_SESSION;
 
-    for (uint8_t i = 0; i < CONFIG_USB_MUSB_PIPE_NUM; i++) {
+    for (uint8_t i = 0; i < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; i++) {
         usb_osal_sem_delete(g_musb_hcd[bus->hcd.hcd_id].pipe_pool[i].waitsem);
     }
 
@@ -1056,7 +1058,7 @@ void USBH_IRQHandler(uint8_t busid)
         handle_ep0(bus);
     }
 
-    for (ep_idx = 1; ep_idx < CONFIG_USB_MUSB_PIPE_NUM; ep_idx++) {
+    for (ep_idx = 1; ep_idx < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; ep_idx++) {
         if (txis & MUSB_TXIS_EP(ep_idx)) {
             MUSB_REGS->txis = MUSB_TXIS_EP(ep_idx);
 
@@ -1110,7 +1112,7 @@ void USBH_IRQHandler(uint8_t busid)
     }
 
     rxis &= MUSB_REGS->rxie;
-    for (ep_idx = 1; ep_idx < CONFIG_USB_MUSB_PIPE_NUM; ep_idx++) {
+    for (ep_idx = 1; ep_idx < g_musb_hcd[bus->hcd.hcd_id].total_ep_num; ep_idx++) {
         if (rxis & MUSB_RXIS_EP(ep_idx)) {
             MUSB_REGS->rxis = MUSB_RXIS_EP(ep_idx); // clear isr flag
 

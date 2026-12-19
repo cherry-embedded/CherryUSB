@@ -32,9 +32,10 @@ struct musb_ep_state {
 /* Driver state */
 struct musb_udc {
     volatile uint8_t dev_addr;
+    uint8_t total_ep_num;
     __attribute__((aligned(32))) struct usb_setup_packet setup;
-    struct musb_ep_state in_ep[CONFIG_USB_MUSB_EP_NUM];  /*!< IN endpoint parameters*/
-    struct musb_ep_state out_ep[CONFIG_USB_MUSB_EP_NUM]; /*!< OUT endpoint parameters */
+    struct musb_ep_state in_ep[8];  /*!< IN endpoint parameters*/
+    struct musb_ep_state out_ep[8]; /*!< OUT endpoint parameters */
 } g_musb_udc;
 
 #define MUSB_EP_AUTO_SET   (1U << 0)
@@ -168,6 +169,8 @@ int usb_dc_init(uint8_t busid)
 
     usb_dc_low_level_init(busid);
 
+    g_musb_udc.total_ep_num = usb_get_musb_ep_num();
+
 #ifdef CONFIG_USB_HS
     MUSB_REGS->power |= MUSB_POWER_HSENAB;
 #else
@@ -262,7 +265,7 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
         return 0;
     }
 
-    USB_ASSERT_MSG(ep_idx < CONFIG_USB_MUSB_EP_NUM, "Ep addr %02x overflow", ep->bEndpointAddress);
+    USB_ASSERT_MSG(ep_idx < g_musb_udc.total_ep_num, "Ep addr %02x overflow", ep->bEndpointAddress);
 
     old_ep_idx = MUSB_REGS->epidx;
     MUSB_REGS->epidx = ep_idx;
@@ -468,6 +471,7 @@ int usbd_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data, ui
     if (!data && data_len) {
         return -1;
     }
+
     if (!g_musb_udc.in_ep[ep_idx].ep_enable) {
         return -2;
     }
@@ -527,6 +531,7 @@ int usbd_ep_start_read(uint8_t busid, const uint8_t ep, uint8_t *data, uint32_t 
     if (!data && data_len) {
         return -1;
     }
+
     if (!g_musb_udc.out_ep[ep_idx].ep_enable) {
         return -2;
     }
@@ -687,7 +692,7 @@ void USBD_IRQHandler(uint8_t busid)
     }
 
     ep_idx = 1;
-    while (txis) {
+    while (txis && ep_idx < g_musb_udc.total_ep_num) {
         if (txis & MUSB_TXIS_EP(ep_idx)) {
             MUSB_REGS->epidx = ep_idx;
             MUSB_REGS->txis = MUSB_TXIS_EP(ep_idx);
@@ -722,7 +727,7 @@ void USBD_IRQHandler(uint8_t busid)
 
     rxis &= MUSB_REGS->rxie;
     ep_idx = 1;
-    while (rxis) {
+    while (rxis && ep_idx < g_musb_udc.total_ep_num) {
         if (rxis & MUSB_RXIS_EP(ep_idx)) {
             MUSB_REGS->epidx = ep_idx;
             MUSB_REGS->rxis = MUSB_RXIS_EP(ep_idx);
