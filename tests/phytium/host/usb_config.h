@@ -29,7 +29,7 @@
 
 /* data align size when use dma or use dcache */
 #ifdef CONFIG_USB_DCACHE_ENABLE
-#define CONFIG_USB_ALIGN_SIZE 32 // 32 or 64
+#define CONFIG_USB_ALIGN_SIZE 64 // 32 or 64
 #else
 #define CONFIG_USB_ALIGN_SIZE 4
 #endif
@@ -348,7 +348,7 @@
 /* ---------------- CDNS2 Configuration ---------------- */
 
 #ifndef CONFIG_USB_CDNS2_DEV_TRB_NUM
-#define CONFIG_USB_CDNS2_DEV_TRB_NUM 2U
+#define CONFIG_USB_CDNS2_DEV_TRB_NUM 16U
 #endif
 
 #ifndef CONFIG_USB_CDNS2_HOST_TRB_NUM

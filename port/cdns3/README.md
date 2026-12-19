@@ -11,11 +11,3 @@ This is a secret mcu.
 ### Phytium
 
 - D2000
-
-### NXP
-
-- i.MX8QMi
-
-### StarFive
-
-- JH7110
