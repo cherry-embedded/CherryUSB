@@ -43,7 +43,7 @@ Microphone streaming
         }
     }
 
-- Start the microphone stream with ``usbh_audio_mic_stream_start()`` and stop it with ``usbh_audio_mic_stream_stop()``.
+- Pass the sample rate in Hz, bit resolution and channel count in that order. Start mono capture with ``usbh_audio_mic_stream_start(48000, 16, 1)`` and stop it with ``usbh_audio_mic_stream_stop()``.
 
 Speaker streaming
 ------------------
@@ -63,7 +63,7 @@ Speaker streaming
 
     usbh_audio_speaker_stream_create(frame_speaker_pool, AUDIO_SPEAKER_POOL_SIZE);
 
-- Start the speaker stream with ``usbh_audio_speaker_stream_start()`` and stop it with ``usbh_audio_speaker_stream_stop()``.
+- Start stereo playback with ``usbh_audio_speaker_stream_start(48000, 16, 2)`` and stop it with ``usbh_audio_speaker_stream_stop()``.
 - Allocate a frame with ``usbh_uac_speaker_frame_alloc()``, fill it with data, then queue it with ``usbh_uac_speaker_frame_send()``.
 - After ``usbh_audio_speaker_stream_start()``, the example handles speaker frames in a periodic interrupt. The application can move this handling to a thread.
 

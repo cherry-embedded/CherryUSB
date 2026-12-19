@@ -700,7 +700,8 @@ struct audio_cs_if_as_format_type_descriptor {
     uint8_t bSubframeSize;
     uint8_t bBitResolution;
     uint8_t bSamFreqType;
-    uint8_t tSamFreq[3 * CONFIG_USBHOST_AUDIO_MAX_SAMPLE_FREQ_NUM];
+    /* A continuous range always carries two 24-bit frequencies. */
+    uint8_t tSamFreq[3 * (CONFIG_USBHOST_AUDIO_MAX_SAMPLE_FREQ_NUM < 2 ? 2 : CONFIG_USBHOST_AUDIO_MAX_SAMPLE_FREQ_NUM)];
 } __PACKED;
 
 #define AUDIO_SIZEOF_FORMAT_TYPE_DESC(bSamFreqType) (8 + 3 * (bSamFreqType))

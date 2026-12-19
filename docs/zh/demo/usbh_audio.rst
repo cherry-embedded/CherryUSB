@@ -43,7 +43,7 @@ MIC 使用流程
         }
     }
 
-- 调用 `usbh_audio_mic_stream_start` 启动 MIC 流，调用 `usbh_audio_mic_stream_stop` 停止 MIC 流。
+- 启动参数依次为采样率（Hz）、位宽（bit）和通道数。调用 ``usbh_audio_mic_stream_start(48000, 16, 1)`` 启动单声道 MIC 流，调用 `usbh_audio_mic_stream_stop` 停止 MIC 流。
 
 SPEAKER 使用流程
 ------------------
@@ -63,7 +63,7 @@ SPEAKER 使用流程
 
     usbh_audio_speaker_stream_create(frame_speaker_pool, AUDIO_SPEAKER_POOL_SIZE);
 
-- 调用 `usbh_audio_speaker_stream_start` 启动 SPEAKER 流，调用 `usbh_audio_speaker_stream_stop` 停止 SPEAKER 流。
+- 调用 ``usbh_audio_speaker_stream_start(48000, 16, 2)`` 启动双声道 SPEAKER 流，调用 `usbh_audio_speaker_stream_stop` 停止 SPEAKER 流。
 - 调用 `usbh_uac_speaker_frame_alloc` 申请一个 frame，填充数据后调用 `usbh_uac_speaker_frame_send` 将数据入队。
 - 当前 speaker frame 的处理是在 `usbh_audio_speaker_stream_start` 启动以后的周期性中断中循环接收和发送，用户也可以改成使用线程来进行接收和发送。
 

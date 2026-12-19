@@ -20,11 +20,13 @@ struct usbh_audio_as_msg {
     bool is_tx;
     uint8_t stream_intf;
     uint8_t feature_unit_id;
+    uint8_t clock_id;
+    uint8_t clock_controls;
     uint8_t bTerminalLink;
-    uint8_t bmaControls[(CONFIG_USBHOST_AUDIO_MAX_CHANNELS + 1) * 2];
+    uint8_t bmaControls[(CONFIG_USBHOST_AUDIO_MAX_CHANNELS + 1) * 4];
     uint8_t bControlSize;
     uint8_t bNrChannels;
-    uint8_t ep_attr;
+    uint8_t ep_attr[CONFIG_USBHOST_MAX_INTF_ALTSETTINGS];
     struct audio_cs_if_as_format_type_descriptor as_format[CONFIG_USBHOST_MAX_INTF_ALTSETTINGS];
 };
 
@@ -38,6 +40,9 @@ struct usbh_audio {
     uint16_t isoin_mps;
     uint16_t isoout_mps;
     bool is_opened;
+    const struct audio_cs_if_as_format_type_descriptor *active_format;
+    uint32_t samp_freq;
+    uint8_t protocol;
     uint16_t bcdADC;
     uint8_t bInCollection;
     struct usbh_audio_as_msg as_msg_table[CONFIG_USBHOST_AUDIO_MAX_STREAMS];
@@ -49,7 +54,7 @@ struct usbh_audio {
 extern "C" {
 #endif
 
-int usbh_audio_open(struct usbh_audio *audio_class, uint32_t samp_freq, uint8_t bitresolution, bool is_tx);
+int usbh_audio_open(struct usbh_audio *audio_class, uint32_t samp_freq, uint8_t bitresolution, uint8_t channels, bool is_tx);
 int usbh_audio_close(struct usbh_audio *audio_class, bool is_tx);
 int usbh_audio_set_volume(struct usbh_audio *audio_class, uint8_t volume, bool is_tx);
 int usbh_audio_set_mute(struct usbh_audio *audio_class, bool mute, bool is_tx);

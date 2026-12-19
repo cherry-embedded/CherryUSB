@@ -84,12 +84,13 @@ static struct usbh_audioframe frame_mic_pool[AUDIP_MIC_POOL_SIZE];
 
 void usbh_audio_run(struct usbh_audio *audio_class)
 {
-    //usbh_audio_mic_stream_start(16000);
+    //usbh_audio_mic_stream_start(16000, 16, 1);
 }
 
 void usbh_audio_stop(struct usbh_audio *audio_class)
 {
     usbh_audio_mic_stream_stop();
+    usbh_audio_speaker_stream_stop();
 }
 
 static void usbh_audio_mic_frame_thread(void *argument)
@@ -208,29 +209,45 @@ int usbh_uvc_stop(int argc, char **argv)
 
 SHELL_CMD_EXPORT_ALIAS(usbh_uvc_stop, usbh_uvc_stop, usbh_uvc_stop);
 
-int usbh_uac_start(int argc, char **argv)
+int usbh_uac_mic_start(int argc, char **argv)
 {
-    uint32_t freq;
-
-    if (argc < 2) {
-        USB_LOG_ERR("please input correct command: usbh_uac_start freq\r\n");
+    if (argc < 4) {
+        USB_LOG_ERR("please input correct command: usbh_uac_mic_start freq bits channels\r\n");
         return -1;
     }
 
-    freq = atoi(argv[1]);
-    usbh_audio_mic_stream_start(freq);
-    return 0;
+    return usbh_audio_mic_stream_start(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
 }
 
-SHELL_CMD_EXPORT_ALIAS(usbh_uac_start, usbh_uac_start, usbh_uac_start);
+SHELL_CMD_EXPORT_ALIAS(usbh_uac_mic_start, usbh_uac_mic_start, usbh_uac_mic_start);
 
-int usbh_uac_stop(int argc, char **argv)
+int usbh_uac_mic_stop(int argc, char **argv)
 {
     usbh_audio_mic_stream_stop();
     return 0;
 }
 
-SHELL_CMD_EXPORT_ALIAS(usbh_uac_stop, usbh_uac_stop, usbh_uac_stop);
+SHELL_CMD_EXPORT_ALIAS(usbh_uac_mic_stop, usbh_uac_mic_stop, usbh_uac_mic_stop);
+
+int usbh_uac_speaker_start(int argc, char **argv)
+{
+    if (argc < 4) {
+        USB_LOG_ERR("please input correct command: usbh_uac_speaker_start freq bits channels\r\n");
+        return -1;
+    }
+
+    return usbh_audio_speaker_stream_start(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
+}
+
+SHELL_CMD_EXPORT_ALIAS(usbh_uac_speaker_start, usbh_uac_speaker_start, usbh_uac_speaker_start);
+
+int usbh_uac_speaker_stop(int argc, char **argv)
+{
+    usbh_audio_speaker_stream_stop();
+    return 0;
+}
+
+SHELL_CMD_EXPORT_ALIAS(usbh_uac_speaker_stop, usbh_uac_speaker_stop, usbh_uac_speaker_stop);
 
 int usbh_uac_volume(int argc, char **argv)
 {

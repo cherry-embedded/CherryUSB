@@ -152,7 +152,7 @@ static struct usbh_audioframe mic_pool[AUDIO_MIC_POOL_SIZE];
 
 void usbh_audio_run(struct usbh_audio *audio_class)
 {
-    //usbh_audio_mic_stream_start(16000);
+    //usbh_audio_mic_stream_start(16000, 16, 1);
 }
 
 void usbh_audio_stop(struct usbh_audio *audio_class)
@@ -160,6 +160,7 @@ void usbh_audio_stop(struct usbh_audio *audio_class)
     (void)audio_class;
 
     usbh_audio_mic_stream_stop();
+    usbh_audio_speaker_stream_stop();
 }
 
 static void usbh_audio_mic_frame_thread(void *argument)
@@ -179,23 +180,35 @@ static void usbh_audio_mic_frame_thread(void *argument)
     }
 }
 
-static int cmd_uac_start(int argc, char **argv)
+static int cmd_uac_mic_start(int argc, char **argv)
 {
-    uint32_t freq;
-
-    if (argc < 2) {
-        USB_LOG_ERR("please input correct command: usbh_uac_start freq\r\n");
+    if (argc < 4) {
+        USB_LOG_ERR("please input correct command: usbh_uac_mic_start freq bits channels\r\n");
         return -1;
     }
 
-    freq = atoi(argv[1]);
-    usbh_audio_mic_stream_start(freq);
+    return usbh_audio_mic_stream_start(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
+}
+
+static int cmd_uac_mic_stop(int argc, char **argv)
+{
+    usbh_audio_mic_stream_stop();
     return 0;
 }
 
-static int cmd_uac_stop(int argc, char **argv)
+static int cmd_uac_speaker_start(int argc, char **argv)
 {
-    usbh_audio_stop(NULL);
+    if (argc < 4) {
+        USB_LOG_ERR("please input correct command: usbh_uac_speaker_start freq bits channels\r\n");
+        return -1;
+    }
+
+    return usbh_audio_speaker_stream_start(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
+}
+
+static int cmd_uac_speaker_stop(int argc, char **argv)
+{
+    usbh_audio_speaker_stream_stop();
     return 0;
 }
 
@@ -218,9 +231,13 @@ static int cmd_uac_volume(int argc, char **argv)
     return ret;
 }
 
-SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_start, cmd_uac_start, Start microphone at sample rate in Hz)
+SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_mic_start, cmd_uac_mic_start, Start microphone with freq bits channels)
     ;
-SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_stop, cmd_uac_stop, Stop microphone)
+SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_mic_stop, cmd_uac_mic_stop, Stop microphone)
+    ;
+SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_speaker_start, cmd_uac_speaker_start, Start speaker with freq bits channels)
+    ;
+SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_speaker_stop, cmd_uac_speaker_stop, Stop speaker)
     ;
 SHELL_EXPORT_CMD (SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), usbh_uac_volume, cmd_uac_volume, Set volume 0 to 100 and direction 0 mic or 1 speaker)
     ;

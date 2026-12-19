@@ -118,7 +118,7 @@ CherryUSB Host 协议栈当前实现以下功能：
 - 支持 Human Interface Device (HID)
 - 支持 Mass Storage Class (MSC)
 - 支持 USB Video CLASS (UVC1.0、UVC1.5)
-- 支持 USB Audio CLASS (UAC1.0)
+- 支持 USB Audio CLASS (UAC1.0、UAC2.0)
 - 支持 Remote NDIS (RNDIS)
 - 支持 Device Firmware Upgrade CLASS (DFU)
 - 支持 USB Bluetooth (支持 nimble and zephyr bluetooth 协议栈，支持 **CLASS: 0xE0** 或者厂家自定义类，类似于 cdc acm 功能)
