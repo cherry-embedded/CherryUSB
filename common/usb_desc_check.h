@@ -35,6 +35,7 @@
  *         Full   Bulk 8/16/32/64, Interrupt 1..64, Iso 1..1023
  *         High   Bulk 512, Interrupt/Iso 1..1024 with high-bandwidth limits
  *         Super  Bulk 1024, Interrupt/Iso 1..1024 (Super and SuperPlus share the rules)
+ *         Iso endpoints in alternate setting 0 may declare zero bandwidth.
  *     - every SuperSpeed endpoint is followed by an endpoint companion descriptor
  *     - bInterval matches the transfer type and the given speed
  *
@@ -171,10 +172,16 @@ static inline uint8_t usb_desc_check_is_data(int32_t group, const uint8_t *intf)
     return (cls == USB_DEVICE_CLASS_CDC_DATA) && (sub == 0u);
 }
 
-static inline int32_t usb_desc_check_ep_mps(uint8_t speed, uint8_t ep_type, uint16_t mps)
+static inline int32_t usb_desc_check_ep_mps(uint8_t speed, uint8_t ep_type, uint16_t mps, uint8_t alt)
 {
     uint16_t base;
     uint8_t  hb;
+
+    /* USB 2.0 section 5.6.3 permits zero bandwidth in the default setting. */
+    if ((mps == 0u) && (ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS) &&
+        (alt == 0u) && (speed != USB_SPEED_LOW)) {
+        return USB_DESC_CHECK_OK;
+    }
 
     if ((mps & 0xE000u) != 0u) {
         return USB_DESC_CHECK_ERR_EP_MPS;
@@ -458,7 +465,7 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                 return usb_desc_check_fail(USB_DESC_CHECK_ERR_EP_COUNT, cur_if_off, err_offset);
             }
 
-            rc = usb_desc_check_ep_mps(speed, at, mps);
+            rc = usb_desc_check_ep_mps(speed, at, mps, buffer[cur_if_off + IF_OFF_ALT]);
             if (rc != USB_DESC_CHECK_OK) {
                 return usb_desc_check_fail(rc, off, err_offset);
             }
