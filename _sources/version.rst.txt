@@ -244,6 +244,7 @@ v1.7.0
 - host: **更新 hid 报告解析，增加 mouse，keyboard 解析**
 - host: **class xxx_connect 失败时直接释放资源，不等到断开处理**
 - host: host uvc 支持多种 format
+- host: host uac 2.0 支持
 - port: **renesas 从机支持**
 - port: **esp32s31，esp32h4 支持**
 - port: **N32H49X和N32H7XX USBHS 支持**

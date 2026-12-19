@@ -219,7 +219,7 @@
 </pre></div>
 </div>
 <ul class="simple">
-<li><p>调用 <cite>usbh_audio_mic_stream_start</cite> 启动 MIC 流，调用 <cite>usbh_audio_mic_stream_stop</cite> 停止 MIC 流。</p></li>
+<li><p>启动参数依次为采样率（Hz）、位宽（bit）和通道数。调用 <code class="docutils literal notranslate"><span class="pre">usbh_audio_mic_stream_start(48000,</span> <span class="pre">16,</span> <span class="pre">1)</span></code> 启动单声道 MIC 流，调用 <cite>usbh_audio_mic_stream_stop</cite> 停止 MIC 流。</p></li>
 </ul>
 </section>
 <section id="speaker">
@@ -240,7 +240,7 @@
 </pre></div>
 </div>
 <ul class="simple">
-<li><p>调用 <cite>usbh_audio_speaker_stream_start</cite> 启动 SPEAKER 流，调用 <cite>usbh_audio_speaker_stream_stop</cite> 停止 SPEAKER 流。</p></li>
+<li><p>调用 <code class="docutils literal notranslate"><span class="pre">usbh_audio_speaker_stream_start(48000,</span> <span class="pre">16,</span> <span class="pre">2)</span></code> 启动双声道 SPEAKER 流，调用 <cite>usbh_audio_speaker_stream_stop</cite> 停止 SPEAKER 流。</p></li>
 <li><p>调用 <cite>usbh_uac_speaker_frame_alloc</cite> 申请一个 frame，填充数据后调用 <cite>usbh_uac_speaker_frame_send</cite> 将数据入队。</p></li>
 <li><p>当前 speaker frame 的处理是在 <cite>usbh_audio_speaker_stream_start</cite> 启动以后的周期性中断中循环接收和发送，用户也可以改成使用线程来进行接收和发送。</p></li>
 </ul>
