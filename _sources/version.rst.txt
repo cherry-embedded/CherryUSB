@@ -243,8 +243,8 @@ v1.7.0
 - host: only release hport in disconnect
 - host: **更新 hid 报告解析，增加 mouse，keyboard 解析**
 - host: **class xxx_connect 失败时直接释放资源，不等到断开处理**
-- host: host uvc 支持多种 format
-- host: host uac 2.0 支持
+- host: **host uvc 支持多种 format**
+- host: **host uac 2.0 支持**
 - port: **renesas 从机支持**
 - port: **esp32s31，esp32h4 支持**
 - port: **N32H49X和N32H7XX USBHS 支持**
@@ -262,6 +262,7 @@ v1.7.0
 - port: **dwc2 split 传输需要跳过 Y6 微帧，否则无法通信，见 USB 2.0 section 11.18.4, item 1**
 - port: **dwc2 chan irq 处理统一一个函数，并修复多级 hub 时 split hubport 配置问题**
 - port: **支持 vhci**
+- port: **musb 主从 dma 模式支持，ep，ram信息改成从寄存器获取**
 - platform: **zmk 支持**
 - platform: **zephyr 主机多 msc 设备支持**
 - platform: fix idf fatfs 旧版本兼容
