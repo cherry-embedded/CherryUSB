@@ -373,7 +373,7 @@
 </section>
 <section id="usbh-submit-urb">
 <h3>usbh_submit_urb<a class="headerlink" href="#usbh-submit-urb" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">usbh_submit_urb</span></code> 向 <code class="docutils literal notranslate"><span class="pre">urb-&gt;hport</span></code> 对应设备的 <code class="docutils literal notranslate"><span class="pre">urb-&gt;ep</span></code> 端点提交传输。同一控制、批量或中断端点的请求按完成顺序提交。等时传输根据所选 HCD 的队列和帧调度能力提交。 <strong>此函数对用户开放</strong>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">usbh_submit_urb</span></code> 向 <code class="docutils literal notranslate"><span class="pre">urb-&gt;hport</span></code> 对应设备的 <code class="docutils literal notranslate"><span class="pre">urb-&gt;ep</span></code> 端点提交传输, 仅 ISO 模式支持异步提交多个 urb，其他模式不支持。 <strong>此函数对用户开放</strong>。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">usbh_submit_urb</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">usbh_urb</span><span class="w"> </span><span class="o">*</span><span class="n">urb</span><span class="p">);</span>
 </pre></div>
 </div>
@@ -421,7 +421,7 @@
 <li><p><strong>interval</strong> 中断 URB 的传输间隔，单位为 μs。<code class="docutils literal notranslate"><span class="pre">usbh_int_urb_fill()</span></code> 根据设备速度和 <code class="docutils literal notranslate"><span class="pre">ep-&gt;ep_desc.bInterval</span></code> 计算。低速和全速为 <code class="docutils literal notranslate"><span class="pre">bInterval</span> <span class="pre">*</span> <span class="pre">1000</span></code>，高速及以上为 <code class="docutils literal notranslate"><span class="pre">2^(bInterval</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">*</span> <span class="pre">125</span></code>。</p></li>
 <li><p><strong>setup</strong> setup 请求缓冲区，端点0使用</p></li>
 <li><p><strong>transfer_buffer</strong> 传输的数据缓冲区</p></li>
-<li><p><strong>transfer_buffer_length</strong> 传输长度</p></li>
+<li><p><strong>transfer_buffer_length</strong> 传输长度，通常不建议超过 64K，并不是所有的 IP 都支持无限制长度</p></li>
 <li><p><strong>transfer_flags</strong> 传输时携带的 flag</p></li>
 <li><p><strong>actual_length</strong> 实际传输长度</p></li>
 <li><p><strong>timeout</strong> 同步传输的等待时间，单位为 ms。设为 0 时异步提交。</p></li>
@@ -435,6 +435,10 @@
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>同步传输按业务要求设置等待时间, 如果超时则 submit 内部会调用  <code class="docutils literal notranslate"><span class="pre">usbh_kill_urb</span></code> 取消和收尾，上层处理 submit 的返回结果。异步传输则通过 complete 回调通知结果。</p>
+</div>
+<div class="admonition caution">
+<p class="admonition-title">Caution</p>
+<p>禁止多线程访问同一个 URB，需自行加互斥锁</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">errorcode</span></code> 使用 <code class="docutils literal notranslate"><span class="pre">common/usb_errno.h</span></code> 中定义的错误码，失败时保存对应常量的负值。</p>
 <div class="highlight-C notranslate"><div class="highlight"><pre><span></span><span class="cp">#define USB_ERR_NOMEM    1</span>
