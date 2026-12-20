@@ -197,11 +197,8 @@ usbh_roothub_control
 usbh_submit_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_submit_urb`` submits a transfer to endpoint ``urb->ep`` on the device associated with ``urb->hport``. Submit control, bulk, and interrupt requests to the same endpoint one at a time, after the preceding request completes. Submit isochronous requests according to the selected HCD’s queue and frame scheduling capabilities.
-
-.. code-block:: C
-
-    int usbh_submit_urb(struct usbh_urb *urb);
+``usbh_submit_urb`` submits a transfer to endpoint ``urb->ep`` on the device associated with ``urb->hport``.
+Only isochronous mode supports multiple asynchronous submissions to the same endpoint; other modes do not. **This function is open to users**.
 
 - **urb** USB request block containing the port, endpoint, setup, buffer, length, timeout and completion callback parameters
 - **return** Returns 0 on success, or a negative value on error; success has different meanings for synchronous and asynchronous transfers, as described below
@@ -248,7 +245,7 @@ Among them, the `urb` structure information is as follows:
 - **interval** Interrupt URB interval in microseconds. ``usbh_int_urb_fill()`` computes it from the device speed and ``ep->ep_desc.bInterval``. The formula is ``bInterval * 1000`` at low or full speed and ``2^(bInterval - 1) * 125`` at high speed or above.
 - **setup** Setup request buffer, used by endpoint 0
 - **transfer_buffer** Transfer data buffer
-- **transfer_buffer_length** Transfer length
+- **transfer_buffer_length** Transfer length, usually not recommended to exceed 64K, as not all IPs support unlimited length
 - **transfer_flags** Flags carried during transfer
 - **actual_length** Actual transfer length
 - **timeout** Synchronous wait time in milliseconds. Use 0 for asynchronous submission.
@@ -260,6 +257,8 @@ Among them, the `urb` structure information is as follows:
 - **iso_packet** Per-packet parameters and results. Provide an array for compilers that use the pointer member. For compilers that use the trailing array member, allocate extra space for the array with the URB.
 
 .. note:: Set the synchronous wait time according to application requirements. On synchronous timeout, the submit path calls ``usbh_kill_urb()`` for cancellation and cleanup, and the caller handles the return result. Asynchronous transfers report their results through the complete callback.
+
+.. caution:: Do not access the same URB from multiple threads simultaneously. Use your own mutex to protect concurrent access.
 
 ``errorcode`` uses the constants defined in ``common/usb_errno.h``. On failure, it stores the negative value of the corresponding constant.
 

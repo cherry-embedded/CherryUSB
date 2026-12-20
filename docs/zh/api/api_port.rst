@@ -197,7 +197,7 @@ usbh_roothub_control
 usbh_submit_urb
 """"""""""""""""""""""""""""""""""""
 
-``usbh_submit_urb`` 向 ``urb->hport`` 对应设备的 ``urb->ep`` 端点提交传输。同一控制、批量或中断端点的请求按完成顺序提交。等时传输根据所选 HCD 的队列和帧调度能力提交。 **此函数对用户开放**。
+``usbh_submit_urb`` 向 ``urb->hport`` 对应设备的 ``urb->ep`` 端点提交传输, 仅 ISO 模式支持异步提交多个 urb，其他模式不支持。 **此函数对用户开放**。
 
 .. code-block:: C
 
@@ -248,7 +248,7 @@ usbh_submit_urb
 - **interval** 中断 URB 的传输间隔，单位为 μs。``usbh_int_urb_fill()`` 根据设备速度和 ``ep->ep_desc.bInterval`` 计算。低速和全速为 ``bInterval * 1000``，高速及以上为 ``2^(bInterval - 1) * 125``。
 - **setup** setup 请求缓冲区，端点0使用
 - **transfer_buffer** 传输的数据缓冲区
-- **transfer_buffer_length** 传输长度
+- **transfer_buffer_length** 传输长度，通常不建议超过 64K，并不是所有的 IP 都支持无限制长度
 - **transfer_flags** 传输时携带的 flag
 - **actual_length** 实际传输长度
 - **timeout** 同步传输的等待时间，单位为 ms。设为 0 时异步提交。
@@ -260,6 +260,8 @@ usbh_submit_urb
 - **iso_packet** 逐包参数和结果。使用指针字段的编译器需要提供数组，使用末尾数组字段的编译器需要为 URB 额外分配对应的数组空间。
 
 .. note:: 同步传输按业务要求设置等待时间, 如果超时则 submit 内部会调用  ``usbh_kill_urb`` 取消和收尾，上层处理 submit 的返回结果。异步传输则通过 complete 回调通知结果。
+
+.. caution:: 禁止多线程访问同一个 URB，需自行加互斥锁
 
 ``errorcode`` 使用 ``common/usb_errno.h`` 中定义的错误码，失败时保存对应常量的负值。
 
