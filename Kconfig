@@ -28,6 +28,8 @@ if CHERRYUSB
                 bool "CUSTOM (Implement it yourself)"
             config CHERRYUSB_DEVICE_FSDEV_ST
                 bool "fsdev_st"
+            config CHERRYUSB_DEVICE_FSDEV_NATION
+                bool "fsdev_nation"
             config CHERRYUSB_DEVICE_FSDEV_CUSTOM
                 bool "fsdev_custom"
             config CHERRYUSB_DEVICE_DWC2_ST
