@@ -84,14 +84,14 @@ static inline int dwc2_reset(uint8_t busid)
     if (g_dwc2_udc[busid].hw_params.snpsid < 0x4F54420AU) {
         do {
             if (++count > 200000U) {
-                USB_LOG_ERR("DWC2 reset timeout\r\n");
+                USB_ASSERT_MSG(count < 200000U, "DWC2 reset timeout because of incorrect phy config");
                 return -1;
             }
         } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_CSRST) == USB_OTG_GRSTCTL_CSRST);
     } else {
         do {
             if (++count > 200000U) {
-                USB_LOG_ERR("DWC2 reset timeout\r\n");
+                USB_ASSERT_MSG(count < 200000U, "DWC2 reset timeout because of incorrect phy config");
                 return -1;
             }
         } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_CSRSTDONE) != USB_OTG_GRSTCTL_CSRSTDONE);

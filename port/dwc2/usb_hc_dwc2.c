@@ -71,14 +71,14 @@ static inline int dwc2_reset(struct usbh_bus *bus)
     if (g_dwc2_hcd[bus->hcd.hcd_id].hw_params.snpsid < 0x4F54420AU) {
         do {
             if (++count > 200000U) {
-                USB_LOG_ERR("DWC2 reset timeout\r\n");
+                USB_ASSERT_MSG(count < 200000U, "DWC2 reset timeout because of incorrect phy config");
                 return -1;
             }
         } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_CSRST) == USB_OTG_GRSTCTL_CSRST);
     } else {
         do {
             if (++count > 200000U) {
-                USB_LOG_ERR("DWC2 reset timeout\r\n");
+                USB_ASSERT_MSG(count < 200000U, "DWC2 reset timeout because of incorrect phy config");
                 return -1;
             }
         } while ((USB_OTG_GLB->GRSTCTL & USB_OTG_GRSTCTL_CSRSTDONE) != USB_OTG_GRSTCTL_CSRSTDONE);
@@ -296,6 +296,7 @@ static void dwc2_halt(struct usbh_bus *bus, uint8_t ch_num)
     USB_OTG_HC(ch_num)->HCCHAR = value;
     do {
         if (++count > 200000U) {
+            USB_ASSERT_MSG(count < 200000U, "Halt channel %u timeout", ch_num);
             break;
         }
     } while (USB_OTG_HC(ch_num)->HCCHAR & USB_OTG_HCCHAR_CHENA);
