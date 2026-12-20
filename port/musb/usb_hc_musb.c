@@ -807,10 +807,8 @@ int usbh_submit_urb(struct usbh_urb *urb)
         return -USB_ERR_INVAL;
     }
 
-#ifdef CONFIG_USB_DCACHE_ENABLE
     USB_ASSERT_MSG(!((uintptr_t)urb->transfer_buffer % CONFIG_USB_ALIGN_SIZE),
                    "urb->transfer_buffer is not aligned %d", CONFIG_USB_ALIGN_SIZE);
-#endif
 
     bus = urb->hport->bus;
 

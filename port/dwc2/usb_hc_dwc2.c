@@ -33,7 +33,6 @@ struct dwc2_chan {
     uint16_t csplit_frame;
     usb_osal_sem_t waitsem;
     struct usbh_urb *urb;
-
 };
 
 struct dwc2_hcd {
@@ -1107,15 +1106,9 @@ int usbh_submit_urb(struct usbh_urb *urb)
         return -USB_ERR_INVAL;
     }
 
-    /* dma addr must be aligned 4 bytes */
-    USB_ASSERT_MSG(!((uintptr_t)urb->setup % 4) && !((uintptr_t)urb->transfer_buffer % 4),
-                   "urb->setup or urb->transfer_buffer is not aligned 4 bytes");
-
-#ifdef CONFIG_USB_DCACHE_ENABLE
     USB_ASSERT_MSG(!((uintptr_t)urb->setup % CONFIG_USB_ALIGN_SIZE) &&
                        !((uintptr_t)urb->transfer_buffer % CONFIG_USB_ALIGN_SIZE),
                    "urb->setup or urb->transfer_buffer is not aligned %d", CONFIG_USB_ALIGN_SIZE);
-#endif
 
     fifo_mps = USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize);
     if (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_ISOCHRONOUS) {

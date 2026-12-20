@@ -246,6 +246,10 @@
             (((__x) - ((__d) / 2)) / (__d));  \
     })
 
+#if CONFIG_USB_ALIGN_SIZE % 4
+#error "CONFIG_USB_ALIGN_SIZE must be a multiple of 4"
+#endif
+
 #define USB_MEM_ALIGNX __attribute__((aligned(CONFIG_USB_ALIGN_SIZE)))
 
 #define USB_ALIGN_UP(size, align) (((size) + (align)-1) & ~((align)-1))

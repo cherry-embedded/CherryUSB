@@ -366,9 +366,6 @@ int usbd_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
     USB_ASSERT_MSG(ep_idx < g_musb_udc.total_ep_num, "Ep addr %02x overflow", ep->bEndpointAddress);
 
 #ifdef CONFIG_USB_MUSB_DMA_ENABLE
-    if (musb_ep_state(ep->bEndpointAddress ^ USB_EP_DIR_MASK)->ep_enable) {
-        return -USB_ERR_BUSY;
-    }
     if (musb_ep_state(ep->bEndpointAddress)->ep_enable) {
         usbd_ep_close(busid, ep->bEndpointAddress);
     }
@@ -551,9 +548,7 @@ int usbd_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data, ui
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
-#ifdef CONFIG_USB_DCACHE_ENABLE
     USB_ASSERT_MSG(!((uintptr_t)data % CONFIG_USB_ALIGN_SIZE), "data is not aligned %d", CONFIG_USB_ALIGN_SIZE);
-#endif
 
     if (!data && data_len) {
         return -1;
@@ -629,9 +624,7 @@ int usbd_ep_start_read(uint8_t busid, const uint8_t ep, uint8_t *data, uint32_t 
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
-#ifdef CONFIG_USB_DCACHE_ENABLE
     USB_ASSERT_MSG(!((uintptr_t)data % CONFIG_USB_ALIGN_SIZE), "data is not aligned %d", CONFIG_USB_ALIGN_SIZE);
-#endif
 
     if (!data && data_len) {
         return -1;
