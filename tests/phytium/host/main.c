@@ -14,6 +14,9 @@
 #endif
 #include "FreeRTOS.h"
 #include "task.h"
+#ifdef CONFIG_USE_LWIP
+#include "lwip/tcpip.h"
+#endif
 #include "shell.h"
 #include "shell_port.h"
 
@@ -325,6 +328,10 @@ SHELL_EXPORT_CMD(SHELL_CMD_TYPE(SHELL_TYPE_CMD_MAIN), lsusb, lsusb, List USB dev
 
 int main(void)
 {
+#ifdef CONFIG_USE_LWIP
+    tcpip_init(NULL, NULL);
+#endif
+
     if (usbh_stream_init() < 0) {
         printf("Failed to initialize USB streams\r\n");
         return -1;

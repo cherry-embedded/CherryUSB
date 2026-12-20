@@ -2,6 +2,10 @@ PROJECT_DIR := $(CURDIR)
 FREERTOS_SDK_DIR ?= $(abspath $(AARCH32_CROSS_PATH)/../phytium-free-rtos-sdk)
 -include $(PROJECT_DIR)/sdkconfig
 
+ifdef CONFIG_USE_LWIP
+lib_lwip.a: export ENHANCE_DIR_INCLUDE := $(PROJECT_DIR)/lwip.mk
+endif
+
 CONFIG_CHERRYUSB_OSAL := freertos
 include ../../../cherryusb.mk
 
