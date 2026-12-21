@@ -12,7 +12,7 @@
 
 usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
 {
-    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio must be <= CONFIG_USBHOST_PSC_PRIO", prio, CONFIG_USBHOST_PSC_PRIO);
+    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio %u must be <= CONFIG_USBHOST_PSC_PRIO (%u)", (unsigned int)prio, (unsigned int)CONFIG_USBHOST_PSC_PRIO);
 
     rt_thread_t htask;
     htask = rt_thread_create(name, entry, args, stack_size, prio, 10);
@@ -60,7 +60,7 @@ usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
     return (usb_osal_sem_t)rt_sem_create("usbh_sem", initial_count, RT_IPC_FLAG_FIFO);
 }
 
-usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
+usb_osal_sem_t usb_osal_sem_create_counting(void)
 {
     return usb_osal_sem_create(0);
 }
@@ -167,7 +167,7 @@ struct usb_osal_timer *usb_osal_timer_create(const char *name, uint32_t timeout_
     }
     memset(timer, 0, sizeof(struct usb_osal_timer));
 
-    timer->timer = (void *)rt_timer_create(name, handler, argument, timeout_ms, is_period ? (RT_TIMER_FLAG_PERIODIC | RT_TIMER_FLAG_SOFT_TIMER) : (RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER));
+    timer->timer = (void *)rt_timer_create(name, handler, argument, rt_tick_from_millisecond(timeout_ms), is_period ? (RT_TIMER_FLAG_PERIODIC | RT_TIMER_FLAG_SOFT_TIMER) : (RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER));
     if (timer->timer == NULL) {
         rt_free(timer);
         return NULL;

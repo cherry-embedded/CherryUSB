@@ -3,11 +3,6 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "usb_osal.h"
-#include "usb_errno.h"
-#include "usb_config.h"
-#include "usb_log.h"
-
 #include <version.h>
 #if (KERNELVERSION >= 0x3020000)
 #include <zephyr/kernel.h>
@@ -15,72 +10,76 @@
 #include <kernel.h>
 #endif
 
-struct release_thread_work {
-    struct k_work work;
-    usb_osal_thread_t thread;
+#include "usb_osal.h"
+#include "usb_errno.h"
+#include "usb_config.h"
+#include "usb_log.h"
+
+struct usb_zephyr_thread {
+    void *fifo_reserved;
+    struct k_thread thread;
 };
 
-usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
-{
-    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio must be <= CONFIG_USBHOST_PSC_PRIO", prio, CONFIG_USBHOST_PSC_PRIO);
-
-    k_tid_t tid = NULL;
-    struct k_thread *thread = (struct k_thread *)k_aligned_alloc(8, sizeof(struct k_thread) + stack_size);
-    k_thread_stack_t *stack = (k_thread_stack_t *)thread;
-
-    if (thread == NULL) {
-        return NULL;
-    }
-
-    tid = k_thread_create(thread, (k_thread_stack_t *)&stack[sizeof(struct k_thread)],
-                          stack_size,
-                          (k_thread_entry_t)entry,
-                          args, NULL, NULL,
-                          prio,
-                          0,
-                          K_NO_WAIT);
-
-#if defined(CONFIG_THREAD_NAME)
-    k_thread_name_set(tid, name);
-#endif
-
-    return (usb_osal_thread_t)tid;
-}
+static K_FIFO_DEFINE(release_fifo);
 
 static void release_thread_handler(struct k_work *work)
 {
-    struct release_thread_work *release_work = (struct release_thread_work *)work;
+    struct usb_zephyr_thread *ctx;
 
-    /* The workqueue may preempt the thread that queued this work. Wait until
-     * k_thread_abort() has completed before freeing its TCB and stack. */
-    if (k_thread_join(release_work->thread, K_FOREVER) == 0) {
-        k_free(release_work->thread);
+    (void)work;
+    while ((ctx = k_fifo_get(&release_fifo, K_NO_WAIT)) != NULL) {
+        if (k_thread_join(&ctx->thread, K_FOREVER) == 0) {
+            k_free(ctx);
+        }
     }
-    k_free(release_work);
+}
+
+static K_WORK_DEFINE(release_work, release_thread_handler);
+
+usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
+{
+    struct usb_zephyr_thread *ctx;
+    size_t offset = ROUND_UP(sizeof(*ctx), Z_KERNEL_STACK_OBJ_ALIGN);
+    size_t stack_len = K_KERNEL_STACK_LEN(stack_size);
+    k_thread_stack_t *stack;
+    k_tid_t tid;
+
+    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio %u must be <= CONFIG_USBHOST_PSC_PRIO (%u)", (unsigned int)prio, (unsigned int)CONFIG_USBHOST_PSC_PRIO);
+
+    if (stack_len < stack_size) {
+        return NULL;
+    }
+    ctx = k_aligned_alloc(MAX(__alignof__(*ctx), Z_KERNEL_STACK_OBJ_ALIGN), offset + stack_len);
+    if (ctx == NULL) {
+        return NULL;
+    }
+
+    stack = (k_thread_stack_t *)((uint8_t *)ctx + offset);
+    tid = k_thread_create(&ctx->thread, stack, stack_size, entry, args, NULL, NULL, prio, 0, K_FOREVER);
+#if defined(CONFIG_THREAD_NAME)
+    k_thread_name_set(tid, name);
+#else
+    (void)name;
+#endif
+    k_thread_start(tid);
+    return tid;
 }
 
 void usb_osal_thread_delete(usb_osal_thread_t thread)
 {
-    struct release_thread_work *release_work;
+    struct usb_zephyr_thread *ctx;
+
     if (thread == NULL) {
-#if (KERNELVERSION >= 0x3070000)
-        thread = k_sched_current_thread_query();
-#else
-        thread = z_current_get();
-#endif
-        release_work = k_malloc(sizeof(struct release_thread_work));
-        if (release_work == NULL) {
-            k_thread_abort(thread);
-            return;
-        }
-        release_work->thread = thread;
-        k_work_init(&release_work->work, release_thread_handler);
-        k_work_submit(&release_work->work);
-        k_thread_abort(thread);
+        ctx = CONTAINER_OF(k_current_get(), struct usb_zephyr_thread, thread);
+        k_fifo_put(&release_fifo, ctx);
+        k_work_submit(&release_work);
+        k_thread_abort(&ctx->thread);
         return;
     }
-    k_thread_abort(thread);
-    k_free(thread);
+
+    ctx = CONTAINER_OF((struct k_thread *)thread, struct usb_zephyr_thread, thread);
+    k_thread_abort(&ctx->thread);
+    k_free(ctx);
 }
 
 void usb_osal_thread_schedule_other(void)
@@ -112,7 +111,7 @@ usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
     return (usb_osal_sem_t)sem;
 }
 
-usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
+usb_osal_sem_t usb_osal_sem_create_counting(void)
 {
     struct k_sem *sem;
 
@@ -120,17 +119,14 @@ usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
     if (sem == NULL) {
         return NULL;
     }
-    k_sem_init(sem, 0, max_count);
+    k_sem_init(sem, 0, K_SEM_MAX_LIMIT);
 
     return (usb_osal_sem_t)sem;
 }
 
 void usb_osal_sem_delete(usb_osal_sem_t sem)
 {
-    while (k_sem_take((struct k_sem *)sem, K_NO_WAIT) != 0) {
-        break;
-    }
-    k_free((struct k_sem *)sem);
+    k_free(sem);
 }
 
 int usb_osal_sem_take(usb_osal_sem_t sem, uint32_t timeout)
@@ -205,8 +201,9 @@ void usb_osal_mq_delete(usb_osal_mq_t mq)
     msgq = (struct k_msgq *)mq;
 
     k_msgq_purge(msgq);
-    k_free(msgq->buffer_start);
-    k_free(msgq);
+    if (k_msgq_cleanup(msgq) == 0) {
+        k_free(msgq);
+    }
 }
 
 int usb_osal_mq_send(usb_osal_mq_t mq, uintptr_t addr)
@@ -239,61 +236,58 @@ int usb_osal_mq_recv(usb_osal_mq_t mq, uintptr_t *addr, uint32_t timeout)
     }
 }
 
-static void zephyr_timer_wrapper(struct k_timer *ktimer)
-{
-    struct usb_osal_timer *timer = (struct usb_osal_timer *)ktimer->user_data;
+struct usb_zephyr_timer {
+    struct usb_osal_timer timer;
+    struct k_work_delayable work;
+};
 
+static void zephyr_timer_wrapper(struct k_work *work)
+{
+    struct usb_zephyr_timer *ctx = CONTAINER_OF(k_work_delayable_from_work(work), struct usb_zephyr_timer, work);
+    struct usb_osal_timer *timer = &ctx->timer;
+
+    /* Arm first so the callback can stop its own periodic timer. */
+    if (timer->is_period) {
+        k_work_schedule(&ctx->work, K_MSEC(timer->timeout_ms));
+    }
     timer->handler(timer->argument);
 }
 
 struct usb_osal_timer *usb_osal_timer_create(const char *name, uint32_t timeout_ms, usb_timer_handler_t handler, void *argument, bool is_period)
 {
-    struct usb_osal_timer *timer;
+    struct usb_zephyr_timer *ctx = k_malloc(sizeof(*ctx));
 
     (void)name;
-
-    timer = k_malloc(sizeof(struct usb_osal_timer));
-    if (timer == NULL) {
-        return NULL;
-    }
-    memset(timer, 0, sizeof(struct usb_osal_timer));
-
-    timer->timer = k_malloc(sizeof(struct k_timer));
-    if (timer->timer == NULL) {
-        k_free(timer);
+    if (ctx == NULL) {
         return NULL;
     }
 
-    timer->handler = handler;
-    timer->argument = argument;
-    timer->is_period = is_period;
-    timer->timeout_ms = timeout_ms;
-
-    k_timer_init(timer->timer, zephyr_timer_wrapper, NULL);
-    k_timer_user_data_set(timer->timer, timer);
-
-    return timer;
+    ctx->timer.handler = handler;
+    ctx->timer.argument = argument;
+    ctx->timer.is_period = is_period;
+    ctx->timer.timeout_ms = timeout_ms;
+    ctx->timer.timer = &ctx->work;
+    k_work_init_delayable(&ctx->work, zephyr_timer_wrapper);
+    return &ctx->timer;
 }
 
 void usb_osal_timer_delete(struct usb_osal_timer *timer)
 {
-    k_timer_stop(timer->timer);
-    k_free(timer->timer);
-    k_free(timer);
+    struct usb_zephyr_timer *ctx = CONTAINER_OF(timer, struct usb_zephyr_timer, timer);
+    struct k_work_sync sync;
+
+    k_work_cancel_delayable_sync(&ctx->work, &sync);
+    k_free(ctx);
 }
 
 void usb_osal_timer_start(struct usb_osal_timer *timer)
 {
-    if (timer->is_period) {
-        k_timer_start(timer->timer, K_MSEC(timer->timeout_ms), K_MSEC(timer->timeout_ms));
-    } else {
-        k_timer_start(timer->timer, K_MSEC(timer->timeout_ms), K_NO_WAIT);
-    }
+    k_work_reschedule(timer->timer, K_MSEC(timer->timeout_ms));
 }
 
 void usb_osal_timer_stop(struct usb_osal_timer *timer)
 {
-    k_timer_stop(timer->timer);
+    k_work_cancel_delayable(timer->timer);
 }
 
 size_t usb_osal_enter_critical_section(void)

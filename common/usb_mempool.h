@@ -25,7 +25,7 @@ struct usb_mempool {
     uint8_t out_buf[sizeof(uintptr_t) * CONFIG_USB_MEMPOOL_MAX_BLOCK_COUNT];
 };
 
-#define usb_mempool_osal_sem_create(max_count)  usb_osal_sem_create_counting(max_count)
+#define usb_mempool_osal_sem_create()           usb_osal_sem_create_counting()
 #define usb_mempool_osal_sem_delete(sem)        usb_osal_sem_delete(sem)
 #define usb_mempool_osal_sem_take(sem, timeout) usb_osal_sem_take(sem, timeout)
 #define usb_mempool_osal_sem_give(sem)          usb_osal_sem_give(sem)
@@ -55,7 +55,7 @@ static inline int usb_mempool_create(struct usb_mempool *pool, void *block, uint
         return -1;
     }
 
-    pool->out_sem = usb_mempool_osal_sem_create(block_count);
+    pool->out_sem = usb_mempool_osal_sem_create();
     if (pool->out_sem == NULL) {
         return -1;
     }

@@ -10,14 +10,21 @@
 #include "freertos/timers.h"
 #include "freertos/event_groups.h"
 #include "esp_timer.h"
+#include "usb_config.h"
+#include "usb_log.h"
 
 static portMUX_TYPE spinlock = portMUX_INITIALIZER_UNLOCKED;
 
 usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
 {
     TaskHandle_t htask = NULL;
-    stack_size /= sizeof(StackType_t);
-    xTaskCreatePinnedToCore(entry, name, stack_size, args, configMAX_PRIORITIES - 1 - prio, &htask, CONFIG_ESP_TIMER_TASK_AFFINITY);
+
+    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio %d must be <= CONFIG_USBHOST_PSC_PRIO (%d)", prio, CONFIG_USBHOST_PSC_PRIO);
+
+    /* ESP-IDF takes the stack size in bytes. */
+    if (xTaskCreatePinnedToCore(entry, name, stack_size, args, configMAX_PRIORITIES - 1 - prio, &htask, CONFIG_ESP_TIMER_TASK_AFFINITY) != pdPASS) {
+        return NULL;
+    }
     return (usb_osal_thread_t)htask;
 }
 
@@ -43,9 +50,9 @@ usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
     return (usb_osal_sem_t)xSemaphoreCreateCounting(1, initial_count);
 }
 
-usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
+usb_osal_sem_t usb_osal_sem_create_counting(void)
 {
-    return (usb_osal_sem_t)xSemaphoreCreateCounting(max_count, 0);
+    return (usb_osal_sem_t)xSemaphoreCreateCounting((UBaseType_t)-1, 0);
 }
 
 void usb_osal_sem_delete(usb_osal_sem_t sem)
@@ -55,7 +62,14 @@ void usb_osal_sem_delete(usb_osal_sem_t sem)
 
 int usb_osal_sem_take(usb_osal_sem_t sem, uint32_t timeout)
 {
-    if (timeout == USB_OSAL_WAITING_FOREVER) {
+    if (xPortInIsrContext()) {
+        BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+        BaseType_t ret = xSemaphoreTakeFromISR((SemaphoreHandle_t)sem, &xHigherPriorityTaskWoken);
+        if (ret == pdPASS) {
+            portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+        }
+        return (ret == pdPASS) ? 0 : -USB_ERR_TIMEOUT;
+    } else if (timeout == USB_OSAL_WAITING_FOREVER) {
         return (xSemaphoreTake((SemaphoreHandle_t)sem, portMAX_DELAY) == pdPASS) ? 0 : -USB_ERR_TIMEOUT;
     } else {
         return (xSemaphoreTake((SemaphoreHandle_t)sem, pdMS_TO_TICKS(timeout)) == pdPASS) ? 0 : -USB_ERR_TIMEOUT;

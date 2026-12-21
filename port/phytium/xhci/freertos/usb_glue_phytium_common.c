@@ -43,7 +43,7 @@ void cusb_callout_drain_resource_init(void)
 {
     if (!s_callout_drain_mtx) {
         s_callout_drain_mtx = cusb_recursive_mutex_create();
-        s_callout_drain_sem = usb_osal_sem_create_counting(1);
+        s_callout_drain_sem = usb_osal_sem_create(0);
     }
 }
 

@@ -5,42 +5,82 @@
  */
 #include "usb_osal.h"
 #include "usb_errno.h"
+#include "usb_util.h"
 #include "usb_config.h"
 #include "usb_log.h"
 #include "tx_api.h"
+#include "tx_thread.h"
+#include "tx_timer.h"
 
 extern TX_BYTE_POOL usb_byte_pool; // define usb_byte_pool and call usb_osal_init first
 
 usb_osal_mq_t usb_osal_mq;
 
+struct usb_osal_threadx {
+    TX_THREAD thread; /* Must stay first so tx_byte_release can use the thread handle. */
+    usb_thread_entry_t entry;
+    void *args;
+};
+
+static void usb_osal_thread_entry(ULONG input)
+{
+    struct usb_osal_threadx *ctx = (struct usb_osal_threadx *)tx_thread_identify();
+
+    (void)input;
+    ctx->entry(ctx->args);
+}
+
 usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
 {
-    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio must be <= CONFIG_USBHOST_PSC_PRIO", prio, CONFIG_USBHOST_PSC_PRIO);
+    struct usb_osal_threadx *ctx;
+    VOID *mem;
+    CHAR *stack;
+    CHAR *thread_name = TX_NULL;
+    size_t name_size = name ? strlen(name) + 1 : 0;
+    UINT status;
 
-    TX_THREAD *thread_ptr = TX_NULL;
+    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio %u must be <= CONFIG_USBHOST_PSC_PRIO (%u)", (unsigned int)prio, (unsigned int)CONFIG_USBHOST_PSC_PRIO);
 
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&thread_ptr, USB_ALIGN_UP(sizeof(TX_THREAD), 4) + stack_size, TX_NO_WAIT);
-    if (thread_ptr == TX_NULL) {
-        USB_LOG_ERR("Create thread %s failed\r\n", name);
-        while (1) {
-        }
+    status = tx_byte_allocate(&usb_byte_pool, &mem, sizeof(*ctx) + stack_size + name_size, TX_NO_WAIT);
+    if (status != TX_SUCCESS) {
+        return NULL;
     }
 
-    tx_thread_create(thread_ptr, (CHAR *)name, (VOID(*)(ULONG))entry, (uintptr_t)args,
-                     ((CHAR *)thread_ptr + USB_ALIGN_UP(sizeof(TX_THREAD), 4)), stack_size,
-                     prio, prio, TX_NO_TIME_SLICE, TX_AUTO_START);
+    ctx = mem;
+    ctx->entry = entry;
+    ctx->args = args;
+    stack = (CHAR *)(ctx + 1);
+    if (name) {
+        thread_name = stack + stack_size;
+        memcpy(thread_name, name, name_size);
+    }
 
-    return (usb_osal_thread_t)thread_ptr;
+    status = tx_thread_create(&ctx->thread, thread_name, usb_osal_thread_entry, 0, stack, stack_size,
+                              prio, prio, TX_NO_TIME_SLICE, TX_AUTO_START);
+    if (status != TX_SUCCESS) {
+        tx_byte_release(mem);
+        return NULL;
+    }
+
+    return &ctx->thread;
 }
 
 void usb_osal_thread_delete(usb_osal_thread_t thread)
 {
+    UINT status;
+
     if (thread == NULL) {
-        thread = tx_thread_identify();
+        uintptr_t addr = (uintptr_t)tx_thread_identify();
+        if (!addr) {
+            return;
+        }
 
-        usb_osal_mq_send(usb_osal_mq, (uintptr_t)thread);
-
-        tx_thread_terminate(thread);
+        do {
+            status = tx_queue_send(usb_osal_mq, &addr, TX_WAIT_FOREVER);
+        } while (status == TX_WAIT_ABORTED);
+        USB_ASSERT_MSG(status == TX_SUCCESS, "Queue thread for deletion failed, status %u", status);
+        /* The reaper may preempt us during the send. Otherwise wait for it here. */
+        tx_thread_suspend((TX_THREAD *)addr);
         return;
     }
 
@@ -52,33 +92,51 @@ void usb_osal_thread_delete(usb_osal_thread_t thread)
 void usb_osal_thread_schedule_other(void)
 {
     TX_THREAD *current_thread = tx_thread_identify();
-    const UINT old_priority = current_thread->tx_thread_priority;
+    UINT old_priority;
 
-    tx_thread_priority_change(current_thread, TX_MAX_PRIORITIES - 1, &old_priority);
+    if (tx_thread_priority_change(current_thread, TX_MAX_PRIORITIES - 1, &old_priority) != TX_SUCCESS) {
+        return;
+    }
 
     tx_thread_relinquish();
 
     tx_thread_priority_change(current_thread, old_priority, &old_priority);
 }
 
-usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
-{
-    TX_SEMAPHORE *sem_ptr = TX_NULL;
+struct usb_osal_threadx_sem {
+    TX_SEMAPHORE sem;
+    ULONG max_count;
+};
 
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&sem_ptr, sizeof(TX_SEMAPHORE), TX_NO_WAIT);
-    if (sem_ptr == TX_NULL) {
-        USB_LOG_ERR("Create semaphore failed\r\n");
-        while (1) {
-        }
+static usb_osal_sem_t usb_osal_threadx_sem_create(uint32_t initial_count, ULONG max_count)
+{
+    struct usb_osal_threadx_sem *ctx;
+
+    if (max_count == 0 || initial_count > max_count) {
+        return NULL;
     }
 
-    tx_semaphore_create(sem_ptr, "usbh_sem", initial_count);
-    return (usb_osal_sem_t)sem_ptr;
+    ctx = usb_osal_malloc(sizeof(*ctx));
+    if (ctx == NULL) {
+        return NULL;
+    }
+
+    ctx->max_count = max_count;
+    if (tx_semaphore_create(&ctx->sem, "usbh_sem", initial_count) != TX_SUCCESS) {
+        usb_osal_free(ctx);
+        return NULL;
+    }
+    return ctx;
 }
 
-usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
+usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
 {
-    return usb_osal_sem_create(0);
+    return usb_osal_threadx_sem_create(initial_count, 1);
+}
+
+usb_osal_sem_t usb_osal_sem_create_counting(void)
+{
+    return usb_osal_threadx_sem_create(0, (ULONG)-1);
 }
 
 void usb_osal_sem_delete(usb_osal_sem_t sem)
@@ -105,24 +163,28 @@ int usb_osal_sem_take(usb_osal_sem_t sem, uint32_t timeout)
 
 int usb_osal_sem_give(usb_osal_sem_t sem)
 {
-    return (tx_semaphore_put((TX_SEMAPHORE *)sem) == TX_SUCCESS) ? 0 : -USB_ERR_INVAL;
+    struct usb_osal_threadx_sem *ctx = sem;
+
+    return (tx_semaphore_ceiling_put(&ctx->sem, ctx->max_count) == TX_SUCCESS) ? 0 : -USB_ERR_INVAL;
 }
 
 void usb_osal_sem_reset(usb_osal_sem_t sem)
 {
-    tx_semaphore_get((TX_SEMAPHORE *)sem, 0);
+    while (tx_semaphore_get((TX_SEMAPHORE *)sem, TX_NO_WAIT) == TX_SUCCESS) {
+    }
 }
 
 usb_osal_mutex_t usb_osal_mutex_create(void)
 {
-    TX_MUTEX *mutex_ptr = TX_NULL;
-
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&mutex_ptr, sizeof(TX_MUTEX), TX_NO_WAIT);
-    if (mutex_ptr == TX_NULL) {
+    TX_MUTEX *mutex_ptr = usb_osal_malloc(sizeof(TX_MUTEX));
+    if (mutex_ptr == NULL) {
         return NULL;
     }
 
-    tx_mutex_create(mutex_ptr, "usbh_mutex", TX_INHERIT);
+    if (tx_mutex_create(mutex_ptr, "usbh_mutex", TX_INHERIT) != TX_SUCCESS) {
+        usb_osal_free(mutex_ptr);
+        return NULL;
+    }
     return (usb_osal_mutex_t)mutex_ptr;
 }
 
@@ -155,14 +217,18 @@ int usb_osal_mutex_give(usb_osal_mutex_t mutex)
 
 usb_osal_mq_t usb_osal_mq_create(uint32_t max_msgs)
 {
-    TX_QUEUE *queue_ptr = TX_NULL;
+    TX_QUEUE *queue_ptr;
+    size_t offset = USB_ALIGN_UP(sizeof(TX_QUEUE), sizeof(ULONG));
 
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&queue_ptr, USB_ALIGN_UP(sizeof(TX_QUEUE), 4) + sizeof(uintptr_t) * max_msgs, TX_NO_WAIT);
-    if (queue_ptr == TX_NULL) {
+    queue_ptr = usb_osal_malloc(offset + sizeof(uintptr_t) * max_msgs);
+    if (queue_ptr == NULL) {
         return NULL;
     }
 
-    tx_queue_create(queue_ptr, "usbh_mq", sizeof(uintptr_t) / 4, (CHAR *)queue_ptr + USB_ALIGN_UP(sizeof(TX_QUEUE), 4), sizeof(uintptr_t) * max_msgs);
+    if (tx_queue_create(queue_ptr, "usbh_mq", sizeof(uintptr_t) / sizeof(ULONG), (CHAR *)queue_ptr + offset, sizeof(uintptr_t) * max_msgs) != TX_SUCCESS) {
+        usb_osal_free(queue_ptr);
+        return NULL;
+    }
     return (usb_osal_mq_t)queue_ptr;
 }
 
@@ -174,7 +240,17 @@ void usb_osal_mq_delete(usb_osal_mq_t mq)
 
 int usb_osal_mq_send(usb_osal_mq_t mq, uintptr_t addr)
 {
-    return (tx_queue_send((TX_QUEUE *)mq, &addr, TX_NO_WAIT) == TX_SUCCESS) ? 0 : -USB_ERR_INVAL;
+    ULONG wait = TX_NO_WAIT;
+
+    if (TX_THREAD_GET_SYSTEM_STATE() == 0) {
+#ifndef TX_TIMER_PROCESS_IN_ISR
+        if (tx_thread_identify() != &_tx_timer_thread)
+#endif
+        {
+            wait = TX_WAIT_FOREVER;
+        }
+    }
+    return (tx_queue_send((TX_QUEUE *)mq, &addr, wait) == TX_SUCCESS) ? 0 : -USB_ERR_INVAL;
 }
 
 int usb_osal_mq_recv(usb_osal_mq_t mq, uintptr_t *addr, uint32_t timeout)
@@ -193,27 +269,36 @@ int usb_osal_mq_recv(usb_osal_mq_t mq, uintptr_t *addr, uint32_t timeout)
     return (int)ret;
 }
 
+static void usb_osal_timer_entry(ULONG input)
+{
+    struct usb_osal_timer *timer = (struct usb_osal_timer *)(uintptr_t)input;
+
+    timer->handler(timer->argument);
+}
+
 struct usb_osal_timer *usb_osal_timer_create(const char *name, uint32_t timeout_ms, usb_timer_handler_t handler, void *argument, bool is_period)
 {
     TX_TIMER *timer_ptr = TX_NULL;
     struct usb_osal_timer *timer;
 
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&timer, sizeof(struct usb_osal_timer), TX_NO_WAIT);
+    timer = usb_osal_malloc(sizeof(struct usb_osal_timer));
     if (timer == TX_NULL) {
         return NULL;
     }
     memset(timer, 0, sizeof(struct usb_osal_timer));
 
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&timer_ptr, sizeof(TX_TIMER), TX_NO_WAIT);
+    timer_ptr = usb_osal_malloc(sizeof(TX_TIMER));
     if (timer_ptr == TX_NULL) {
         tx_byte_release(timer);
         return NULL;
     }
 
+    timer->handler = handler;
+    timer->argument = argument;
     timer->timer = timer_ptr;
     timer->timeout_ms = timeout_ms;
     timer->is_period = is_period;
-    if (tx_timer_create(timer_ptr, (CHAR *)name, (void (*)(ULONG))handler, (uintptr_t)argument, 1, is_period ? 1 : 0,
+    if (tx_timer_create(timer_ptr, (CHAR *)name, usb_osal_timer_entry, (ULONG)(uintptr_t)timer, 1, is_period ? 1 : 0,
                         TX_NO_ACTIVATE) != TX_SUCCESS) {
         tx_byte_release(timer_ptr);
         tx_byte_release(timer);
@@ -277,9 +362,11 @@ void usb_osal_msleep(uint32_t delay)
 
 void *usb_osal_malloc(size_t size)
 {
-    CHAR *pointer = TX_NULL;
+    VOID *pointer;
 
-    tx_byte_allocate(&usb_byte_pool, (VOID **)&pointer, size, TX_WAIT_FOREVER);
+    if (tx_byte_allocate(&usb_byte_pool, &pointer, size, TX_NO_WAIT) != TX_SUCCESS) {
+        return NULL;
+    }
 
     return pointer;
 }
@@ -292,34 +379,36 @@ void usb_osal_free(void *ptr)
 static void usb_osal_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
 {
     int ret;
-    usb_osal_thread_t thread;
+    uintptr_t addr;
 
+    (void)argument;
     while (1) {
-        ret = usb_osal_mq_recv(usb_osal_mq, (uintptr_t *)&thread, TX_WAIT_FOREVER);
+        ret = usb_osal_mq_recv(usb_osal_mq, &addr, TX_WAIT_FOREVER);
         if (ret < 0) {
             continue;
         }
-        tx_thread_delete(thread);
-        tx_byte_release(thread);
+        usb_osal_thread_delete((usb_osal_thread_t)addr);
     }
 }
 
 void usb_osal_init(uint8_t *mem, uint32_t mem_size)
 {
     usb_osal_thread_t thread;
+    UINT status;
 
-    tx_byte_pool_create(&usb_byte_pool, "usb byte pool", mem, mem_size);
-
-    thread = usb_osal_thread_create("usb_osal", 2048, 10, usb_osal_thread, NULL);
-    if (thread == NULL) {
-        USB_LOG_ERR("Create usb_osal_thread failed\r\n");
-        while (1) {
-        }
-    }
+    status = tx_byte_pool_create(&usb_byte_pool, "usb byte pool", mem, mem_size);
+    USB_ASSERT_MSG(status == TX_SUCCESS, "Create USB byte pool failed, status %u", status);
 
     usb_osal_mq = usb_osal_mq_create(32);
     if (usb_osal_mq == NULL) {
         USB_LOG_ERR("Create usb_osal_mq failed\r\n");
+        while (1) {
+        }
+    }
+
+    thread = usb_osal_thread_create("usb_osal", 2048, 10, usb_osal_thread, NULL);
+    if (thread == NULL) {
+        USB_LOG_ERR("Create usb_osal_thread failed\r\n");
         while (1) {
         }
     }

@@ -3,56 +3,54 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "usb_osal.h"
-#include "usb_errno.h"
-
 #include <nuttx/config.h>
-#include <stddef.h>
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-#include <assert.h>
-#include <debug.h>
-#include <pthread.h>
+#include <errno.h>
 #include <fcntl.h>
-#include <unistd.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <sys/stat.h>
+#include <inttypes.h>
+#include <sched.h>
+#include <stdio.h>
+#include <stdlib.h>
 
+#include <nuttx/clock.h>
+#include <nuttx/fs/fs.h>
+#include <nuttx/mutex.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/mqueue.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/irq.h>
 #include <nuttx/kthread.h>
-#include <nuttx/wdog.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/sched.h>
 #include <nuttx/signal.h>
 
+#include "usb_config.h"
+#include "usb_log.h"
+#include "usb_osal.h"
+#include "usb_errno.h"
+
 struct mq_adpt {
     struct file mq;   /* Message queue handle */
     uint32_t msgsize; /* Message size */
-    char name[16];    /* Message queue name */
+    char name[sizeof("/tmp/") + 2 * sizeof(uintptr_t)];    /* Message queue name */
 };
 
 usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
 {
-    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio must be <= CONFIG_USBHOST_PSC_PRIO", prio, CONFIG_USBHOST_PSC_PRIO);
+    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio %u must be <= CONFIG_USBHOST_PSC_PRIO (%u)", (unsigned int)prio, (unsigned int)CONFIG_USBHOST_PSC_PRIO);
 
     int pid;
-    char *argv[2];
-    char arg1[32];
+    char arg[2 * sizeof(uintptr_t) + 1];
+    char *argv[] = { arg, NULL };
 
-    snprintf(arg1, 16, "%p", args);
-    argv[0] = arg1;
-    argv[1] = NULL;
+    if (!entry || prio > CONFIG_SCHED_HPWORKPRIORITY - SCHED_PRIORITY_MIN) {
+        return NULL;
+    }
 
-    pid = kthread_create(name, CONFIG_SCHED_HPWORKPRIORITY - prio, stack_size, (void *)entry,
-                         argv);
+    snprintf(arg, sizeof(arg), "%" PRIxPTR, (uintptr_t)args);
+    pid = kthread_create(name, CONFIG_SCHED_HPWORKPRIORITY - prio, stack_size, (main_t)entry, argv);
     if (pid > 0) {
-        return (usb_osal_thread_t)pid;
+        return (usb_osal_thread_t)(uintptr_t)pid;
     } else {
         return NULL;
     }
@@ -70,86 +68,75 @@ void usb_osal_thread_schedule_other(void)
     struct sched_param param;
     int old_priority;
 
-    /* Get current priority (pid=0 means current task) */
-    assert(sched_getparam(0, &param) == 0);
+    if (sched_getparam(0, &param) < 0) {
+        return;
+    }
+
     old_priority = param.sched_priority;
-
-    /* Set to minimum priority to yield CPU to other tasks */
     param.sched_priority = SCHED_PRIORITY_MIN;
-    assert(sched_setparam(0, &param) == 0);
+    if (sched_setparam(0, &param) < 0) {
+        return;
+    }
 
-    /* Yield CPU to other tasks */
     sched_yield();
-
-    /* Restore original priority */
     param.sched_priority = old_priority;
-    assert(sched_setparam(0, &param) == 0);
+    if (sched_setparam(0, &param) < 0) {
+        USB_LOG_ERR("Failed to restore USB thread priority\r\n");
+    }
 }
 
 usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
 {
-    int ret;
-    sem_t *sem;
-    int tmp;
+    sem_t *sem = kmm_malloc(sizeof(*sem));
 
-    tmp = sizeof(sem_t);
-    sem = kmm_malloc(tmp);
-    if (!sem) {
-        //printf("ERROR: Failed to alloc %d memory\n", tmp);
+    if (sem == NULL) {
         return NULL;
     }
 
-    ret = nxsem_init(sem, 0, initial_count);
-    if (ret) {
-        //printf("ERROR: Failed to initialize sem error=%d\n", ret);
+    if (nxsem_init(sem, 0, initial_count) < 0) {
         kmm_free(sem);
         return NULL;
     }
-    return (usb_osal_sem_t)sem;
+
+    if (nxsem_set_protocol(sem, SEM_PRIO_NONE) < 0) {
+        nxsem_destroy(sem);
+        kmm_free(sem);
+        return NULL;
+    }
+    return sem;
 }
 
-usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
+usb_osal_sem_t usb_osal_sem_create_counting(void)
 {
     return usb_osal_sem_create(0);
 }
 
 void usb_osal_sem_delete(usb_osal_sem_t sem)
 {
-    sem_t *__sem = (sem_t *)sem;
-
-    nxsem_destroy(__sem);
-    kmm_free(__sem);
+    nxsem_destroy((sem_t *)sem);
+    kmm_free(sem);
 }
 
 int usb_osal_sem_take(usb_osal_sem_t sem, uint32_t timeout)
 {
     int ret;
-    sem_t *__sem = (sem_t *)sem;
 
-    if (timeout == 0xffffffff) {
-        ret = nxsem_wait(__sem);
+    if (timeout == 0) {
+        ret = nxsem_trywait((sem_t *)sem);
+    } else if (timeout == USB_OSAL_WAITING_FOREVER) {
+        ret = nxsem_wait_uninterruptible((sem_t *)sem);
     } else {
-        ret = nxsem_tickwait(__sem, MSEC2TICK(timeout));
+        ret = nxsem_tickwait_uninterruptible((sem_t *)sem, MSEC2TICK((uint64_t)timeout));
     }
-
-    if (ret) {
+    if (ret == -ETIMEDOUT || ret == -EAGAIN) {
         return -USB_ERR_TIMEOUT;
-    } else {
-        return 0;
     }
+    return ret == 0 ? 0 : -USB_ERR_INVAL;
 }
 
 int usb_osal_sem_give(usb_osal_sem_t sem)
 {
-    int ret;
-    sem_t *__sem = (sem_t *)sem;
-
-    ret = nxsem_post(__sem);
-    if (ret) {
-        return -USB_ERR_INVAL;
-    } else {
-        return 0;
-    }
+    return nxsem_post((sem_t *)sem) == 0 ? 0 : -USB_ERR_INVAL;
 }
 
 void usb_osal_sem_reset(usb_osal_sem_t sem)
@@ -228,7 +215,7 @@ usb_osal_mq_t usb_osal_mq_create(uint32_t max_msgs)
     }
 
     snprintf(mq_adpt->name, sizeof(mq_adpt->name),
-             "/tmp/%p", mq_adpt);
+             "/tmp/%" PRIxPTR, (uintptr_t)mq_adpt);
 
     attr.mq_maxmsg = max_msgs;
     attr.mq_msgsize = sizeof(uintptr_t);
@@ -271,105 +258,92 @@ int usb_osal_mq_send(usb_osal_mq_t mq, uintptr_t addr)
     }
 }
 
-static void msec2spec(struct timespec *timespec, uint32_t ticks)
-{
-    uint32_t tmp;
-
-    tmp = TICK2SEC(ticks);
-    timespec->tv_sec += tmp;
-
-    ticks -= SEC2TICK(tmp);
-    tmp = TICK2NSEC(ticks);
-
-    timespec->tv_nsec += tmp;
-}
-
 int usb_osal_mq_recv(usb_osal_mq_t mq, uintptr_t *addr, uint32_t timeout)
 {
-    struct mq_adpt *mq_adpt = (struct mq_adpt *)mq;
-    struct timespec __timeout;
-    int ret;
+    struct mq_adpt *mq_adpt = mq;
+    ssize_t ret;
 
-    if (timeout == 0xffffffff)
-        return file_mq_receive(&mq_adpt->mq, (char *)addr, mq_adpt->msgsize, 0);
-    else {
-        ret = clock_gettime(CLOCK_REALTIME, &__timeout);
-
-        if (ret < 0) {
-            //printf("ERROR: Failed to get time\n");
-            return -USB_ERR_INVAL;
-        }
-
-        if (timeout) {
-            msec2spec(&__timeout, timeout);
-        }
-
-        return file_mq_timedreceive(&mq_adpt->mq,
-                                    (char *)addr,
-                                    mq_adpt->msgsize,
-                                    0,
-                                    &__timeout);
+    if (timeout == USB_OSAL_WAITING_FOREVER) {
+        ret = file_mq_receive(&mq_adpt->mq, (char *)addr, mq_adpt->msgsize, NULL);
+    } else {
+        ret = file_mq_tickreceive(&mq_adpt->mq, (char *)addr, mq_adpt->msgsize, NULL, MSEC2TICK((uint64_t)timeout));
     }
+    if (ret == -ETIMEDOUT || ret == -EAGAIN) {
+        return -USB_ERR_TIMEOUT;
+    }
+    return ret < 0 ? -USB_ERR_INVAL : 0;
 }
 
-static void os_timer_callback(wdparm_t arg)
+struct usb_nuttx_timer {
+    struct usb_osal_timer timer;
+    struct work_s work;
+    bool active;
+};
+
+static void os_timer_callback(void *arg)
 {
-    struct usb_osal_timer *timer;
+    struct usb_nuttx_timer *ctx = arg;
+    struct usb_osal_timer *timer = &ctx->timer;
+    irqstate_t flags = enter_critical_section();
 
-    timer = (struct usb_osal_timer *)arg;
-
-    if (timer->handler) {
-        timer->handler(timer->argument);
+    if (!ctx->active) {
+        leave_critical_section(flags);
+        return;
     }
 
+    /* Arm first so the handler can stop or delete its own timer. */
     if (timer->is_period) {
-        wd_start(timer->timer, timer->timeout_ms, os_timer_callback, arg);
+        usb_osal_timer_start(timer);
+    } else {
+        ctx->active = false;
     }
+    leave_critical_section(flags);
+    timer->handler(timer->argument);
 }
 
 struct usb_osal_timer *usb_osal_timer_create(const char *name, uint32_t timeout_ms, usb_timer_handler_t handler, void *argument, bool is_period)
 {
-    struct usb_osal_timer *timer = kmm_malloc(sizeof(struct usb_osal_timer));
-    struct wdog_s *wdog = kmm_malloc(sizeof(struct wdog_s));
+    struct usb_nuttx_timer *ctx;
 
     (void)name;
 
-    if (!timer || !wdog) {
-        if(timer)
-            kmm_free(timer);
-        if(wdog)
-            kmm_free(wdog);
+    ctx = kmm_zalloc(sizeof(*ctx));
+    if (ctx == NULL) {
         return NULL;
     }
 
-    memset((void *)timer, 0, sizeof(struct usb_osal_timer));
-    memset((void *)wdog, 0, sizeof(struct wdog_s));
-
-    timer->handler = handler;
-    timer->argument = argument;
-    timer->timeout_ms = MSEC2TICK(timeout_ms);
-    timer->is_period = is_period;
-    timer->timer = (void *)wdog;
-
-    return (struct usb_osal_timer *)timer;
+    ctx->timer.handler = handler;
+    ctx->timer.argument = argument;
+    ctx->timer.timeout_ms = timeout_ms;
+    ctx->timer.is_period = is_period;
+    ctx->timer.timer = &ctx->work;
+    return &ctx->timer;
 }
 
 void usb_osal_timer_delete(struct usb_osal_timer *timer)
 {
-    wd_cancel(timer->timer);
-
-    kmm_free(timer->timer);
+    usb_osal_timer_stop(timer);
+    work_cancel_sync(LPWORK, timer->timer);
     kmm_free(timer);
 }
 
 void usb_osal_timer_start(struct usb_osal_timer *timer)
 {
-    wd_start(timer->timer, timer->timeout_ms, os_timer_callback, (wdparm_t)timer);
+    struct usb_nuttx_timer *ctx = (struct usb_nuttx_timer *)timer;
+    irqstate_t flags = enter_critical_section();
+
+    ctx->active = work_queue(LPWORK, &ctx->work, os_timer_callback, ctx, MSEC2TICK((uint64_t)timer->timeout_ms)) == 0;
+    leave_critical_section(flags);
 }
 
 void usb_osal_timer_stop(struct usb_osal_timer *timer)
 {
-    wd_cancel(timer->timer);
+    struct usb_nuttx_timer *ctx = (struct usb_nuttx_timer *)timer;
+    irqstate_t flags = enter_critical_section();
+
+    ctx->active = false;
+    work_cancel(LPWORK, &ctx->work);
+    leave_critical_section(flags);
 }
 
 size_t usb_osal_enter_critical_section(void)

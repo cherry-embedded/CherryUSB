@@ -188,7 +188,7 @@
 
 /* enum thread priority should be the lower than usb application priority */
 #ifndef CONFIG_USBHOST_PSC_PRIO
-#define CONFIG_USBHOST_PSC_PRIO 29
+#define CONFIG_USBHOST_PSC_PRIO 23
 #endif
 #ifndef CONFIG_USBHOST_PSC_STACKSIZE
 #define CONFIG_USBHOST_PSC_STACKSIZE 4096

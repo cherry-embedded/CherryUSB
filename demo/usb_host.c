@@ -712,7 +712,7 @@ static int usbh_libusb_demo_bulk_async(libusb_device_handle *dev_handle, uint8_t
     unsigned int submitted = 0;
     int ret = 0;
 
-    waitsem = usb_osal_sem_create_counting(LIBUSB_DEMO_TRANSFER_COUNT);
+    waitsem = usb_osal_sem_create_counting();
     if (!waitsem) {
         return LIBUSB_ERROR_NO_MEM;
     }
