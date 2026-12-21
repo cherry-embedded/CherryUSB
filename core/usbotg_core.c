@@ -79,7 +79,7 @@ int usbotg_initialize(uint8_t busid, uint32_t reg_base, usbd_event_handler_t dev
 {
     char thread_name[32] = { 0 };
 
-    USB_ASSERT_MSG(busid < CONFIG_USB_OTG_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USB_OTG_MAX_BUS);
 
     g_usbotg_core[busid].busid = busid;
     g_usbotg_core[busid].reg_base = reg_base;
@@ -104,7 +104,7 @@ int usbotg_initialize(uint8_t busid, uint32_t reg_base, usbd_event_handler_t dev
 
 int usbotg_deinitialize(uint8_t busid)
 {
-    USB_ASSERT_MSG(busid < CONFIG_USB_OTG_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USB_OTG_MAX_BUS);
 
     if (g_usbotg_core[busid].usbd_initialized) {
         usbd_deinitialize(busid);
@@ -130,7 +130,7 @@ int usbotg_deinitialize(uint8_t busid)
 
 void usbotg_trigger_role_change(uint8_t busid, uint8_t mode)
 {
-    USB_ASSERT_MSG(busid < CONFIG_USB_OTG_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USB_OTG_MAX_BUS);
 
     g_usbotg_core[busid].request_mode = mode;
 
@@ -141,7 +141,7 @@ void usbotg_trigger_role_change(uint8_t busid, uint8_t mode)
 
 void USBOTG_IRQHandler(uint8_t busid)
 {
-    USB_ASSERT_MSG(busid < CONFIG_USB_OTG_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USB_OTG_MAX_BUS);
 
     if (g_usbotg_core[busid].usbh_initialized) {
         USBH_IRQHandler(busid);

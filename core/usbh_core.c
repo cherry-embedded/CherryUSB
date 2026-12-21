@@ -721,7 +721,7 @@ static void usbh_bus_init(struct usbh_bus *bus, uint8_t busid, uintptr_t reg_bas
 {
 #if defined(CONFIG_USBHOST_MULT_HC)
     const struct usbh_hc_driver *hc_driver = bus->hc_driver;
-    USB_ASSERT_MSG(hc_driver != NULL, "usb hc driver is not registered");
+    USB_ASSERT(hc_driver != NULL);
 #endif
 
     memset(bus, 0, sizeof(struct usbh_bus));
@@ -742,7 +742,7 @@ int usbh_initialize(uint8_t busid, uintptr_t reg_base, usbh_event_handler_t even
     struct usbh_bus *bus;
     int ret;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
 
 #ifdef CONFIG_USBHOST_LIBUSB
     if (usb_slist_isempty(&g_bus_head)) {
@@ -799,11 +799,11 @@ int usbh_deinitialize(uint8_t busid)
     struct usbh_bus *bus;
     int ret;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
 
     bus = &g_usbhost_bus[busid];
 #if defined(CONFIG_USBHOST_MULT_HC)
-    USB_ASSERT_MSG(bus->hc_driver != NULL, "usb hc driver is not registered");
+    USB_ASSERT(bus->hc_driver != NULL);
 #endif
 
     ret = usbh_hub_deinitialize(bus);
@@ -1105,7 +1105,7 @@ struct usbh_hubport *usbh_find_hubport(uint8_t busid, uint8_t hub_index, uint8_t
     struct usbh_hubport *hport;
     size_t flags;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
 
     flags = usb_osal_enter_critical_section();
 
@@ -1491,8 +1491,8 @@ __WEAK int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *h
 #else
 void usbh_register_hc_driver(uint8_t busid, const struct usbh_hc_driver *driver)
 {
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
-    USB_ASSERT_MSG(driver != NULL, "hc driver driver is NULL\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
+    USB_ASSERT(driver != NULL);
 
     g_usbhost_bus[busid].hc_driver = driver;
 }
@@ -1577,7 +1577,7 @@ int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport)
 
 void USBH_IRQHandler(uint8_t busid)
 {
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
 
     if (g_usbhost_bus[busid].hc_driver && g_usbhost_bus[busid].hc_driver->irq_handler) {
         g_usbhost_bus[busid].hc_driver->irq_handler(busid);
