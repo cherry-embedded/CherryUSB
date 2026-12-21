@@ -33,7 +33,7 @@
       - Royalty-free
     * - CDNS2 Host driver
       - CDNS2 Host 驱动，无特别使用例程
-      - 库 1K RMB OR 源码 2W RMB（不含税）
+      - 库 1W RMB OR 源码 2W RMB（不含税）
       - Royalty-free
     * - XHCI Host driver
       - XHCI Host 驱动，无特别使用例程
