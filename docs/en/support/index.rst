@@ -11,29 +11,45 @@ The following products and services are available commercially. The table lists 
       - Description
       - Price
       - License
-    * - Host UVC & UAC with EHCI driver
-      - Host UAC/UVC framework, EHCI isochronous driver, and reference examples
-      - RMB 20,000 for the library or RMB 30,000 for source code, excluding tax
+    * - Host UVC & UAC framework
+      - Includes host UAC/UVC framework and corresponding reference examples
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
       - Royalty-free
-    * - Host UVC & UAC with DWC2 driver
-      - Host UAC/UVC framework, DWC2 isochronous driver, and reference examples
-      - RMB 10,000 for the library or RMB 15,000 for source code, excluding tax
+    * - EHCI ISO driver
+      - EHCI ISO driver, no special usage examples
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
       - Royalty-free
-    * - Host UVC & UAC with MUSB driver
-      - Host UAC/UVC framework, MUSB isochronous driver, and reference examples
-      - RMB 10,000 for the library or RMB 15,000 for source code, excluding tax
+    * - DWC2 Host Buffer DMA ISO driver
+      - DWC2 Host Buffer DMA ISO driver, no special usage examples
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
       - Royalty-free
-    * - OHCI Host Driver
-      - OHCI host controller driver
-      - RMB 5,000 for the library or RMB 10,000 for source code, excluding tax
+    * - MUSB Host ISO driver
+      - MUSB Host ISO driver, no special usage examples
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
       - Royalty-free
-    * - DWC2 Host Descriptor Mode Driver
-      - DWC2 host controller driver for descriptor DMA mode
-      - RMB 20,000 for the library or RMB 30,000 for source code, excluding tax
+    * - OHCI Host driver
+      - OHCI Host driver, no special usage examples
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
+      - Royalty-free
+    * - CDNS2 Host driver
+      - CDNS2 Host driver, no special usage examples
+      - Library 1W RMB OR Source Code 20K RMB (tax excluded)
+      - Royalty-free
+    * - XHCI Host driver
+      - XHCI Host driver, no special usage examples
+      - Library 20K RMB OR Source Code 30K RMB (tax excluded)
+      - Royalty-free
+    * - DWC2 Host Desc mode Driver
+      - DWC2 Host Descriptor mode driver, no special usage examples
+      - Library 10K RMB OR Source Code 20K RMB (tax excluded)
       - Royalty-free
     * - MTP Device Class Driver
-      - MTP driver with virtual file system and FatFs examples
-      - RMB 5,000 for the library or RMB 10,000 for source code, excluding tax
+      - MTP driver, with corresponding reference examples (including virtual file system example, FATFS file system example)
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
+      - Royalty-free
+    * - MTP Host Class Driver
+      - MTP driver, with corresponding reference examples (including virtual file system example, FATFS file system example)
+      - Library 7K RMB OR Source Code 15K RMB (tax excluded)
       - Royalty-free
 
 - OHCI Driver

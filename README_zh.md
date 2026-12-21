@@ -44,6 +44,10 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统（�
 
 性能展示：https://cherryusb.readthedocs.io/zh-cn/latest/show/index.html
 
+### 稳定性和可维护性
+
+核心代码，class，port 实现大部分由我一个人完成，不会有多个作者实现不同的功能（因为每个人对 USB 的理解是不一样的，写出来的代码风格和行为可能是不一样的），而一个人完成，保证了代码的稳定性，模板化和可维护性。
+
 ## 目录结构
 
 |   目录名       |  描述                          |
@@ -121,6 +125,7 @@ CherryUSB Host 协议栈当前实现以下功能：
 - 支持 USB Audio CLASS (UAC1.0、UAC2.0)
 - 支持 Remote NDIS (RNDIS)
 - 支持 Device Firmware Upgrade CLASS (DFU)
+- 支持 Media Transfer Protocol (MTP)
 - 支持 USB Bluetooth (支持 nimble and zephyr bluetooth 协议栈，支持 **CLASS: 0xE0** 或者厂家自定义类，类似于 cdc acm 功能)
 - 支持 Vendor Serial 类(CH34X、CP210X、PL2303、FTDI、GSM)
 - 支持 Vendor network 类(RTL8152、AX88772)

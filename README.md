@@ -44,6 +44,10 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
 
 Performance show：https://cherryusb.readthedocs.io/en/latest/show/index.html
 
+### Stability and Maintainability
+
+Most of the core, class, and port code implementations are completed by me alone. There will not be multiple authors implementing different functions (because everyone has a different understanding of USB, and the code style and behavior they produce may differ). Having everything done by one person ensures the code's stability, templating, and maintainability.
+
 ## Directory Structure
 
 |   Directory       |  Description            |
@@ -121,6 +125,7 @@ CherryUSB Host Stack has the following functions:
 - Support USB Audio CLASS (UAC1.0, UAC2.0)
 - Support Remote NDIS (RNDIS)
 - Support Device Firmware Upgrade CLASS (DFU)
+- Support Media Transfer Protocol (MTP)
 - Support USB Bluetooth class (support nimble and zephyr bluetooth stack, support **CLASS:0xE0** or vendor class like cdc acm)
 - Support Vendor Serial Class(CH34X、CP210X、PL2303、FTDI、GSM)
 - Support Vendor network Class(RTL8152、AX88772)

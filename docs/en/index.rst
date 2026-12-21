@@ -36,6 +36,12 @@ Considering USB performance requirements to reach theoretical USB hardware bandw
 - No length restrictions, facilitating hardware DMA interfacing and maximizing DMA advantages
 - Packetization handled in interrupt context
 
+**Stability and Maintainability**
+
+Most of the core, class, and port code implementations are completed by me alone.
+There will not be multiple authors implementing different functions (because everyone has a different understanding of USB, and the code style and behavior they produce may differ).
+Having everything done by one person ensures the code's stability, templating, and maintainability.
+
 **Device Protocol Stack Overall Execution Flow**
 
 .. figure:: usbdev.svg
