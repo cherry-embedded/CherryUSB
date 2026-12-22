@@ -29,8 +29,6 @@ enum Stage {
 
 /* Device data structure */
 USB_NOCACHE_RAM_SECTION struct usbd_msc_priv {
-    /* state of the bulk-only state machine */
-    enum Stage stage;
     USB_MEM_ALIGNX struct CBW cbw;
     USB_MEM_ALIGNX struct CSW csw;
 
@@ -40,6 +38,7 @@ USB_NOCACHE_RAM_SECTION struct usbd_msc_priv {
     uint8_t ASC;  /* Additional Sense Code */
     uint8_t ASQ;  /* Additional Sense Qualifier */
     uint8_t max_lun;
+    enum Stage stage; /* state of the bulk-only state machine */
     uint32_t start_sector;
     uint32_t nsectors;
     uint32_t scsi_blk_size[CONFIG_USBDEV_MSC_MAX_LUN];
@@ -216,30 +215,23 @@ static bool SCSI_requestSense(uint8_t busid, uint8_t **data, uint32_t *len)
         data_len = g_usbd_msc[busid].cbw.CB[4];
     }
 
-    uint8_t request_sense[SCSIRESP_FIXEDSENSEDATA_SIZEOF] = {
-        0x70,
-        0x00,
-        0x00, /* Sense Key */
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        SCSIRESP_FIXEDSENSEDATA_SIZEOF - 8,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00, /* Additional Sense Code */
-        0x00, /* Additional Sense Request */
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-    };
-
-    request_sense[2] = g_usbd_msc[busid].sKey;
-    request_sense[12] = g_usbd_msc[busid].ASC;
-    request_sense[13] = g_usbd_msc[busid].ASQ;
+    uint8_t *request_sense = *data;
+    memset(request_sense, 0, data_len);
+    if (data_len > 0) {
+        request_sense[0] = 0x70;
+    }
+    if (data_len > 2) {
+        request_sense[2] = g_usbd_msc[busid].sKey;
+    }
+    if (data_len > 7) {
+        request_sense[7] = SCSIRESP_FIXEDSENSEDATA_SIZEOF - 8;
+    }
+    if (data_len > 12) {
+        request_sense[12] = g_usbd_msc[busid].ASC;
+    }
+    if (data_len > 13) {
+        request_sense[13] = g_usbd_msc[busid].ASQ;
+    }
 #if 0
     request_sense[ 2] = 0x06;           /* UNIT ATTENTION */
     request_sense[12] = 0x28;           /* Additional Sense Code: Not ready to ready transition */
@@ -261,9 +253,18 @@ static bool SCSI_requestSense(uint8_t busid, uint8_t **data, uint32_t *len)
     request_sense[13] = 0x00;         /* Additional Sense Code Qualifier */
 #endif
 
-    memcpy(*data, (uint8_t *)request_sense, data_len);
     *len = data_len;
     return true;
+}
+
+static void SCSI_inquiry_string(uint8_t *data, uint8_t data_len, uint8_t offset, uint8_t width, const char *str)
+{
+    if (data_len > offset) {
+        size_t len = MIN(data_len - offset, width);
+        for (size_t i = 0; i < len && str[i]; i++) {
+            data[offset + i] = str[i];
+        }
+    }
 }
 
 static bool SCSI_inquiry(uint8_t busid, uint8_t **data, uint32_t *len)
@@ -291,7 +292,7 @@ static bool SCSI_inquiry(uint8_t busid, uint8_t **data, uint32_t *len)
         0x20
     };
 
-    uint8_t inquiry[SCSIRESP_INQUIRY_SIZEOF] = {
+    static const uint8_t inquiry[SCSIRESP_INQUIRY_SIZEOF] = {
         /* 36 */
 
         /* LUN 0 */
@@ -308,10 +309,6 @@ static bool SCSI_inquiry(uint8_t busid, uint8_t **data, uint32_t *len)
         ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
         ' ', ' ', ' ', ' ' /* Version      : 4 Bytes */
     };
-
-    memcpy(&inquiry[8], CONFIG_USBDEV_MSC_MANUFACTURER_STRING, strlen(CONFIG_USBDEV_MSC_MANUFACTURER_STRING));
-    memcpy(&inquiry[16], CONFIG_USBDEV_MSC_PRODUCT_STRING, strlen(CONFIG_USBDEV_MSC_PRODUCT_STRING));
-    memcpy(&inquiry[32], CONFIG_USBDEV_MSC_VERSION_STRING, strlen(CONFIG_USBDEV_MSC_VERSION_STRING));
 
     if (g_usbd_msc[busid].cbw.dDataLength == 0U) {
         SCSI_SetSenseData(busid, SCSI_KCQIR_INVALIDCOMMAND);
@@ -333,7 +330,12 @@ static bool SCSI_inquiry(uint8_t busid, uint8_t **data, uint32_t *len)
         if (g_usbd_msc[busid].cbw.CB[4] < SCSIRESP_INQUIRY_SIZEOF) {
             data_len = g_usbd_msc[busid].cbw.CB[4];
         }
-        memcpy(*data, (uint8_t *)inquiry, data_len);
+        for (uint8_t i = 0; i < data_len; i++) {
+            (*data)[i] = inquiry[i];
+        }
+        SCSI_inquiry_string(*data, data_len, 8, 8, CONFIG_USBDEV_MSC_MANUFACTURER_STRING);
+        SCSI_inquiry_string(*data, data_len, 16, 16, CONFIG_USBDEV_MSC_PRODUCT_STRING);
+        SCSI_inquiry_string(*data, data_len, 32, 4, CONFIG_USBDEV_MSC_VERSION_STRING);
     }
 
     *len = data_len;
@@ -392,12 +394,13 @@ static bool SCSI_modeSense6(uint8_t busid, uint8_t **data, uint32_t *len)
         data_len = g_usbd_msc[busid].cbw.CB[4];
     }
 
-    uint8_t sense6[SCSIRESP_MODEPARAMETERHDR6_SIZEOF] = { 0x03, 0x00, 0x00, 0x00 };
-
-    if (g_usbd_msc[busid].readonly) {
-        sense6[2] = 0x80;
+    memset(*data, 0, data_len);
+    if (data_len > 0) {
+        (*data)[0] = 0x03;
     }
-    memcpy(*data, (uint8_t *)sense6, data_len);
+    if (data_len > 2 && g_usbd_msc[busid].readonly) {
+        (*data)[2] = 0x80;
+    }
     *len = data_len;
     return true;
 }
@@ -414,37 +417,16 @@ static bool SCSI_modeSense10(uint8_t busid, uint8_t **data, uint32_t *len)
         data_len = g_usbd_msc[busid].cbw.CB[8];
     }
 
-    uint8_t sense10[27] = {
-        0x00,
-        0x26,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x08,
-        0x12,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00
-    };
-
-    memcpy(*data, (uint8_t *)sense10, data_len);
+    memset(*data, 0, data_len);
+    if (data_len > 1) {
+        (*data)[1] = 0x26;
+    }
+    if (data_len > 8) {
+        (*data)[8] = 0x08;
+    }
+    if (data_len > 9) {
+        (*data)[9] = 0x12;
+    }
     *len = data_len;
     return true;
 }

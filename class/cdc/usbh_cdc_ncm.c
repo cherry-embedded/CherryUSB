@@ -356,7 +356,6 @@ static void usbh_cdc_ncm_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
                         (nth16->wHeaderLength != 12) ||
                         (nth16->wBlockLength != actual_length)) {
                         USB_LOG_ERR("invalid rx nth16\r\n");
-                        actual_length = 0;
                         continue;
                     }
 
@@ -369,7 +368,6 @@ static void usbh_cdc_ncm_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
                     struct cdc_ncm_ndp16 *ndp16 = (struct cdc_ncm_ndp16 *)&g_cdc_ncm_rx_buffer[nth16->wNdpIndex];
                     if ((ndp16->dwSignature != CDC_NCM_NDP16_SIGNATURE_NCM0) && (ndp16->dwSignature != CDC_NCM_NDP16_SIGNATURE_NCM1)) {
                         USB_LOG_ERR("invalid rx ndp16\r\n");
-                        actual_length = 0;
                         continue;
                     }
 
@@ -399,8 +397,6 @@ static void usbh_cdc_ncm_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
                         uint8_t *buf = (uint8_t *)&g_cdc_ncm_rx_buffer[ndp16_datagram->wDatagramIndex];
                         usbh_cdc_ncm_eth_input(buf, ndp16_datagram->wDatagramLength);
                     }
-
-                    actual_length = 0;
                 } else {
                     USB_LOG_ERR("rx packet overflow\r\n");
                 }

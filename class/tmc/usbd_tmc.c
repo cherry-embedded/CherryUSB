@@ -85,7 +85,7 @@ static int tmc_class_interface_request_handler(uint8_t busid, struct usb_setup_p
                 "bRequest 0x%02x\r\n",
                 setup->bRequest);
 
-    struct tmc_capabilities_response s_tmc_capabilities = {
+    static const struct tmc_capabilities_response s_tmc_capabilities = {
         .USBTMC_status = TMC_STATUS_SUCCESS,
         .bcdUSBTMC = 0x0100,
         .reserved0 = 0,

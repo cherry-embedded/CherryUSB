@@ -240,8 +240,8 @@ static int pl2303_vendor_read(struct usbh_serial *serial, uint16_t wValue, uint8
     setup.wLength = 1;
 
     ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
-    if (ret < 1) {
-        return ret;
+    if (ret != setup.wLength) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     *data = serial->iobuffer[0];
 
@@ -530,11 +530,11 @@ static int usbh_pl2303_set_line_coding(struct usbh_serial *serial, struct cdc_li
         baud_sup = pl2303_get_supported_baud_rate(baud);
 
     if (baud == baud_sup)
-        baud = pl2303_encode_baud_rate_direct(buf, baud);
+        pl2303_encode_baud_rate_direct(buf, baud);
     else if (pl2303_type_data[pl2303_class->chip_type].alt_divisors)
-        baud = pl2303_encode_baud_rate_divisor_alt(buf, baud);
+        pl2303_encode_baud_rate_divisor_alt(buf, baud);
     else
-        baud = pl2303_encode_baud_rate_divisor(buf, baud);
+        pl2303_encode_baud_rate_divisor(buf, baud);
 
     buf[4] = line_coding->bCharFormat;
     buf[5] = line_coding->bParityType;
@@ -561,8 +561,8 @@ static int usbh_pl2303_get_line_coding(struct usbh_serial *serial, struct cdc_li
     setup.wLength = 7;
 
     ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
-    if (ret < sizeof(struct cdc_line_coding)) {
-        return ret;
+    if (ret != setup.wLength) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     memcpy(line_coding, serial->iobuffer, sizeof(struct cdc_line_coding));
     return ret;

@@ -288,9 +288,15 @@ static int audio_class_interface_request_handler(uint8_t busid, struct usb_setup
                                 uint16_t num;
 
                                 usbd_audio_get_sampling_freq_table(busid, ep, &sampling_freq_table);
-                                num = (uint16_t)((uint16_t)(sampling_freq_table[1] << 8) | ((uint16_t)sampling_freq_table[0]));
-                                memcpy(*data, sampling_freq_table, (12 * num + 2));
-                                *len = (12 * num + 2);
+                                if (!sampling_freq_table) {
+                                    return -1;
+                                }
+                                num = GET_LE16(sampling_freq_table);
+                                *len = MIN(12U * num + 2U, setup->wLength);
+                                if (*len > CONFIG_USBDEV_REQUEST_BUFFER_LEN) {
+                                    return -1;
+                                }
+                                memcpy(*data, sampling_freq_table, *len);
                             } else {
                             }
                             break;

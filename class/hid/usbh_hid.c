@@ -194,7 +194,6 @@ int usbh_hid_connect(struct usbh_hubport *hport, uint8_t intf)
     int ret;
     uint8_t cur_iface = 0xff;
     uint8_t *p;
-    bool found = false;
     uint32_t desc_len = 0;
 
     struct usbh_hid *hid_class = usbh_hid_class_alloc();
@@ -226,7 +225,6 @@ int usbh_hid_connect(struct usbh_hubport *hport, uint8_t intf)
                     }
 
                     hid_class->report_size = desc->subdesc[0].wDescriptorLength;
-                    found = true;
                     goto found;
                 }
                 break;
@@ -238,11 +236,9 @@ int usbh_hid_connect(struct usbh_hubport *hport, uint8_t intf)
         p += p[DESC_bLength];
     }
 
-    if (found == false) {
-        USB_LOG_ERR("HID report descriptor not found\r\n");
-        ret = -USB_ERR_INVAL;
-        goto errout;
-    }
+    USB_LOG_ERR("HID report descriptor not found\r\n");
+    ret = -USB_ERR_INVAL;
+    goto errout;
 found:
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
         ep = &hport->config.intf[intf].altsetting[0].ep[i];

@@ -277,7 +277,7 @@ void usbh_serial_remove(struct usbh_serial *serial)
     }
     usb_osal_mutex_give(serial->mutex);
 
-    if (serial->driver && serial->driver->detach) {
+    if (serial->driver->detach) {
         serial->driver->detach(serial);
     }
 

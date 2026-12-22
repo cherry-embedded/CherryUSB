@@ -47,25 +47,17 @@ struct usbd_tx_rx_msg {
 };
 
 USB_NOCACHE_RAM_SECTION struct usbd_core_priv {
-    /** Setup packet */
-    USB_MEM_ALIGNX struct usb_setup_packet setup;
-    /** Pointer to data buffer */
-    USB_MEM_ALIGNX uint8_t *ep0_data_buf;
-    /** Remaining bytes in buffer */
-    uint32_t ep0_data_buf_residue;
-    /** Total length of control transfer */
-    uint32_t ep0_data_buf_len;
-    /** Zero length packet flag of control transfer */
-    bool zlp_flag;
-
-    /** Pointer to registered descriptors */
-    const struct usb_descriptor *descriptors;
-
     /* Buffer used for storing standard, class and vendor request data */
     USB_MEM_ALIGNX uint8_t req_data[USB_ALIGN_UP(CONFIG_USBDEV_REQUEST_BUFFER_LEN, CONFIG_USB_ALIGN_SIZE)];
+    struct usb_setup_packet setup; /** Setup packet */
+    uint8_t *ep0_data_buf;         /** Pointer to data buffer */
+    uint32_t ep0_data_buf_residue; /** Remaining bytes in buffer */
+    uint32_t ep0_data_buf_len;     /** Total length of control transfer */
+    bool zlp_flag;                 /** Zero length packet flag of control transfer */
 
-    /** Currently selected configuration */
-    uint8_t configuration;
+    const struct usb_descriptor *descriptors; /** Pointer to registered descriptors */
+
+    uint8_t configuration; /** Currently selected configuration */
     uint8_t device_address;
     uint8_t ep0_next_state;
     bool self_powered;
@@ -1011,7 +1003,7 @@ static int usbd_vendor_request_handler(uint8_t busid, struct usb_setup_packet *s
                     desclen = g_usbd_core[busid].descriptors->msosv2_descriptor->compat_id_len;
                     *data = (uint8_t *)g_usbd_core[busid].descriptors->msosv2_descriptor->compat_id;
                     //memcpy(*data, g_usbd_core[busid].descriptors->msosv2_descriptor->compat_id, desclen);
-                    *len = g_usbd_core[busid].descriptors->msosv2_descriptor->compat_id_len;
+                    *len = desclen;
                     return 0;
                 default:
                     return -1;

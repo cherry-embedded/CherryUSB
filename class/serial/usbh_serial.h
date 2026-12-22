@@ -122,10 +122,10 @@ struct usbh_serial_driver {
  */
 struct usbh_serial {
     struct usbh_hubport *hport;
-    uint8_t intf;      /* Interface Number */
     int minor;         /* Serial Port Number (/dev/ttyUSBx or /dev/ttyACMx) */
     int cdc_minor;     /* Serial Port Number (/dev/ttyACMx) */
     uint8_t *iobuffer; /* I/O buffer for serial transfers */
+    uint8_t intf;      /* Interface Number */
     uint8_t ref_count; /* Held from successful open until close completes */
     bool disconnected;
     bool closing;
@@ -134,9 +134,6 @@ struct usbh_serial {
     uint32_t open_flags;
     uint32_t rx_timeout_ms;
 
-    struct cdc_line_coding line_coding;
-    uint16_t line_state;
-    bool rtscts; /* hardware flow control */
     struct usbh_serial_async_icount iocount;
 
     struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
@@ -147,15 +144,19 @@ struct usbh_serial {
     const struct usbh_serial_driver *driver;
 
     usb_ringbuffer_t rx_rb;
-    uint8_t rx_rb_pool[CONFIG_USBHOST_SERIAL_RX_SIZE];
     usb_osal_sem_t rx_complete_sem;
-    uint8_t rx_buf_index;
     int rx_errorcode;
     usbh_serial_rx_complete_callback_t rx_complete_callback;
-    bool rx_pending;
 
     void *priv;      /* Private Data */
     void *user_data; /* User Data */
+
+    uint16_t line_state;
+    bool rtscts; /* hardware flow control */
+    uint8_t rx_buf_index;
+    bool rx_pending;
+    struct cdc_line_coding line_coding;
+    uint8_t rx_rb_pool[CONFIG_USBHOST_SERIAL_RX_SIZE];
 };
 
 /* internal api */

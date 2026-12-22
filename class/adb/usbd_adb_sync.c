@@ -292,7 +292,7 @@ static bool adb_sync_build_full_path(char *path, bool *wants_dir)
         }
 
         *dst++ = '/';
-        while ((c = *src++) == '/') {
+        while (*src++ == '/') {
             /* an empty component, "//" - nothing to copy */
         }
         src--;

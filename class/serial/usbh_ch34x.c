@@ -101,8 +101,8 @@ static int usbh_ch34x_control_in(struct usbh_serial *serial, uint8_t bRequest, u
     setup.wLength = size;
 
     ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
-    if (ret < size) {
-        return ret;
+    if (ret != size) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     memcpy(data, serial->iobuffer, size);
 

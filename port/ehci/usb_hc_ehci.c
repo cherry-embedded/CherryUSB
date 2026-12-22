@@ -359,9 +359,7 @@ static void ehci_qtd_bpl_fill(struct ehci_qtd_hw *qtd, uint32_t bufaddr, size_t 
     qtd->hw.bpl[0] = bufaddr;
     rest = 0x1000 - (bufaddr & 0xfff);
 
-    if (buflen < rest) {
-        rest = buflen;
-    } else {
+    if (buflen > rest) {
         bufaddr += 0x1000;
         bufaddr &= ~0x0fff;
 
@@ -1024,22 +1022,6 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
 
     port = setup->wIndex;
 
-    temp = EHCI_HCOR->portsc[port - 1];
-
-#ifdef CONFIG_USB_EHCI_WITH_OHCI
-    if (temp & EHCI_PORTSC_OWNER) {
-        return ohci_roothub_control(bus, setup, buf);
-    }
-
-    if ((temp & EHCI_PORTSC_LSTATUS_MASK) == EHCI_PORTSC_LSTATUS_KSTATE) {
-        EHCI_HCOR->portsc[port - 1] |= EHCI_PORTSC_OWNER;
-
-        while (!(EHCI_HCOR->portsc[port - 1] & EHCI_PORTSC_OWNER)) {
-        }
-        USB_LOG_INFO("Switch port %u to OHCI\r\n", port);
-        return ohci_roothub_control(bus, setup, buf);
-    }
-#endif
     if ((setup->bmRequestType & USB_REQUEST_RECIPIENT_MASK) == USB_REQUEST_RECIPIENT_DEVICE) {
         switch (setup->bRequest) {
             case HUB_REQUEST_CLEAR_FEATURE:
@@ -1071,12 +1053,27 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
                 break;
         }
     } else if ((setup->bmRequestType & USB_REQUEST_RECIPIENT_MASK) == USB_REQUEST_RECIPIENT_OTHER) {
+        if (!port || port > nports) {
+            return -USB_ERR_INVAL;
+        }
+#ifdef CONFIG_USB_EHCI_WITH_OHCI
+        temp = EHCI_HCOR->portsc[port - 1];
+
+        if (temp & EHCI_PORTSC_OWNER) {
+            return ohci_roothub_control(bus, setup, buf);
+        }
+
+        if ((temp & EHCI_PORTSC_LSTATUS_MASK) == EHCI_PORTSC_LSTATUS_KSTATE) {
+            EHCI_HCOR->portsc[port - 1] |= EHCI_PORTSC_OWNER;
+
+            while (!(EHCI_HCOR->portsc[port - 1] & EHCI_PORTSC_OWNER)) {
+            }
+            USB_LOG_INFO("Switch port %u to OHCI\r\n", port);
+            return ohci_roothub_control(bus, setup, buf);
+        }
+#endif
         switch (setup->bRequest) {
             case HUB_REQUEST_CLEAR_FEATURE:
-                if (!port || port > nports) {
-                    return -USB_ERR_INVAL;
-                }
-
                 switch (setup->wValue) {
                     case HUB_PORT_FEATURE_ENABLE:
                         EHCI_HCOR->portsc[port - 1] &= ~EHCI_PORTSC_PE;
@@ -1118,10 +1115,6 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
                 }
                 break;
             case HUB_REQUEST_SET_FEATURE:
-                if (!port || port > nports) {
-                    return -USB_ERR_INVAL;
-                }
-
                 switch (setup->wValue) {
                     case HUB_PORT_FEATURE_SUSPEND:
                         temp = EHCI_HCOR->usbcmd;
@@ -1160,9 +1153,6 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
                 }
                 break;
             case HUB_REQUEST_GET_STATUS:
-                if (!port || port > nports) {
-                    return -USB_ERR_INVAL;
-                }
                 temp = EHCI_HCOR->portsc[port - 1];
 
                 status = 0;

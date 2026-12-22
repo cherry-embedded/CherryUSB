@@ -971,8 +971,8 @@ static int usbh_rtl8152_read_regs(struct usbh_rtl8152 *rtl8152_class,
     setup.wLength = size;
 
     ret = usbh_control_transfer(rtl8152_class->hport, &setup, g_rtl8152_buf);
-    if (ret < size) {
-        return ret;
+    if (ret != size) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     memcpy(data, g_rtl8152_buf, size);
 
@@ -983,7 +983,7 @@ static int usbh_rtl8152_write_regs(struct usbh_rtl8152 *rtl8152_class,
                                    uint16_t value,
                                    uint16_t index,
                                    uint16_t size,
-                                   void *data)
+                                   const void *data)
 {
     struct usb_setup_packet setup;
 
@@ -1025,14 +1025,7 @@ static int generic_ocp_read(struct usbh_rtl8152 *tp, uint16_t index, uint16_t si
             buf += limit;
             size -= limit;
         } else {
-            ret = usbh_rtl8152_read_regs(tp, index, type, size, buf);
-            if (ret < 0)
-                break;
-
-            index += size;
-            buf += size;
-            size = 0;
-            break;
+            return usbh_rtl8152_read_regs(tp, index, type, size, buf);
         }
     }
 
@@ -1040,12 +1033,12 @@ static int generic_ocp_read(struct usbh_rtl8152 *tp, uint16_t index, uint16_t si
 }
 
 static int generic_ocp_write(struct usbh_rtl8152 *tp, uint16_t index, uint16_t byteen,
-                             uint16_t size, void *data, uint16_t type)
+                             uint16_t size, const void *data, uint16_t type)
 {
     int ret = -USB_ERR_INVAL;
     uint16_t byteen_start, byteen_end, byen;
     uint16_t limit = 512;
-    uint8_t *buf = data;
+    const uint8_t *buf = data;
 
     /* both size and indix must be 4 bytes align */
     if ((size & 3) || !size || (index & 3) || !buf)
@@ -1097,7 +1090,6 @@ static int generic_ocp_write(struct usbh_rtl8152 *tp, uint16_t index, uint16_t b
 
                 index += size;
                 buf += size;
-                size = 0;
                 break;
             }
         }
@@ -1112,19 +1104,9 @@ error1:
     return ret;
 }
 
-static inline int pla_ocp_read(struct usbh_rtl8152 *tp, uint16_t index, uint16_t size, void *data)
-{
-    return generic_ocp_read(tp, index, size, data, MCU_TYPE_PLA);
-}
-
-static inline int pla_ocp_write(struct usbh_rtl8152 *tp, uint16_t index, uint16_t byteen, uint16_t size, void *data)
+static inline int pla_ocp_write(struct usbh_rtl8152 *tp, uint16_t index, uint16_t byteen, uint16_t size, const void *data)
 {
     return generic_ocp_write(tp, index, byteen, size, data, MCU_TYPE_PLA);
-}
-
-static inline int usb_ocp_write(struct usbh_rtl8152 *tp, uint16_t index, uint16_t byteen, uint16_t size, void *data)
-{
-    return generic_ocp_write(tp, index, byteen, size, data, MCU_TYPE_USB);
 }
 
 static uint32_t ocp_read_dword(struct usbh_rtl8152 *tp, uint16_t type, uint16_t index)
@@ -1173,7 +1155,6 @@ static void ocp_write_word(struct usbh_rtl8152 *tp, uint16_t type, uint16_t inde
 
     if (index & 2) {
         byen <<= shift;
-        mask <<= (shift * 8);
         data <<= (shift * 8);
         index &= ~3;
     }
@@ -1211,7 +1192,6 @@ static void ocp_write_byte(struct usbh_rtl8152 *tp, uint16_t type, uint16_t inde
 
     if (index & 3) {
         byen <<= shift;
-        mask <<= (shift * 8);
         data <<= (shift * 8);
         index &= ~3;
     }
@@ -1879,15 +1859,13 @@ static int rtl_ops_init(struct usbh_rtl8152 *tp)
 static void rtl8152_set_rx_mode(struct usbh_rtl8152 *tp)
 {
     uint32_t ocp_data;
-    uint32_t mc_filter[2];
+    static const uint8_t mc_filter[8] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 
     ocp_data = ocp_read_dword(tp, MCU_TYPE_PLA, PLA_RCR);
     ocp_data &= ~RCR_ACPT_ALL;
     ocp_data |= RCR_AB | RCR_APM;
 
     ocp_data |= RCR_AM;
-    mc_filter[1] = 0xffffffff;
-    mc_filter[0] = 0xffffffff;
 
     pla_ocp_write(tp, PLA_MAR, BYTE_EN_DWORD, sizeof(mc_filter), mc_filter);
     ocp_write_dword(tp, MCU_TYPE_PLA, PLA_RCR, ocp_data);

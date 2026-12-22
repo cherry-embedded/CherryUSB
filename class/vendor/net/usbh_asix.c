@@ -83,8 +83,8 @@ static int usbh_asix_read_cmd(struct usbh_asix *asix_class,
     setup.wLength = size;
 
     ret = usbh_control_transfer(asix_class->hport, &setup, g_asix_buf);
-    if (ret < size) {
-        return ret;
+    if (ret != size) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     memcpy(data, g_asix_buf, size);
 
@@ -215,7 +215,7 @@ static int usbh_asix_sw_reset(struct usbh_asix *asix_class, uint8_t flags)
     return ret;
 }
 
-static uint16_t usbh_asix_read_rx_ctl(struct usbh_asix *asix_class)
+static int usbh_asix_read_rx_ctl(struct usbh_asix *asix_class)
 {
     uint16_t v;
     int ret = usbh_asix_read_cmd(asix_class, AX_CMD_READ_RX_CTL, 0, 0, &v, 2);
@@ -238,7 +238,7 @@ static int usbh_asix_write_rx_ctl(struct usbh_asix *asix_class, uint16_t mode)
     return ret;
 }
 
-static uint16_t usbh_asix_read_medium_status(struct usbh_asix *asix_class)
+static int usbh_asix_read_medium_status(struct usbh_asix *asix_class)
 {
     uint16_t v;
     int ret = usbh_asix_read_cmd(asix_class, AX_CMD_READ_MEDIUM_STATUS, 0, 0, &v, 2);
@@ -246,7 +246,7 @@ static uint16_t usbh_asix_read_medium_status(struct usbh_asix *asix_class)
     if (ret < 0) {
         USB_LOG_ERR("Error reading Medium Status register: %02x\r\n",
                     ret);
-        return ret; /* TODO: callers not checking for error ret */
+        return ret;
     }
 
     return v;
@@ -304,7 +304,6 @@ static void usbh_asix_set_multicast(struct usbh_asix *asix_class)
 
 static int usbh_ax88772_hw_reset(struct usbh_asix *asix_class)
 {
-    uint16_t rx_ctl;
     int ret;
 
     ret = usbh_asix_write_gpio(asix_class, AX_GPIO_RSE | AX_GPIO_GPO_2 | AX_GPIO_GPO2EN, 5);
@@ -368,13 +367,15 @@ static int usbh_ax88772_hw_reset(struct usbh_asix *asix_class)
     if (ret < 0)
         goto out;
 
-    rx_ctl = usbh_asix_read_rx_ctl(asix_class);
-    USB_LOG_INFO("RX_CTL is 0x%04x after all initializations\r\n",
-                 rx_ctl);
+    ret = usbh_asix_read_rx_ctl(asix_class);
+    if (ret >= 0) {
+        USB_LOG_INFO("RX_CTL is 0x%04x after all initializations\r\n", ret);
+    }
 
-    rx_ctl = usbh_asix_read_medium_status(asix_class);
-    USB_LOG_INFO("Medium Status is 0x%04x after all initializations\r\n",
-                 rx_ctl);
+    ret = usbh_asix_read_medium_status(asix_class);
+    if (ret >= 0) {
+        USB_LOG_INFO("Medium Status is 0x%04x after all initializations\r\n", ret);
+    }
 
     return 0;
 
@@ -384,7 +385,7 @@ out:
 
 static int usbh_ax88772a_hw_reset(struct usbh_asix *asix_class)
 {
-    uint16_t rx_ctl, phy14h, phy15h, phy16h;
+    uint16_t phy14h, phy15h, phy16h;
     int ret;
 
     ret = usbh_asix_write_gpio(asix_class, AX_GPIO_RSE, 5);
@@ -480,11 +481,15 @@ static int usbh_ax88772a_hw_reset(struct usbh_asix *asix_class)
     if (ret < 0)
         goto out;
 
-    rx_ctl = usbh_asix_read_rx_ctl(asix_class);
-    USB_LOG_INFO("RX_CTL is 0x%04x after all initializations\r\n", rx_ctl);
+    ret = usbh_asix_read_rx_ctl(asix_class);
+    if (ret >= 0) {
+        USB_LOG_INFO("RX_CTL is 0x%04x after all initializations\r\n", ret);
+    }
 
-    rx_ctl = usbh_asix_read_medium_status(asix_class);
-    USB_LOG_INFO("Medium Status is 0x%04x after all initializations\r\n", rx_ctl);
+    ret = usbh_asix_read_medium_status(asix_class);
+    if (ret >= 0) {
+        USB_LOG_INFO("Medium Status is 0x%04x after all initializations\r\n", ret);
+    }
 
     return 0;
 

@@ -140,6 +140,11 @@ static int usbh_bulk_cbw_csw_xfer(struct usbh_msc *msc_class, struct CBW *cbw, s
 {
     int nbytes;
     uint32_t expected_tag = cbw->dTag;
+    uint32_t data_len = cbw->dDataLength;
+
+    if (data_len && !buffer) {
+        return -USB_ERR_INVAL;
+    }
     usbh_msc_cbw_dump(cbw);
 
     /* Send the CBW */
@@ -150,16 +155,16 @@ static int usbh_bulk_cbw_csw_xfer(struct usbh_msc *msc_class, struct CBW *cbw, s
         goto __err_exit;
     }
 
-    if (cbw->dDataLength != 0) {
+    if (data_len != 0) {
         if (cbw->CB[0] == SCSI_CMD_WRITE10) {
-            nbytes = usbh_msc_bulk_out_transfer(msc_class, buffer, cbw->dDataLength, timeout);
-            if (nbytes != cbw->dDataLength) {
+            nbytes = usbh_msc_bulk_out_transfer(msc_class, buffer, data_len, timeout);
+            if (nbytes != data_len) {
                 nbytes = nbytes < 0 ? nbytes : -USB_ERR_IO;
                 goto __err_exit;
             }
         } else if (cbw->CB[0] == SCSI_CMD_READCAPACITY10) {
-            nbytes = usbh_msc_bulk_in_transfer(msc_class, buffer, cbw->dDataLength, timeout);
-            if (nbytes != cbw->dDataLength) {
+            nbytes = usbh_msc_bulk_in_transfer(msc_class, buffer, data_len, timeout);
+            if (nbytes != data_len) {
                 nbytes = nbytes < 0 ? nbytes : -USB_ERR_IO;
             } else {
                 /* Save the capacity information */
@@ -167,8 +172,8 @@ static int usbh_bulk_cbw_csw_xfer(struct usbh_msc *msc_class, struct CBW *cbw, s
                 msc_class->blocksize = GET_BE32(&buffer[4]);
             }
         } else {
-            nbytes = usbh_msc_bulk_in_transfer(msc_class, buffer, cbw->dDataLength, timeout);
-            if (nbytes != cbw->dDataLength) {
+            nbytes = usbh_msc_bulk_in_transfer(msc_class, buffer, data_len, timeout);
+            if (nbytes != data_len) {
                 nbytes = nbytes < 0 ? nbytes : -USB_ERR_IO;
             }
         }

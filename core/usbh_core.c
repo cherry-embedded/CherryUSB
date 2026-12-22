@@ -218,9 +218,11 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
 {
     struct usb_interface_descriptor *intf_desc;
     struct usb_endpoint_descriptor *ep_desc;
-    uint8_t cur_alt_setting = 0xff;
-    uint8_t cur_iface = 0xff;
-    uint8_t cur_ep = 0xff;
+    struct usbh_interface_altsetting *alt = NULL;
+    struct usbh_endpoint *ep = NULL;
+    uint8_t cur_alt_setting;
+    uint8_t cur_iface;
+    uint8_t cur_ep = 0;
     uint32_t desc_len = 0;
     uint32_t err_offset;
     uint8_t *p;
@@ -237,7 +239,7 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
         return -USB_ERR_INVAL;
     } else {
         if (desc->bNumInterfaces > CONFIG_USBHOST_MAX_INTERFACES) {
-            USB_LOG_ERR("Interface num %d overflow\r\n", cur_iface);
+            USB_LOG_ERR("Interface num %d overflow\r\n", desc->bNumInterfaces);
             return -USB_ERR_NOMEM;
         }
 
@@ -286,6 +288,11 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
                     cur_iface = intf_desc->bInterfaceNumber;
                     cur_alt_setting = intf_desc->bAlternateSetting;
                     cur_ep = 0;
+                    ep = NULL;
+
+                    if (cur_iface >= CONFIG_USBHOST_MAX_INTERFACES) {
+                        return -USB_ERR_NOMEM;
+                    }
 
                     if (cur_alt_setting >= CONFIG_USBHOST_MAX_INTF_ALTSETTINGS) {
                         USB_LOG_ERR("Interface altsetting num %d overflow\r\n", cur_alt_setting);
@@ -309,18 +316,24 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
                     USB_LOG_DBG("iInterface: 0x%02x         \r\n", intf_desc->iInterface);
 #endif
 
-                    memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].intf_desc, intf_desc, USB_SIZEOF_INTERFACE_DESC);
+                    alt = &hport->config.intf[cur_iface].altsetting[cur_alt_setting];
+                    memcpy(&alt->intf_desc, intf_desc, USB_SIZEOF_INTERFACE_DESC);
                     hport->config.intf[cur_iface].altsetting_num++;
                     break;
                 case USB_DESCRIPTOR_TYPE_ENDPOINT:
                     ep_desc = (struct usb_endpoint_descriptor *)p;
 
-                    memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].ep[cur_ep].ep_desc, ep_desc, USB_SIZEOF_ENDPOINT_DESC);
-                    cur_ep++;
+                    if (!alt || cur_ep >= CONFIG_USBHOST_MAX_ENDPOINTS) {
+                        return -USB_ERR_INVAL;
+                    }
+                    ep = &alt->ep[cur_ep++];
+                    memcpy(&ep->ep_desc, ep_desc, USB_SIZEOF_ENDPOINT_DESC);
                     break;
                 case USB_DESCRIPTOR_TYPE_SUPERSPEED_ENDPOINT_COMPANION:
-                    memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].ep[cur_ep - 1].ss_ep_comp,
-                           p, USB_SIZEOF_ENDPOINT_COMPANION_DESC);
+                    if (!ep) {
+                        return -USB_ERR_INVAL;
+                    }
+                    memcpy(&ep->ss_ep_comp, p, USB_SIZEOF_ENDPOINT_COMPANION_DESC);
                     break;
 
                 default:
@@ -876,7 +889,7 @@ int usbh_control_transfer(struct usbh_hubport *hport, struct usb_setup_packet *s
     usb_osal_mutex_take(hport->mutex);
 
 resubmit:
-    memcpy(hport->setup, setup, sizeof(struct usb_setup_packet));
+    *hport->setup = *setup;
     usbh_print_setup(hport->setup);
 
     usbh_control_urb_fill(urb, hport, hport->setup, buffer, hport->setup->wLength, CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT, NULL, NULL);
@@ -1241,7 +1254,6 @@ static void usbh_list_device(struct usbh_hub *hub, bool astree, bool verbose, in
     for (uint8_t port = 0; port < hub->nports; port++) {
         hport = &hub->child[port];
         if (hport->connected) {
-            ret = 0;
             if (hport->device_desc.iManufacturer) {
                 memset(imbuf, 0, sizeof(imbuf));
                 ret = usbh_get_string_desc(hport, hport->device_desc.iManufacturer, imbuf, sizeof(imbuf) - 1);

@@ -119,7 +119,8 @@ static int _usbh_hub_get_portstatus(struct usbh_hub *hub, uint8_t port, struct h
     if (ret != 4) {
         return ret < 0 ? ret : -USB_ERR_IO;
     }
-    memcpy(port_status, g_hub_buf[hub->bus->busid], 4);
+    port_status->wPortStatus = GET_LE16(&g_hub_buf[hub->bus->busid][0]);
+    port_status->wPortChange = GET_LE16(&g_hub_buf[hub->bus->busid][2]);
     return ret;
 }
 

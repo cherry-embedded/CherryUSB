@@ -336,7 +336,7 @@ static int usbh_rndis_query_msg_transfer(struct usbh_rndis *rndis_class,
 
     *info_len = 0;
     if (resp->MessageType != REMOTE_NDIS_QUERY_CMPLT) {
-        return ret;
+        return -USB_ERR_INVAL;
     }
 
     if ((ret != (int)(sizeof(rndis_query_cmplt_t) + resp->InformationBufferLength)) ||
@@ -668,8 +668,6 @@ static void usbh_rndis_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint32_t actual_length;
     int ret;
     uint32_t pmg_offset;
-    rndis_data_packet_t *pmsg;
-    rndis_data_packet_t temp;
 
     (void)CONFIG_USB_OSAL_THREAD_GET_ARGV;
 
@@ -714,25 +712,23 @@ static void usbh_rndis_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
                         if (actual_length < sizeof(rndis_data_packet_t)) {
                             break;
                         }
-                        pmsg = (rndis_data_packet_t *)(g_rndis_rx_buffer + pmg_offset);
+                        /* A packet following another message may be unaligned. */
+                        uint8_t *msg = &g_rndis_rx_buffer[pmg_offset];
+                        uint32_t msg_len = GET_LE32(&msg[4]);
+                        uint32_t data_offset = GET_LE32(&msg[8]);
+                        uint32_t data_len = GET_LE32(&msg[12]);
 
-                        /* Not word-aligned case */
-                        if (pmg_offset & 0x3) {
-                            usb_memcpy(&temp, pmsg, sizeof(rndis_data_packet_t));
-                            pmsg = &temp;
-                        }
+                        if (GET_LE32(msg) == REMOTE_NDIS_PACKET_MSG &&
+                            msg_len >= sizeof(rndis_data_packet_t) &&
+                            msg_len <= actual_length &&
+                            data_offset >= sizeof(rndis_data_packet_t) - sizeof(rndis_generic_msg_t) &&
+                            data_offset <= msg_len - sizeof(rndis_generic_msg_t) &&
+                            data_len <= msg_len - sizeof(rndis_generic_msg_t) - data_offset) {
+                            uint8_t *buf = msg + sizeof(rndis_generic_msg_t) + data_offset;
 
-                        if (pmsg->MessageType == REMOTE_NDIS_PACKET_MSG &&
-                            pmsg->MessageLength >= sizeof(rndis_data_packet_t) &&
-                            pmsg->MessageLength <= actual_length &&
-                            pmsg->DataOffset >= sizeof(rndis_data_packet_t) - sizeof(rndis_generic_msg_t) &&
-                            pmsg->DataOffset <= pmsg->MessageLength - sizeof(rndis_generic_msg_t) &&
-                            pmsg->DataLength <= pmsg->MessageLength - sizeof(rndis_generic_msg_t) - pmsg->DataOffset) {
-                            uint8_t *buf = (uint8_t *)(g_rndis_rx_buffer + pmg_offset + sizeof(rndis_generic_msg_t) + pmsg->DataOffset);
-
-                            usbh_rndis_eth_input(buf, pmsg->DataLength);
-                            pmg_offset += pmsg->MessageLength;
-                            actual_length -= pmsg->MessageLength;
+                            usbh_rndis_eth_input(buf, data_len);
+                            pmg_offset += msg_len;
+                            actual_length -= msg_len;
 
                             /* drop the last dummy byte, it is a short packet to tell us we have received a multiple of wMaxPacketSize */
                             if (actual_length < 4) {

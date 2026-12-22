@@ -160,7 +160,9 @@ static int usbh_cp210x_control_out(struct usbh_serial *serial, uint8_t bRequest,
     setup.wLength = size;
 
     if (data && size) {
-        memcpy(serial->iobuffer, data, size);
+        if (data != serial->iobuffer) {
+            memcpy(serial->iobuffer, data, size);
+        }
         return usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
     } else {
         return usbh_control_transfer(serial->hport, &setup, NULL);
@@ -183,10 +185,12 @@ static int usbh_cp210x_control_in(struct usbh_serial *serial, uint8_t bRequest, 
     setup.wLength = size;
 
     ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
-    if (ret < size) {
-        return ret;
+    if (ret != size) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
-    memcpy(data, serial->iobuffer, size);
+    if (data != serial->iobuffer) {
+        memcpy(data, serial->iobuffer, size);
+    }
 
     return ret;
 }
@@ -340,18 +344,17 @@ static void usbh_cp210x_detach(struct usbh_serial *serial)
 
 int usbh_cp210x_set_flow_ctrl(struct usbh_serial *serial, bool enable)
 {
-    struct cp210x_flow_ctl flow_ctl = { 0 };
     uint32_t flow_repl;
     uint32_t ctl_hs;
     int ret;
 
-    ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+    ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
     if (ret < 0) {
         return ret;
     }
 
-    ctl_hs = flow_ctl.lControlHandshake;
-    flow_repl = flow_ctl.lFlowReplace;
+    ctl_hs = GET_LE32(&serial->iobuffer[0]);
+    flow_repl = GET_LE32(&serial->iobuffer[4]);
 
     ctl_hs &= ~CP210X_SERIAL_DSR_HANDSHAKE;
     ctl_hs &= ~CP210X_SERIAL_DCD_HANDSHAKE;
@@ -370,10 +373,10 @@ int usbh_cp210x_set_flow_ctrl(struct usbh_serial *serial, bool enable)
     } else {
         ctl_hs &= ~CP210X_SERIAL_CTS_HANDSHAKE;
     }
-    flow_ctl.lControlHandshake = ctl_hs;
-    flow_ctl.lFlowReplace = flow_repl;
+    SET_LE32(&serial->iobuffer[0], ctl_hs);
+    SET_LE32(&serial->iobuffer[4], flow_repl);
 
-    return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+    return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
 }
 
 int usbh_cp210x_set_line_coding(struct usbh_serial *serial, struct cdc_line_coding *line_coding)
@@ -389,7 +392,6 @@ int usbh_cp210x_set_line_coding(struct usbh_serial *serial, struct cdc_line_codi
 
 int usbh_cp210x_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
 {
-    struct cp210x_flow_ctl flow_ctl = { 0 };
     uint32_t flow_repl;
     uint32_t ctl_hs;
     uint16_t control = 0;
@@ -400,12 +402,12 @@ int usbh_cp210x_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
     }
 
     if (serial->rtscts) {
-        ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+        ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
         if (ret < 0) {
             return ret;
         }
-        ctl_hs = flow_ctl.lControlHandshake;
-        flow_repl = flow_ctl.lFlowReplace;
+        ctl_hs = GET_LE32(&serial->iobuffer[0]);
+        flow_repl = GET_LE32(&serial->iobuffer[4]);
 
         ctl_hs &= ~CP210X_SERIAL_DTR_MASK;
         if (dtr)
@@ -419,10 +421,10 @@ int usbh_cp210x_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
         else
             flow_repl |= CP210X_SERIAL_RTS_INACTIVE;
 
-        flow_ctl.lControlHandshake = ctl_hs;
-        flow_ctl.lFlowReplace = flow_repl;
+        SET_LE32(&serial->iobuffer[0], ctl_hs);
+        SET_LE32(&serial->iobuffer[4], flow_repl);
 
-        return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+        return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
     } else {
         if (dtr) {
             control |= CP210X_CONTROL_DTR;
