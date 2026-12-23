@@ -42,14 +42,16 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
       - name: Run Cppcheck and MISRA C:2012
+        id: scan
         run: |
-          python3 tools/cppcheck/misra.py \
+          python3 tools/cppcheck/misra.py --ci \
             --compile-commands tests/hpmicro/build/compile_commands.json \
             --rules tools/cppcheck/rule.json \
             --dirs class core common \
             --output tests/hpmicro/build/misra-report.md
 
       - name: Upload combined log and both reports
+        if: always() && steps.scan.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: cppcheck-log

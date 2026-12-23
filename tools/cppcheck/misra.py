@@ -110,6 +110,33 @@ def report(xml, files, covered, rules, enabled, args):
     version = xml.find("cppcheck").get("version")
     write_report(version, files, covered, misra, args.dirs, args.output, rules, enabled)
     write_report(version, files, covered, native, args.dirs, output / "cppcheck-report.md")
+    return misra
+
+
+def category_counts(findings):
+    return Counter(row[3] for rows in findings.values() for row in rows)
+
+
+def escape_annotation(text):
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def check_ci(findings):
+    counts = category_counts(findings)
+    print(f"MISRA C:2012  Mandatory={counts['Mandatory']}  Required={counts['Required']}  Advisory={counts['Advisory']}")
+
+    # Emit errors first so Mandatory findings take priority in the Actions UI.
+    for category, level in (("Mandatory", "error"), ("Required", "warning")):
+        for path in sorted(findings):
+            name = escape_annotation(os.path.relpath(path, ROOT)).replace(":", "%3A").replace(",", "%2C")
+            for line, col, rule, group, message in sorted(findings[path]):
+                if group != category:
+                    continue
+                location = f"file={name},line={line}"
+                if col > 0:
+                    location += f",col={col}"
+                print(f"::{level} {location}::MISRA C:2012 Rule {rule} ({category}) {escape_annotation(message)}")
+    return 1 if counts["Mandatory"] else 0
 
 
 def write_report(version, files, covered, findings, dirs, output, rules=None, enabled=None):
@@ -117,7 +144,10 @@ def write_report(version, files, covered, findings, dirs, output, rules=None, en
     counts = Counter(row[2] for rows in findings.values() for row in rows)
     if is_misra:
         title = "MISRA C:2012 (AMD1 + AMD2)"
-        note = (f"MISRA 插件启用 {len(enabled)} 条规则。中文说明概括规则要求，插件可能只检查其中一部分。"
+        categories = category_counts(findings)
+        note = ("| Mandatory | Required | Advisory |\n| ---: | ---: | ---: |\n"
+                f"| {categories['Mandatory']} | {categories['Required']} | {categories['Advisory']} |\n\n"
+                f"MISRA 插件启用 {len(enabled)} 条规则。中文说明概括规则要求，插件可能只检查其中一部分。"
                 "原生诊断见 [Cppcheck 报告](cppcheck-report.md)。")
         columns = "违反的规则 | 分级 | 检查内容"
     else:
@@ -183,6 +213,8 @@ def main():
     parser.add_argument("-r", "--rules", type=Path, required=True, help="Path to rule.json")
     parser.add_argument("-d", "--dirs", type=Path, nargs="+", required=True, help="Source directories to scan recursively")
     parser.add_argument("-o", "--output", type=Path, required=True, help="MISRA report path. cppcheck-report.md and cppcheck.log are written alongside it.")
+    parser.add_argument("--ci", action="store_true",
+                        help="Fail on Mandatory violations, warn on Required and keep Advisory in reports only.")
     args = parser.parse_args()
     for path in (args.compile_commands, args.rules):
         if not path.is_file():
@@ -200,8 +232,9 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.compile_commands.resolve().parent) as tmp:
         xml, covered = scan(Path(tmp), args.compile_commands, files, addon, disabled)
-    report(xml, files, covered, rules, enabled, args)
+    findings = report(xml, files, covered, rules, enabled, args)
+    return check_ci(findings) if args.ci else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -274,5 +274,7 @@ v1.7.0
 - **video 宏中的 frame interval 改成只支持一个**
 - 新增 AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL/AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL 宏
 - 更新 usb 测速工具
-- CI 功能新增 wch，sifli，phytium 支持，cppcheck  新增 misra-2012 检查
+- CI 功能新增 wch，sifli，phytium 支持
 - osal 的部分修复
+- 修复所有 cppcheck，clang-tidy warnings，新增 cppcheck misra-2012 检查
+- 增加 cdns2，cdns3，dwc3，xhci 寄存器定义

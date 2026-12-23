@@ -252,5 +252,7 @@ v1.7.0
 - **Video frame descriptor macros now take one frame interval.**
 - Added the ``AUDIO_FEEDBACK_TO_BUF_HS_INTERVAL`` and ``AUDIO_FEEDBACK_TO_BUF_FS_INTERVAL`` macros.
 - Updated the USB throughput test tools.
-- Added WCH, SiFli, and Phytium to CI. Added MISRA-2012 check for cppcheck.
+- Added WCH, SiFli, and Phytium to CI.
 - Fixed issues in the OS abstraction layer.
+- Fixed all cppcheck and clang-tidy warnings. Added MISRA-2012 check for cppcheck.
+- Added register definitions for cdns2, cdns3, dwc3 and xhci.
