@@ -646,7 +646,11 @@ a lot of data that needs to be copied, this should be set high. */
 #define LWIP_DNS_SERVER          0
 
 #ifndef LWIP_MEM_SECTION
+#ifdef CONFIG_PSRAM
+#define LWIP_MEM_SECTION ".psram_noinit"
+#else
 #define LWIP_MEM_SECTION ".bss"
+#endif
 #endif
 
 #define LWIP_DECLARE_MEMORY_ALIGNED(variable_name, size) u8_t variable_name[LWIP_MEM_ALIGN_BUFFER(size)] __attribute__((section(LWIP_MEM_SECTION)))
