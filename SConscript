@@ -224,6 +224,7 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
 if GetDepend(['PKG_CHERRYUSB_HOST']):
     src += Glob('core/usbh_core.c')
     src += Glob('class/hub/usbh_hub.c')
+    src += Glob('demo/usb_host.c')
 
     if GetDepend(['PKG_CHERRYUSB_HOST_LIBUSB']):
         path += [cwd + '/platform/libusb']
@@ -351,10 +352,6 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         src += Glob('class/serial/usbh_pl2303.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_XBOX']):
         src += Glob('class/vendor/xbox/usbh_xbox.c')
-
-    if GetDepend(['PKG_TEST_USBH_HID']):
-        CPPDEFINES+=['CONFIG_TEST_USBH_HID']
-        src += Glob('demo/usb_host.c')
 
     if GetDepend(['PKG_CHERRYUSB_HOST_CDC_ACM'])    \
         or GetDepend(['PKG_CHERRYUSB_HOST_FTDI'])   \
