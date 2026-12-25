@@ -77,11 +77,11 @@ if PKG_USING_CHERRYUSB
                 bool "rp2040"
             config PKG_CHERRYUSB_DEVICE_RENESAS
                 bool "renesas"
-            config PKG_CHERRYUSB_DEVICE_CH32_USBFS
+            config PKG_CHERRYUSB_DEVICE_WCH_USBFS
                 bool "ch32_usbfs"
-            config PKG_CHERRYUSB_DEVICE_CH32_USBHS
+            config PKG_CHERRYUSB_DEVICE_WCH_USBHS
                 bool "ch32_usbhs"
-            config PKG_CHERRYUSB_DEVICE_CH32_USBSS
+            config PKG_CHERRYUSB_DEVICE_WCH_USBSS
                 bool "ch32_usbss"
             config PKG_CHERRYUSB_DEVICE_PUSB2
                 bool "pusb2"
@@ -377,28 +377,23 @@ if PKG_USING_CHERRYUSB
                 bool "kinetis_custom"
             config PKG_CHERRYUSB_HOST_RP2040
                 bool "rp2040"
-            config PKG_CHERRYUSB_HOST_CH32_USBFS
+            config PKG_CHERRYUSB_HOST_WCH_USBFS
                 bool "ch32_usbfs"
-            config PKG_CHERRYUSB_HOST_CH32_USBHS
+            config PKG_CHERRYUSB_HOST_WCH_USBHS
                 bool "ch32_usbhs"
-            config PKG_CHERRYUSB_HOST_CH32_USBSS
+            config PKG_CHERRYUSB_HOST_WCH_USBSS
                 bool "ch32_usbss"
         endchoice
 
         config PKG_CHERRYUSB_HOST_LIBUSB
             bool "Enable libusb host adapter"
-            select CONFIG_USBHOST_LIBUSB
             default n
             help
-              Build the adapter and enable CONFIG_USBHOST_LIBUSB for the host stack.
-
-        config CONFIG_USBHOST_LIBUSB
-            bool
+              Build the libusb adapter for the USB host stack.
 
         config PKG_CHERRYUSB_HOST_CDC_ACM
             bool
             prompt "Enable usb cdc acm driver"
-            select CONFIG_USBHOST_SERIAL
             default n
 
         config PKG_CHERRYUSB_HOST_HID
@@ -417,21 +412,18 @@ if PKG_USING_CHERRYUSB
             bool
             prompt "Enable usb cdc ecm driver"
             select RT_USING_LWIP
-            select CONFIG_USBHOST_PLATFORM_CDC_ECM
             default n
 
         config PKG_CHERRYUSB_HOST_CDC_RNDIS
             bool
             prompt "Enable usb rndis driver"
             select RT_USING_LWIP
-            select CONFIG_USBHOST_PLATFORM_CDC_RNDIS
             default n
 
         config PKG_CHERRYUSB_HOST_CDC_NCM
             bool
             prompt "Enable usb cdc ncm driver"
             select RT_USING_LWIP
-            select CONFIG_USBHOST_PLATFORM_CDC_NCM
             default n
 
         config PKG_CHERRYUSB_HOST_VIDEO
@@ -453,44 +445,37 @@ if PKG_USING_CHERRYUSB
             bool
             prompt "Enable usb asix driver"
             select RT_USING_LWIP
-            select CONFIG_USBHOST_PLATFORM_ASIX
             default n
 
         config PKG_CHERRYUSB_HOST_RTL8152
             bool
             prompt "Enable usb rtl8152 driver"
             select RT_USING_LWIP
-            select CONFIG_USBHOST_PLATFORM_RTL8152
             default n
 
         config PKG_CHERRYUSB_HOST_FTDI
             bool
             prompt "Enable usb ftdi driver"
-            select CONFIG_USBHOST_SERIAL
             default n
 
         config PKG_CHERRYUSB_HOST_CH34X
             bool
             prompt "Enable usb ch34x driver"
-            select CONFIG_USBHOST_SERIAL
             default n
 
         config PKG_CHERRYUSB_HOST_CP210X
             bool
             prompt "Enable usb cp210x driver"
-            select CONFIG_USBHOST_SERIAL
             default n
 
         config PKG_CHERRYUSB_HOST_PL2303
             bool
             prompt "Enable usb pl2303 driver"
-            select CONFIG_USBHOST_SERIAL
             default n
 
         config PKG_CHERRYUSB_HOST_GSM
             bool
             prompt "Enable usb gsm driver for 4g module"
-            select CONFIG_USBHOST_SERIAL
             default n
 
         config PKG_CHERRYUSB_HOST_VHCI
@@ -502,24 +487,6 @@ if PKG_USING_CHERRYUSB
             bool "Enable usbip server, only support lwip"
             select RT_USING_LWIP
             default n
-
-        config CONFIG_USBHOST_SERIAL
-            bool
-
-        config CONFIG_USBHOST_PLATFORM_CDC_ECM
-            bool
-
-        config CONFIG_USBHOST_PLATFORM_CDC_RNDIS
-            bool
-
-        config CONFIG_USBHOST_PLATFORM_CDC_NCM
-            bool
-
-        config CONFIG_USBHOST_PLATFORM_ASIX
-            bool
-
-        config CONFIG_USBHOST_PLATFORM_RTL8152
-            bool
 
         config CONFIG_USBHOST_MAX_RHPORTS
             int
@@ -611,12 +578,12 @@ if PKG_USING_CHERRYUSB
             prompt "Set host serial rx max buffer size"
             default 2048
 
-        config USBHOST_LIBUSB_PRIO
+        config CONFIG_USBHOST_LIBUSB_PRIO
             int
             prompt "Set LIBUSB thread priority, 0 is the max priority"
             default 10
 
-        config USBHOST_LIBUSB_STACKSIZE
+        config CONFIG_USBHOST_LIBUSB_STACKSIZE
             int
             prompt "Set libusb thread stacksize in bytes"
             default 2048
@@ -632,27 +599,28 @@ if PKG_USING_CHERRYUSB
             default "/"
 
         menu "Select USB host template, please select class driver first"
-            config CONFIG_TEST_USBH_LIBUSB
+            config PKG_CHERRYUSB_HOST_TEMPLATE_LIBUSB
                 bool "demo for test libusb"
                 default n
                 depends on PKG_CHERRYUSB_HOST_LIBUSB
 
-            config PKG_TEST_USBH_SERIAL
+            config PKG_CHERRYUSB_HOST_TEMPLATE_SERIAL
                 bool
                 prompt "demo for test seial, cannot enable this demo, you can use rt-thread device api to test"
                 default n
-                depends on CONFIG_USBHOST_SERIAL
-            config CONFIG_TEST_USBH_HID
-                int
+                depends on PKG_CHERRYUSB_HOST_CDC_ACM || PKG_CHERRYUSB_HOST_FTDI || PKG_CHERRYUSB_HOST_CH34X || \
+                           PKG_CHERRYUSB_HOST_CP210X || PKG_CHERRYUSB_HOST_PL2303 || PKG_CHERRYUSB_HOST_GSM
+            config PKG_CHERRYUSB_HOST_TEMPLATE_HID
+                bool
                 prompt "demo for test hid"
-                default 0
+                default n
                 depends on PKG_CHERRYUSB_HOST_HID
-            config PKG_TEST_USBH_MSC
+            config PKG_CHERRYUSB_HOST_TEMPLATE_MSC
                 bool
                 prompt "demo for test msc, cannot enable this demo, you can use rt-thread dfs api to test"
                 default n
                 depends on PKG_CHERRYUSB_HOST_MSC
-            config PKG_TEST_USBH_NET
+            config PKG_CHERRYUSB_HOST_TEMPLATE_NET
                 bool
                 prompt "demo for test net, cannot enable this demo, you can use lwip api to test"
                 default n

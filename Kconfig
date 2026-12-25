@@ -76,11 +76,11 @@ if CHERRYUSB
                 bool "rp2040"
             config CHERRYUSB_DEVICE_RENESAS
                 bool "renesas"
-            config CHERRYUSB_DEVICE_CH32_USBFS
+            config CHERRYUSB_DEVICE_WCH_USBFS
                 bool "ch32_usbfs"
-            config CHERRYUSB_DEVICE_CH32_USBHS
+            config CHERRYUSB_DEVICE_WCH_USBHS
                 bool "ch32_usbhs"
-            config CHERRYUSB_DEVICE_CH32_USBSS
+            config CHERRYUSB_DEVICE_WCH_USBSS
                 bool "ch32_usbss"
             config CHERRYUSB_DEVICE_PUSB2
                 bool "pusb2"
@@ -355,28 +355,23 @@ if CHERRYUSB
                 bool "kinetis_custom"
             config CHERRYUSB_HOST_RP2040
                 bool "rp2040"
-            config CHERRYUSB_HOST_CH32_USBFS
+            config CHERRYUSB_HOST_WCH_USBFS
                 bool "ch32_usbfs"
-            config CHERRYUSB_HOST_CH32_USBHS
+            config CHERRYUSB_HOST_WCH_USBHS
                 bool "ch32_usbhs"
-            config CHERRYUSB_HOST_CH32_USBSS
+            config CHERRYUSB_HOST_WCH_USBSS
                 bool "ch32_usbss"
         endchoice
 
         config CHERRYUSB_HOST_LIBUSB
             bool "Enable libusb host adapter"
-            select USBHOST_LIBUSB
             default n
             help
-              Build the adapter and enable CONFIG_USBHOST_LIBUSB for the host stack.
-
-        config USBHOST_LIBUSB
-            bool
+              Build the libusb adapter for the USB host stack.
 
         config CHERRYUSB_HOST_CDC_ACM
             bool
             prompt "Enable usb cdc acm driver"
-            select USBHOST_SERIAL
             default n
 
         config CHERRYUSB_HOST_HID
@@ -392,19 +387,16 @@ if CHERRYUSB
         config CHERRYUSB_HOST_CDC_ECM
             bool
             prompt "Enable usb cdc ecm driver"
-            select USBHOST_PLATFORM_CDC_ECM
             default n
 
         config CHERRYUSB_HOST_CDC_RNDIS
             bool
             prompt "Enable usb rndis driver"
-            select USBHOST_PLATFORM_CDC_RNDIS
             default n
 
         config CHERRYUSB_HOST_CDC_NCM
             bool
             prompt "Enable usb cdc ncm driver"
-            select USBHOST_PLATFORM_CDC_NCM
             default n
 
         config CHERRYUSB_HOST_VIDEO
@@ -426,43 +418,36 @@ if CHERRYUSB
         config CHERRYUSB_HOST_ASIX
             bool
             prompt "Enable usb asix driver"
-            select USBHOST_PLATFORM_ASIX
             default n
 
         config CHERRYUSB_HOST_RTL8152
             bool
             prompt "Enable usb rtl8152 driver"
-            select USBHOST_PLATFORM_RTL8152
             default n
 
         config CHERRYUSB_HOST_FTDI
             bool
             prompt "Enable usb ftdi driver"
-            select USBHOST_SERIAL
             default n
 
         config CHERRYUSB_HOST_CH34X
             bool
             prompt "Enable usb ch34x driver"
-            select USBHOST_SERIAL
             default n
 
         config CHERRYUSB_HOST_CP210X
             bool
             prompt "Enable usb cp210x driver"
-            select USBHOST_SERIAL
             default n
 
         config CHERRYUSB_HOST_PL2303
             bool
             prompt "Enable usb pl2303 driver"
-            select USBHOST_SERIAL
             default n
 
         config CHERRYUSB_HOST_GSM
             bool
             prompt "Enable usb gsm driver for 4g module"
-            select USBHOST_SERIAL
             default n
 
         config CHERRYUSB_HOST_AOA
@@ -477,24 +462,6 @@ if CHERRYUSB
         config CHERRYUSB_HOST_USBIPD
             bool "Enable usbip server, only support lwip"
             default n
-
-        config USBHOST_SERIAL
-            bool
-
-        config USBHOST_PLATFORM_CDC_ECM
-            bool
-
-        config USBHOST_PLATFORM_CDC_RNDIS
-            bool
-
-        config USBHOST_PLATFORM_CDC_NCM
-            bool
-
-        config USBHOST_PLATFORM_ASIX
-            bool
-
-        config USBHOST_PLATFORM_RTL8152
-            bool
 
         config USBHOST_MAX_RHPORTS
             int
@@ -599,27 +566,27 @@ if CHERRYUSB
             default 2048
 
         menu "Select USB host template, please select class driver first"
-            config TEST_USBH_LIBUSB
+            config CHERRYUSB_HOST_TEMPLATE_LIBUSB
                 bool "demo for test libusb"
                 default n
                 depends on CHERRYUSB_HOST_LIBUSB
 
-            config TEST_USBH_SERIAL
+            config CHERRYUSB_HOST_TEMPLATE_SERIAL
                 bool
                 prompt "demo for test serial"
                 default n
                 depends on CHERRYUSB_HOST_CDC_ACM || CHERRYUSB_HOST_FTDI || CHERRYUSB_HOST_CH34X || CHERRYUSB_HOST_CP210X || CHERRYUSB_HOST_PL2303
-            config TEST_USBH_HID
+            config CHERRYUSB_HOST_TEMPLATE_HID
                 bool
                 prompt "demo for test hid"
                 default n
                 depends on CHERRYUSB_HOST_HID
-            config TEST_USBH_MSC
+            config CHERRYUSB_HOST_TEMPLATE_MSC
                 bool
                 prompt "demo for test msc"
                 default n
                 depends on CHERRYUSB_HOST_MSC
-            config TEST_USBH_NET
+            config CHERRYUSB_HOST_TEMPLATE_NET
                 bool
                 prompt "demo for test net, no demo for this, you can use lwip api to test"
                 default n

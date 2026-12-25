@@ -26,14 +26,6 @@ extern uintptr_t usb_get_cdns2_regbase(uint8_t id);
 extern uintptr_t usb_get_xhci_regbase(uint8_t id);
 #endif
 
-#define CONFIG_TEST_USBH_SERIAL
-#define CONFIG_TEST_USBH_HID
-#define CONFIG_TEST_USBH_MSC
-#define CONFIG_TEST_USBH_MSC_SPEED
-// #define CONFIG_TEST_USBH_LIBUSB
-
-#include "demo/usb_host.c"
-
 #ifdef USBH_UVC_STREAM_DEMO
 /* The AArch32 port copies payloads synchronously in the UVC worker. */
 void usbh_video_dma_lli_fill(uint32_t desc_index, uint32_t src_addr, uint32_t dst_addr, uint32_t nbytes)

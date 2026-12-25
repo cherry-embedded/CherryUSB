@@ -40,6 +40,11 @@ sdk_compile_definitions(-DCONFIG_USBHOST_PLATFORM_CDC_NCM)
 sdk_compile_definitions(-DCONFIG_USBHOST_PLATFORM_CDC_RNDIS)
 sdk_compile_definitions(-DCONFIG_USBHOST_PLATFORM_ASIX)
 sdk_compile_definitions(-DCONFIG_USBHOST_PLATFORM_RTL8152)
+sdk_compile_definitions(-DCONFIG_TEST_USBH_SERIAL)
+sdk_compile_definitions(-DCONFIG_TEST_USBH_HID)
+sdk_compile_definitions(-DCONFIG_TEST_USBH_MSC)
+sdk_compile_definitions(-DCONFIG_TEST_USBH_LIBUSB)
+
 
 sdk_compile_definitions(-DSD_FATFS_ENABLE=1)
 sdk_compile_definitions(-DFF_CODE_PAGE=437)

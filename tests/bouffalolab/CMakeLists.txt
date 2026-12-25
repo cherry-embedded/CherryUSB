@@ -7,11 +7,12 @@ sdk_add_compile_definitions(-DCONFIG_USBHOST_PLATFORM_CDC_NCM)
 sdk_add_compile_definitions(-DCONFIG_USBHOST_PLATFORM_CDC_RNDIS)
 sdk_add_compile_definitions(-DCONFIG_USBHOST_PLATFORM_ASIX)
 sdk_add_compile_definitions(-DCONFIG_USBHOST_PLATFORM_RTL8152)
+sdk_add_compile_definitions(-DCONFIG_TEST_USBH_SERIAL)
+sdk_add_compile_definitions(-DCONFIG_TEST_USBH_HID)
+sdk_add_compile_definitions(-DCONFIG_TEST_USBH_MSC)
+
 sdk_add_include_directories(inc)
 
-target_sources(app PRIVATE ../../demo/usb_host.c)
-
-set(CONFIG_CHERRYMP 1)
 set(CONFIG_CHERRYUSB 1)
 set(CONFIG_CHERRYUSB_DEVICE 1)
 set(CONFIG_CHERRYUSB_HOST 1)

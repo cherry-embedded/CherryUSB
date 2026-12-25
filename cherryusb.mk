@@ -189,6 +189,12 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE)),)
             $(cherryusb_dir)/port/aic/usb_dc_aic_ll.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_RP2040)),)
         cherryusb_srcs += $(cherryusb_dir)/port/rp2040/usb_dc_rp2040.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_WCH_USBFS)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/wch/usbfs/usb_dc_usbfs.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_WCH_USBHS)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/wch/usbhs/usb_dc_usbhs.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_WCH_USBSS)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/wch/usbss/usb_dc_usbss.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_CDNS2_PHYTIUM)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/cdns2/usb_dc_cdns2.c \
@@ -203,8 +209,11 @@ endif
 ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
     cherryusb_srcs += \
         $(cherryusb_dir)/core/usbh_core.c \
-        $(cherryusb_dir)/class/hub/usbh_hub.c
+        $(cherryusb_dir)/class/hub/usbh_hub.c \
+        $(cherryusb_dir)/demo/usb_host.c
+
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_LIBUSB)),)
+        cherryusb_defs += CONFIG_USBHOST_LIBUSB
         cherryusb_srcs += \
             $(cherryusb_dir)/platform/libusb/libusb_descriptor.c \
             $(cherryusb_dir)/platform/libusb/libusb_device.c \
@@ -215,12 +224,15 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
         cherryusb_srcs += $(cherryusb_dir)/class/serial/usbh_cdc_acm.c
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_CDC_ECM)),)
+        cherryusb_defs += CONFIG_USBHOST_PLATFORM_CDC_ECM
         cherryusb_srcs += $(cherryusb_dir)/class/cdc/usbh_cdc_ecm.c
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_CDC_RNDIS)),)
+        cherryusb_defs += CONFIG_USBHOST_PLATFORM_CDC_RNDIS
         cherryusb_srcs += $(cherryusb_dir)/class/wireless/usbh_rndis.c
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_CDC_NCM)),)
+        cherryusb_defs += CONFIG_USBHOST_PLATFORM_CDC_NCM
         cherryusb_srcs += $(cherryusb_dir)/class/cdc/usbh_cdc_ncm.c
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_HID)),)
@@ -250,9 +262,11 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
     endif
 
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_ASIX)),)
+        cherryusb_defs += CONFIG_USBHOST_PLATFORM_ASIX
         cherryusb_srcs += $(cherryusb_dir)/class/vendor/net/usbh_asix.c
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_RTL8152)),)
+        cherryusb_defs += CONFIG_USBHOST_PLATFORM_RTL8152
         cherryusb_srcs += $(cherryusb_dir)/class/vendor/net/usbh_rtl8152.c
     endif
     ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_CH34X)),)
@@ -283,6 +297,7 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
         $(CONFIG_CHERRYUSB_HOST_FTDI) \
         $(CONFIG_CHERRYUSB_HOST_PL2303) \
         $(CONFIG_CHERRYUSB_HOST_GSM)),)
+        cherryusb_defs += CONFIG_USBHOST_SERIAL
         cherryusb_srcs += $(cherryusb_dir)/class/serial/usbh_serial.c
     endif
     ifneq ($(call cherryusb_enabled, \
@@ -378,6 +393,12 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
             $(cherryusb_dir)/port/nxp/kinetis/usb_glue_mcx.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_RP2040)),)
         cherryusb_srcs += $(cherryusb_dir)/port/rp2040/usb_hc_rp2040.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_WCH_USBFS)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/wch/usbfs/usb_hc_usbfs.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_WCH_USBHS)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/wch/usbhs/usb_hc_usbhs.c
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_WCH_USBSS)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/wch/usbss/usb_hc_usbss.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_XHCI_PHYTIUM)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/xhci/usb_hc_xhci.c \
@@ -399,8 +420,18 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
         cherryusb_srcs += $(cherryusb_dir)/platform/usbipd/usbipd.c
         cherryusb_incs += $(cherryusb_dir)/platform/usbipd
     endif
-    ifneq ($(call cherryusb_enabled,$(CONFIG_TEST_USBH_SERIAL) $(CONFIG_TEST_USBH_HID) $(CONFIG_TEST_USBH_MSC)),)
-        cherryusb_srcs += $(cherryusb_dir)/demo/usb_host.c
+
+    ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_TEMPLATE_SERIAL)),)
+        cherryusb_defs += CONFIG_TEST_USBH_SERIAL
+    endif
+    ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_TEMPLATE_HID)),)
+        cherryusb_defs += CONFIG_TEST_USBH_HID
+    endif
+    ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_TEMPLATE_MSC)),)
+        cherryusb_defs += CONFIG_TEST_USBH_MSC
+    endif
+    ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_TEMPLATE_LIBUSB)),)
+        cherryusb_defs += CONFIG_TEST_USBH_LIBUSB
     endif
 endif
 
@@ -419,13 +450,4 @@ else ifeq ($(CONFIG_CHERRYUSB_OSAL),idf)
     cherryusb_srcs += $(cherryusb_dir)/osal/idf/usb_osal_idf.c
 else ifeq ($(CONFIG_CHERRYUSB_OSAL),threadx)
     cherryusb_srcs += $(cherryusb_dir)/osal/usb_osal_threadx.c
-endif
-
-ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
-    ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_LIBUSB)),)
-        cherryusb_defs += CONFIG_USBHOST_LIBUSB
-    endif
-
-    cherryusb_defs += $(foreach platform,CDC_ECM CDC_RNDIS CDC_NCM ASIX RTL8152,\
-        $(if $(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_$(platform))),CONFIG_USBHOST_PLATFORM_$(platform)))
 endif

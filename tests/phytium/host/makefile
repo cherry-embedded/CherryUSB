@@ -12,7 +12,11 @@ include ../../../cherryusb.mk
 USER_CSRC := main.c
 EXTEND_CSRC := $(cherryusb_srcs)
 USER_INCLUDE := $(PROJECT_DIR) $(cherryusb_incs)
+libuser.a: export CFLAGS += $(addprefix -D,$(cherryusb_defs))
 
+ifeq ($(CONFIG_CHERRYUSB_HOST_TEMPLATE_MSC),y)
+libuser.a: export CFLAGS += -DCONFIG_TEST_USBH_MSC_SPEED
+endif
 ifeq ($(CONFIG_CHERRYUSB_HOST_VIDEO),y)
 ifneq ($(wildcard cherryusb_hostuvcuac/usbh_uvc_stream.c),)
 USER_CSRC += cherryusb_hostuvcuac/usbh_uvc_stream.c
