@@ -282,6 +282,7 @@
 <section id="urb-ep">
 <h3>urb ep<a class="headerlink" href="#urb-ep" title="Link to this heading"></a></h3>
 <p>urb ep 参数从 <cite>struct usb_endpoint_descriptor</cite> 改成 <cite>struct usbh_endpoint</cite>。</p>
+<p>原先的 ep-&gt;bEndpointAddress、ep-&gt;bmAttributes 等字段，现在需要通过 <cite>struct usbh_endpoint</cite> 的成员获取，例如 <cite>ep-&gt;desc.bEndpointAddress</cite>、<cite>ep-&gt;desc.bmAttributes</cite>。</p>
 </section>
 <section id="config-usb-dwc2-dev-dma-enable">
 <h3>CONFIG_USB_DWC2_DEV_DMA_ENABLE<a class="headerlink" href="#config-usb-dwc2-dev-dma-enable" title="Link to this heading"></a></h3>
