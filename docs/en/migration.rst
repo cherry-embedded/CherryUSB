@@ -104,6 +104,8 @@ URB endpoint
 
 The URB endpoint member now points to ``struct usbh_endpoint``. Access its USB endpoint descriptor through ``ep->ep_desc``.
 
+For example, instead of using ``ep->bEndpointAddress`` and ``ep->bmAttributes``, use ``ep->ep_desc.bEndpointAddress`` and ``ep->ep_desc.bmAttributes``.
+
 CONFIG_USB_DWC2_DEV_DMA_ENABLE
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

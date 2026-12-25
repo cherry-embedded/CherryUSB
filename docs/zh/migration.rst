@@ -105,6 +105,8 @@ urb ep
 
 urb ep 参数从 `struct usb_endpoint_descriptor` 改成 `struct usbh_endpoint`。
 
+原先的 ep->bEndpointAddress、ep->bmAttributes 等字段，现在需要通过 `struct usbh_endpoint` 的成员获取，例如 `ep->desc.bEndpointAddress`、`ep->desc.bmAttributes`。
+
 CONFIG_USB_DWC2_DEV_DMA_ENABLE
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
