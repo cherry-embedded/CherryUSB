@@ -122,6 +122,11 @@ struct usbh_serial_driver {
  */
 struct usbh_serial {
     struct usbh_hubport *hport;
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
+    struct usbh_urb bulkout_urb;
+    struct usbh_urb bulkin_urb;
+
     int minor;         /* Serial Port Number (/dev/ttyUSBx or /dev/ttyACMx) */
     int cdc_minor;     /* Serial Port Number (/dev/ttyACMx) */
     uint8_t *iobuffer; /* I/O buffer for serial transfers */
@@ -135,12 +140,6 @@ struct usbh_serial {
     uint32_t rx_timeout_ms;
 
     struct usbh_serial_async_icount iocount;
-
-    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
-    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
-    struct usbh_urb bulkout_urb;
-    struct usbh_urb bulkin_urb;
-
     const struct usbh_serial_driver *driver;
 
     usb_ringbuffer_t rx_rb;
