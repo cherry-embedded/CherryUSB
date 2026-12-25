@@ -18,7 +18,7 @@
  *
  *   Interface
  *     - bLength == 9
- *     - bInterfaceNumber starts at 0 and increments by 1
+ *     - bInterfaceNumber is below USB_DESC_CHECK_MAX_IFACE
  *     - bAlternateSetting starts at 0 and increments by 1 per interface
  *     - bNumEndpoints matches the number of endpoints actually present
  *     - the number of distinct interfaces equals bNumInterfaces
@@ -42,7 +42,6 @@
  *   Control and data interfaces
  *     - ACM, ECM, NCM and RNDIS Unions reference the next CDC Data interface
  *     - UAC1 and UVC headers list consecutive streaming interfaces
- *     - UAC2 and later have no collection list and require an adjacent stream
  *     - data interface class and subclass match on every alternate setting
  */
 #ifndef USB_DESC_CHECK_H
@@ -149,7 +148,8 @@ static inline int32_t usb_desc_check_group_err(const uint8_t *intf)
         ((sub == 0x02u) || (sub == 0x06u) || (sub == 0x0du))) { /* ACM, ECM, NCM */
         return USB_DESC_CHECK_ERR_CDC;
     }
-    if ((cls == USB_DEVICE_CLASS_AUDIO) && (sub == 0x01u)) {
+    /* UAC2 and later do not carry baInterfaceNr in the AC header. */
+    if ((cls == USB_DEVICE_CLASS_AUDIO) && (sub == 0x01u) && (proto < 0x20u)) {
         return USB_DESC_CHECK_ERR_AUDIO;
     }
     if ((cls == USB_DEVICE_CLASS_VIDEO) && (sub == 0x01u)) {
@@ -275,11 +275,11 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
     uint32_t off;
     uint8_t  num_iface;
     uint8_t  if_num     = 0u;
-    uint8_t  if_seen    = 0u;
     uint8_t  if_cnt     = 0u;
     int32_t  group      = USB_DESC_CHECK_OK;
     uint8_t  ctrl_num   = 0u;
     uint8_t  data_count = 0u;
+    uint8_t  data_seen  = 0u;
     uint8_t  in_iface   = 0u;
     uint8_t  need_comp  = 0u;
     uint32_t cur_if_off = 0u;
@@ -368,29 +368,17 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                 }
             }
 
-            if (if_seen == 0u) {
-                if (n != 0u) {
-                    return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
-                }
-                if_seen = 1u;
-                if_num  = n;
-                if_cnt  = 1u;
-            } else if (n != if_num) {
-                if (n != (uint8_t)(if_num + 1u)) {
-                    return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
-                }
-                if_cnt++;
-                if_num = n;
-            } else {
-            }
-
-            if ((n >= num_iface) || (if_cnt > USB_DESC_CHECK_MAX_IFACE)) {
+            if (n >= USB_DESC_CHECK_MAX_IFACE) {
                 return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, off, err_offset);
             }
 
             if ((alt_next[n] == 0xFFu) || (alt != alt_next[n])) {
                 return usb_desc_check_fail(USB_DESC_CHECK_ERR_ALT_SETTING, off, err_offset);
             }
+            if (alt == 0u) {
+                if_cnt++;
+            }
+            if_num = n;
             alt_next[n]++;
 
             if ((group != USB_DESC_CHECK_OK) && (n != ctrl_num) && (data_count == 0u)) {
@@ -400,14 +388,17 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                 if (usb_desc_check_is_data(group, &buffer[off]) == 0u) {
                     return usb_desc_check_fail(group, off, err_offset);
                 }
+                if (alt == 0u) {
+                    data_seen++;
+                }
             } else if (alt == 0u) {
+                if (data_seen != data_count) {
+                    return usb_desc_check_fail(group, off, err_offset);
+                }
+                data_seen = 0u;
                 group = usb_desc_check_group_err(&buffer[off]);
                 ctrl_num = n;
                 data_count = 0u;
-                /* UAC2 and later do not carry baInterfaceNr in the AC header. */
-                if ((group == USB_DESC_CHECK_ERR_AUDIO) && (buffer[off + IF_OFF_PROTOCOL] >= 0x20u)) {
-                    data_count = 1u;
-                }
             }
 
             in_iface    = 1u;
@@ -499,8 +490,7 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                         }
                         data_count = 1u;
                     }
-                } else if ((subtype == 0x01u) && ((group == USB_DESC_CHECK_ERR_VIDEO) ||
-                           (buffer[cur_if_off + IF_OFF_PROTOCOL] < 0x20u))) {
+                } else if (subtype == 0x01u) {
                     /* bInCollection precedes baInterfaceNr in AC and VC headers. */
                     uint8_t first = (group == USB_DESC_CHECK_ERR_AUDIO) ? 8u : 12u;
 
@@ -514,7 +504,7 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
                         }
                     }
                 }
-                if ((ctrl_num + data_count) >= num_iface) {
+                if ((ctrl_num + data_count) >= USB_DESC_CHECK_MAX_IFACE) {
                     return usb_desc_check_fail(group, off, err_offset);
                 }
             }
@@ -539,7 +529,7 @@ static inline int32_t usb_desc_check_config_desc(uint8_t speed, const uint8_t *b
         return usb_desc_check_fail(USB_DESC_CHECK_ERR_IFACE_NUM, 0u, err_offset);
     }
 
-    if ((group != USB_DESC_CHECK_OK) && ((data_count == 0u) || ((ctrl_num + data_count) >= num_iface))) {
+    if ((group != USB_DESC_CHECK_OK) && ((data_count == 0u) || (data_seen != data_count))) {
         return usb_desc_check_fail(group, cur_if_off, err_offset);
     }
 
