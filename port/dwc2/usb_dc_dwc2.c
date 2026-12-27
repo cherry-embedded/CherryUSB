@@ -1251,8 +1251,8 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
             USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
         }
 
-        USB_OTG_DEV->DEACHMSK &= ~(USB_OTG_DAINTMSK_OEPM & ((uint32_t)(1UL << (ep_idx & 0x07)) << 16));
-        USB_OTG_DEV->DAINTMSK &= ~(USB_OTG_DAINTMSK_OEPM & ((uint32_t)(1UL << (ep_idx & 0x07)) << 16));
+        USB_OTG_DEV->DEACHMSK &= ~(USB_OTG_DAINTMSK_OEPM & ((uint32_t)(1UL << (ep_idx & 0x0F)) << 16));
+        USB_OTG_DEV->DAINTMSK &= ~(USB_OTG_DAINTMSK_OEPM & ((uint32_t)(1UL << (ep_idx & 0x0F)) << 16));
         USB_OTG_OUTEP(ep_idx)->DOEPCTL = 0;
 #if defined(CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE)
         g_dwc2_udc[busid].out_ep[ep_idx].dma_active = false;
@@ -1276,8 +1276,8 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
             USB_OTG_INEP(ep_idx)->DIEPINT = USB_OTG_DIEPINT_EPDISD;
         }
 
-        USB_OTG_DEV->DEACHMSK &= ~(USB_OTG_DAINTMSK_IEPM & (uint32_t)(1UL << (ep_idx & 0x07)));
-        USB_OTG_DEV->DAINTMSK &= ~(USB_OTG_DAINTMSK_IEPM & (uint32_t)(1UL << (ep_idx & 0x07)));
+        USB_OTG_DEV->DEACHMSK &= ~(USB_OTG_DAINTMSK_IEPM & (uint32_t)(1UL << (ep_idx & 0x0F)));
+        USB_OTG_DEV->DAINTMSK &= ~(USB_OTG_DAINTMSK_IEPM & (uint32_t)(1UL << (ep_idx & 0x0F)));
         USB_OTG_INEP(ep_idx)->DIEPCTL = 0;
         g_dwc2_udc[busid].in_ep[ep_idx].iso_in_active = false;
         g_dwc2_udc[busid].in_ep[ep_idx].iso_in_retry = false;
