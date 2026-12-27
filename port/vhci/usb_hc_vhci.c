@@ -58,7 +58,7 @@ struct vhci_port {
     bool attaching;
     bool running;
     bool stop;
-    int sock;
+    usbip_socket_t sock;
     uint32_t devid;
     uint32_t seqnum;
     uint16_t status;
@@ -454,8 +454,8 @@ int usbh_vhci_attach(uint8_t busid, uint8_t number, const char *ipv4, uint16_t t
     struct vhci_port *port = vhci_get_port(busid, number);
     struct usbh_vhci_device device;
     uint16_t status = HUB_PORT_STATUS_CONNECTION | HUB_PORT_STATUS_POWER;
-    int sock;
-    int ret = 0;
+    usbip_socket_t sock = USBIP_INVALID_SOCKET;
+    int ret;
 
     if (!port) {
         if (busid < CONFIG_USBHOST_MAX_BUS && number && number <= CONFIG_USBHOST_MAX_RHPORTS) {
@@ -473,13 +473,11 @@ int usbh_vhci_attach(uint8_t busid, uint8_t number, const char *ipv4, uint16_t t
     port->attaching = true;
     usb_osal_mutex_give(port->lock);
 
-    sock = usbip_import(ipv4, tcp_port, remote_busid, &device);
-    if (sock < 0) {
-        ret = sock;
-    } else if (device.device_class == USB_DEVICE_CLASS_HUB ||
-               device.busnum > UINT16_MAX || device.devnum > UINT16_MAX) {
+    ret = usbip_import(ipv4, tcp_port, remote_busid, &device, &sock);
+    if (ret == 0 && (device.device_class == USB_DEVICE_CLASS_HUB ||
+                     device.busnum > UINT16_MAX || device.devnum > UINT16_MAX)) {
         ret = -USB_ERR_NOTSUPP;
-    } else {
+    } else if (ret == 0) {
         switch (device.speed) {
             case USB_SPEED_LOW:
                 status |= HUB_PORT_STATUS_LOW_SPEED;
@@ -518,7 +516,7 @@ int usbh_vhci_attach(uint8_t busid, uint8_t number, const char *ipv4, uint16_t t
     port->attaching = false;
     usb_osal_mutex_give(port->lock);
 
-    if (ret < 0 && sock >= 0) {
+    if (ret < 0 && sock != USBIP_INVALID_SOCKET) {
         usbip_close(sock);
     }
 
@@ -846,9 +844,9 @@ int usbip(int argc, char **argv)
             goto usage;
         }
 
-        lwip_socket_thread_init();
+        usbip_thread_init();
         ret = usbh_vhci_list(argv[2], (uint16_t)tcp_port, usbip_print_device, &count);
-        lwip_socket_thread_cleanup();
+        usbip_thread_cleanup();
         if (ret == 0) {
             printf("%u exported device(s)\r\n", count);
         }
@@ -858,9 +856,9 @@ int usbip(int argc, char **argv)
             goto usage;
         }
 
-        lwip_socket_thread_init();
+        usbip_thread_init();
         ret = usbh_vhci_attach(0, (uint8_t)port, argv[3], (uint16_t)tcp_port, argv[4]);
-        lwip_socket_thread_cleanup();
+        usbip_thread_cleanup();
         if (ret == 0) {
             printf("Imported %s on port %lu\r\n", argv[4], port);
         }

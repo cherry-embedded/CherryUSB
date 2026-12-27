@@ -221,3 +221,40 @@ jobs:
           export FREERTOS_SDK_DIR="$HOME/phytium-free-rtos-sdk"
           make load_kconfig LOAD_CONFIG_NAME=pe2204_aarch32_demo_cdns2_hardfp
           make all -j"$(nproc)"
+
+  build_usbip_desktop_linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y gcc cmake ninja-build
+
+      - name: Build USB/IP desktop host
+        working-directory: tests/usbip_desktop
+        run: |
+          cmake -S . -B build -GNinja -DCMAKE_C_COMPILER=gcc
+          cmake --build build
+
+  build_usbip_desktop_windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Windows dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Build USB/IP desktop host
+        working-directory: tests/usbip_desktop
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build -GNinja -DCMAKE_C_COMPILER=gcc
+          cmake --build build

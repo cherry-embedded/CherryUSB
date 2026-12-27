@@ -8,10 +8,7 @@
 
 #include "usbh_vhci.h"
 
-#include "lwip/inet.h"
-#include "lwip/sockets.h"
-#include "lwip/sys.h"
-#include "lwip/errno.h"
+#include "usbip_socket.h"
 
 #ifndef CONFIG_USBHOST_VHCI_IO_TIMEOUT
 #define CONFIG_USBHOST_VHCI_IO_TIMEOUT 2000U
@@ -50,12 +47,10 @@ static inline void usbip_put_be32(uint8_t *buf, uint32_t value)
     buf[3] = (uint8_t)value;
 }
 
-int usbip_import(const char *ipv4, uint16_t tcp_port, const char *busid, struct usbh_vhci_device *device);
-void usbip_thread_init(void);
-void usbip_thread_cleanup(void);
-void usbip_close(int sock);
-int usbip_wait(int sock, bool write, uint32_t timeout);
-int usbip_recv(int sock, void *buf, size_t len);
-int usbip_send(int sock, const void *buf, size_t len);
+int usbip_import(const char *ipv4, uint16_t tcp_port, const char *busid, struct usbh_vhci_device *device, usbip_socket_t *result);
+void usbip_close(usbip_socket_t sock);
+int usbip_wait(usbip_socket_t sock, bool write, uint32_t timeout);
+int usbip_recv(usbip_socket_t sock, void *buf, size_t len);
+int usbip_send(usbip_socket_t sock, const void *buf, size_t len);
 
 #endif /* USBIP_H */

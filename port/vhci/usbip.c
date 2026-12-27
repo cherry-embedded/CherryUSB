@@ -20,7 +20,7 @@ static uint16_t usbip_get_be16(const uint8_t *buf)
     return (uint16_t)(((uint16_t)buf[0] << 8) | buf[1]);
 }
 
-int usbip_wait(int sock, bool write, uint32_t timeout)
+int usbip_wait(usbip_socket_t sock, bool write, uint32_t timeout)
 {
     struct timeval tv;
     fd_set fds;
@@ -28,9 +28,20 @@ int usbip_wait(int sock, bool write, uint32_t timeout)
 
     tv.tv_sec = timeout / 1000U;
     tv.tv_usec = (timeout % 1000U) * 1000U;
+#if defined(__linux__)
+    if (sock >= FD_SETSIZE) {
+        return -USB_ERR_RANGE;
+    }
+#endif
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
-    ret = lwip_select(sock + 1, write ? NULL : &fds, write ? &fds : NULL, NULL, &tv);
+#if defined(_WIN32)
+    /* Winsock reports a failed nonblocking connect in exceptfds. */
+    fd_set errors = fds;
+    ret = usbip_select(0, write ? NULL : &fds, write ? &fds : NULL, write ? &errors : NULL, &tv);
+#else
+    ret = usbip_select(sock + 1, write ? NULL : &fds, write ? &fds : NULL, NULL, &tv);
+#endif
     if (ret < 0) {
         return -USB_ERR_IO;
     }
@@ -38,68 +49,58 @@ int usbip_wait(int sock, bool write, uint32_t timeout)
     return ret;
 }
 
-void usbip_close(int sock)
+void usbip_close(usbip_socket_t sock)
 {
-    lwip_close(sock);
+    usbip_socket_close(sock);
 }
 
-void usbip_thread_init(void)
-{
-    lwip_socket_thread_init();
-}
-
-void usbip_thread_cleanup(void)
-{
-    lwip_socket_thread_cleanup();
-}
-
-static int usbip_connect(const char *ipv4, uint16_t tcp_port)
+static int usbip_connect(const char *ipv4, uint16_t tcp_port, usbip_socket_t *result)
 {
     struct sockaddr_in addr = { 0 };
-    int nonblocking = 1;
-    int sock;
+    usbip_socket_t sock;
     int ret;
 
     addr.sin_family = AF_INET;
-    addr.sin_port = lwip_htons(tcp_port ? tcp_port : USBIP_TCP_PORT);
-    if (!ipv4 || lwip_inet_pton(AF_INET, ipv4, &addr.sin_addr) != 1) {
+    addr.sin_port = usbip_htons(tcp_port ? tcp_port : USBIP_TCP_PORT);
+    if (!ipv4 || usbip_inet_pton(AF_INET, ipv4, &addr.sin_addr) != 1) {
         return -USB_ERR_INVAL;
     }
 
-    sock = lwip_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (sock < 0) {
+    sock = usbip_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (sock == USBIP_INVALID_SOCKET) {
         return -USB_ERR_IO;
     }
 
-    if (lwip_ioctl(sock, FIONBIO, &nonblocking) < 0) {
+    if (usbip_nonblocking(sock) < 0) {
         usbip_close(sock);
         return -USB_ERR_IO;
     }
 
-    ret = lwip_connect(sock, (const struct sockaddr *)&addr, sizeof(addr));
+    ret = usbip_socket_connect(sock, (const struct sockaddr *)&addr, sizeof(addr));
     if (ret < 0) {
         int status;
         socklen_t len = sizeof(status);
 
-        if (errno != EINPROGRESS) {
+        if (!usbip_pending()) {
             usbip_close(sock);
             return -USB_ERR_NOTCONN;
         }
 
         ret = usbip_wait(sock, true, CONFIG_USBHOST_VHCI_IO_TIMEOUT);
-        if (ret <= 0 || lwip_getsockopt(sock, SOL_SOCKET, SO_ERROR, &status, &len) < 0 || status != 0) {
+        if (ret <= 0 || usbip_getsockopt(sock, SOL_SOCKET, SO_ERROR, (char *)&status, &len) < 0 || status != 0) {
             usbip_close(sock);
             return ret == 0 ? -USB_ERR_TIMEOUT : -USB_ERR_NOTCONN;
         }
     }
 
-    return sock;
+    *result = sock;
+    return 0;
 }
 
 /* Return zero only for a nonblocking read that would wait. */
-int usbip_recv(int sock, void *buf, size_t len)
+int usbip_recv(usbip_socket_t sock, void *buf, size_t len)
 {
-    int ret = lwip_recv(sock, buf, len, 0);
+    int ret = usbip_socket_recv(sock, buf, len, 0);
 
     if (ret > 0) {
         return ret;
@@ -108,16 +109,16 @@ int usbip_recv(int sock, void *buf, size_t len)
         return -USB_ERR_NOTCONN;
     }
 
-    return (errno == EWOULDBLOCK || errno == EAGAIN) ? 0 : -USB_ERR_IO;
+    return usbip_would_block() ? 0 : -USB_ERR_IO;
 }
 
-static int usbip_transfer(int sock, void *in, const void *out, size_t len)
+static int usbip_transfer(usbip_socket_t sock, void *in, const void *out, size_t len)
 {
-    uint32_t start = sys_now();
+    uint32_t start = usbip_now();
     size_t offset = 0;
 
     while (offset < len) {
-        uint32_t elapsed = sys_now() - start;
+        uint32_t elapsed = usbip_now() - start;
         int ret;
 
         if (elapsed >= CONFIG_USBHOST_VHCI_IO_TIMEOUT) {
@@ -130,9 +131,9 @@ static int usbip_transfer(int sock, void *in, const void *out, size_t len)
         }
 
         if (out) {
-            ret = lwip_send(sock, (const uint8_t *)out + offset, len - offset, 0);
+            ret = usbip_socket_send(sock, (const char *)out + offset, len - offset, USBIP_SEND_FLAGS);
             if (ret < 0) {
-                if (errno == EWOULDBLOCK || errno == EAGAIN) {
+                if (usbip_would_block()) {
                     continue;
                 }
                 return -USB_ERR_IO;
@@ -150,17 +151,17 @@ static int usbip_transfer(int sock, void *in, const void *out, size_t len)
     return 0;
 }
 
-int usbip_send(int sock, const void *buf, size_t len)
+int usbip_send(usbip_socket_t sock, const void *buf, size_t len)
 {
     return usbip_transfer(sock, NULL, buf, len);
 }
 
-static int usbip_recv_exact(int sock, void *buf, size_t len)
+static int usbip_recv_exact(usbip_socket_t sock, void *buf, size_t len)
 {
     return usbip_transfer(sock, buf, NULL, len);
 }
 
-static int usbip_operation(int sock, uint16_t request, uint16_t reply, const char *busid)
+static int usbip_operation(usbip_socket_t sock, uint16_t request, uint16_t reply, const char *busid)
 {
     uint8_t header[8 + USBH_VHCI_BUSID_SIZE] = { 0 };
     size_t len = 8;
@@ -189,7 +190,7 @@ static int usbip_operation(int sock, uint16_t request, uint16_t reply, const cha
     return usbip_get_be32(header + 4) == 0 ? 0 : -USB_ERR_NODEV;
 }
 
-static int usbip_recv_device(int sock, struct usbh_vhci_device *device)
+static int usbip_recv_device(usbip_socket_t sock, struct usbh_vhci_device *device)
 {
     uint8_t data[USBIP_DEVICE_SIZE];
     const uint8_t *desc = data + USBIP_PATH_SIZE + USBH_VHCI_BUSID_SIZE;
@@ -218,18 +219,18 @@ static int usbip_recv_device(int sock, struct usbh_vhci_device *device)
     return 0;
 }
 
-int usbip_import(const char *ipv4, uint16_t tcp_port, const char *busid, struct usbh_vhci_device *device)
+int usbip_import(const char *ipv4, uint16_t tcp_port, const char *busid, struct usbh_vhci_device *device, usbip_socket_t *result)
 {
-    int sock;
+    usbip_socket_t sock;
     int ret;
 
     if (!busid || !busid[0] || strlen(busid) >= USBH_VHCI_BUSID_SIZE) {
         return -USB_ERR_INVAL;
     }
 
-    sock = usbip_connect(ipv4, tcp_port);
-    if (sock < 0) {
-        return sock;
+    ret = usbip_connect(ipv4, tcp_port, &sock);
+    if (ret < 0) {
+        return ret;
     }
 
     ret = usbip_operation(sock, USBIP_OP_REQ_IMPORT, USBIP_OP_REP_IMPORT, busid);
@@ -244,7 +245,8 @@ int usbip_import(const char *ipv4, uint16_t tcp_port, const char *busid, struct 
         return ret;
     }
 
-    return sock;
+    *result = sock;
+    return 0;
 }
 
 int usbh_vhci_list(const char *ipv4, uint16_t tcp_port, usbh_vhci_device_callback_t callback, void *arg)
@@ -252,16 +254,16 @@ int usbh_vhci_list(const char *ipv4, uint16_t tcp_port, usbh_vhci_device_callbac
     struct usbh_vhci_device device;
     uint8_t data[USBIP_INTERFACE_SIZE];
     uint32_t count = 0;
-    int sock;
+    usbip_socket_t sock;
     int ret;
 
     if (!callback) {
         return -USB_ERR_INVAL;
     }
 
-    sock = usbip_connect(ipv4, tcp_port);
-    if (sock < 0) {
-        return sock;
+    ret = usbip_connect(ipv4, tcp_port, &sock);
+    if (ret < 0) {
+        return ret;
     }
 
     ret = usbip_operation(sock, USBIP_OP_REQ_DEVLIST, USBIP_OP_REP_DEVLIST, NULL);
