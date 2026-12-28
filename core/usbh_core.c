@@ -279,6 +279,7 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
         desc_len = USB_SIZEOF_CONFIG_DESC;
 
         memset(hport->config.intf, 0, sizeof(struct usbh_interface) * CONFIG_USBHOST_MAX_INTERFACES);
+        uint8_t intf_count = 0;
 
         /* Descriptor structure is validated above; retain host array limits. */
         while (desc_len < length) {
@@ -316,6 +317,10 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
                     USB_LOG_DBG("iInterface: 0x%02x         \r\n", intf_desc->iInterface);
 #endif
 
+                    if (cur_iface >= intf_count) {
+                        intf_count = cur_iface + 1;
+                    }
+
                     alt = &hport->config.intf[cur_iface].altsetting[cur_alt_setting];
                     memcpy(&alt->intf_desc, intf_desc, USB_SIZEOF_INTERFACE_DESC);
                     hport->config.intf[cur_iface].altsetting_num++;
@@ -343,6 +348,10 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
             desc_len += p[DESC_bLength];
             p += p[DESC_bLength];
         }
+
+        /* Interface numbers need not be contiguous: the table is indexed by number, so its size is the highest number
+         * plus one. The unused entries stay zeroed and the loops over the table skip them. */
+        hport->config.config_desc.bNumInterfaces = intf_count;
     }
     return 0;
 }
@@ -654,9 +663,11 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     /*Search supported class driver*/
     for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
-        intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
+        if (hport->config.intf[i].altsetting_num == 0) {
+            continue;
+        }
 
-        USB_ASSERT_MSG(intf_desc->bInterfaceNumber == i, "Interface number mismatch, do not support non-standard device\r\n");
+        intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
 
         struct usbh_class_driver *class_driver = (struct usbh_class_driver *)usbh_find_class_driver(intf_desc->bInterfaceClass,
                                                                                                     intf_desc->bInterfaceSubClass,
