@@ -37,6 +37,8 @@ struct dwc2_chan {
 
 struct dwc2_hcd {
     volatile bool port_csc;
+    volatile bool port_enabled; /* the port was enabled (by a reset) and has not been disabled since */
+    volatile bool port_recover; /* the port went away or was disabled: the core has to be set up again */
     volatile bool port_pec;
     volatile bool port_occ;
     struct dwc2_hw_params hw_params;
@@ -793,49 +795,10 @@ static void dwc2_urb_waitup(struct usbh_urb *urb)
 extern void usb_hc_low_level_init(struct usbh_bus *bus);
 extern void usb_hc_low_level_deinit(struct usbh_bus *bus);
 
-int usb_hc_init(struct usbh_bus *bus)
+/* Resets the core and brings the host up: FIFOs, interrupts, VBUS. The same at start and after a device was unplugged. */
+static int dwc2_host_setup(struct usbh_bus *bus)
 {
-    int ret;
-
-    memset(&g_dwc2_hcd[bus->hcd.hcd_id], 0, sizeof(struct dwc2_hcd));
-    usb_dlist_init(&g_dwc2_hcd[bus->hcd.hcd_id].intr_list);
-    usb_dlist_init(&g_dwc2_hcd[bus->hcd.hcd_id].iso_list);
-
-    usb_hc_low_level_init(bus);
-
-    USB_LOG_INFO("========== dwc2 hcd params ==========\r\n");
-    USB_LOG_INFO("CID:%08x\r\n", (unsigned int)USB_OTG_GLB->CID);
-    USB_LOG_INFO("GSNPSID:%08x\r\n", (unsigned int)USB_OTG_GLB->GSNPSID);
-    USB_LOG_INFO("GHWCFG1:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG1);
-    USB_LOG_INFO("GHWCFG2:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG2);
-    USB_LOG_INFO("GHWCFG3:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG3);
-    USB_LOG_INFO("GHWCFG4:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG4);
-
-    dwc2_get_hwparams(bus->hcd.reg_base, &g_dwc2_hcd[bus->hcd.hcd_id].hw_params);
-    dwc2_get_user_params(bus->hcd.reg_base, &g_dwc2_hcd[bus->hcd.hcd_id].user_params);
-
-    if (g_dwc2_hcd[bus->hcd.hcd_id].user_params.phy_utmi_width == 0) {
-        g_dwc2_hcd[bus->hcd.hcd_id].user_params.phy_utmi_width = 8;
-    }
-    if (g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size == 0) {
-        g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size = g_dwc2_hcd[bus->hcd.hcd_id].hw_params.total_fifo_size;
-    }
-
-    for (uint8_t chidx = 0; chidx < g_dwc2_hcd[bus->hcd.hcd_id].hw_params.host_channels; chidx++) {
-        g_dwc2_hcd[bus->hcd.hcd_id].chan_pool[chidx].waitsem = usb_osal_sem_create(0);
-        USB_ASSERT(g_dwc2_hcd[bus->hcd.hcd_id].chan_pool[chidx].waitsem != NULL);
-    }
-
-    USB_LOG_INFO("dwc2 has %d channels and dfifo depth(32-bit words) is %d\r\n",
-                 g_dwc2_hcd[bus->hcd.hcd_id].hw_params.host_channels,
-                 g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size);
-
-    USB_ASSERT_MSG(g_dwc2_hcd[bus->hcd.hcd_id].hw_params.arch == GHWCFG2_INT_DMA_ARCH, "This dwc2 version does not support dma mode, so stop working");
-    USB_ASSERT_MSG((g_dwc2_hcd[bus->hcd.hcd_id].user_params.host_rx_fifo_size +
-                    g_dwc2_hcd[bus->hcd.hcd_id].user_params.host_nperio_tx_fifo_size +
-                    g_dwc2_hcd[bus->hcd.hcd_id].user_params.host_perio_tx_fifo_size) <=
-                       g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size,
-                   "Your fifo config is overflow, please check");
+    int ret = 0;
 
     USB_OTG_GLB->GAHBCFG &= ~USB_OTG_GAHBCFG_GINT;
 
@@ -921,6 +884,51 @@ int usb_hc_init(struct usbh_bus *bus)
     return ret;
 }
 
+int usb_hc_init(struct usbh_bus *bus)
+{
+    memset(&g_dwc2_hcd[bus->hcd.hcd_id], 0, sizeof(struct dwc2_hcd));
+    usb_dlist_init(&g_dwc2_hcd[bus->hcd.hcd_id].intr_list);
+    usb_dlist_init(&g_dwc2_hcd[bus->hcd.hcd_id].iso_list);
+
+    usb_hc_low_level_init(bus);
+
+    USB_LOG_INFO("========== dwc2 hcd params ==========\r\n");
+    USB_LOG_INFO("CID:%08x\r\n", (unsigned int)USB_OTG_GLB->CID);
+    USB_LOG_INFO("GSNPSID:%08x\r\n", (unsigned int)USB_OTG_GLB->GSNPSID);
+    USB_LOG_INFO("GHWCFG1:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG1);
+    USB_LOG_INFO("GHWCFG2:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG2);
+    USB_LOG_INFO("GHWCFG3:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG3);
+    USB_LOG_INFO("GHWCFG4:%08x\r\n", (unsigned int)USB_OTG_GLB->GHWCFG4);
+
+    dwc2_get_hwparams(bus->hcd.reg_base, &g_dwc2_hcd[bus->hcd.hcd_id].hw_params);
+    dwc2_get_user_params(bus->hcd.reg_base, &g_dwc2_hcd[bus->hcd.hcd_id].user_params);
+
+    if (g_dwc2_hcd[bus->hcd.hcd_id].user_params.phy_utmi_width == 0) {
+        g_dwc2_hcd[bus->hcd.hcd_id].user_params.phy_utmi_width = 8;
+    }
+    if (g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size == 0) {
+        g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size = g_dwc2_hcd[bus->hcd.hcd_id].hw_params.total_fifo_size;
+    }
+
+    for (uint8_t chidx = 0; chidx < g_dwc2_hcd[bus->hcd.hcd_id].hw_params.host_channels; chidx++) {
+        g_dwc2_hcd[bus->hcd.hcd_id].chan_pool[chidx].waitsem = usb_osal_sem_create(0);
+        USB_ASSERT(g_dwc2_hcd[bus->hcd.hcd_id].chan_pool[chidx].waitsem != NULL);
+    }
+
+    USB_LOG_INFO("dwc2 has %d channels and dfifo depth(32-bit words) is %d\r\n",
+                 g_dwc2_hcd[bus->hcd.hcd_id].hw_params.host_channels,
+                 g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size);
+
+    USB_ASSERT_MSG(g_dwc2_hcd[bus->hcd.hcd_id].hw_params.arch == GHWCFG2_INT_DMA_ARCH, "This dwc2 version does not support dma mode, so stop working");
+    USB_ASSERT_MSG((g_dwc2_hcd[bus->hcd.hcd_id].user_params.host_rx_fifo_size +
+                    g_dwc2_hcd[bus->hcd.hcd_id].user_params.host_nperio_tx_fifo_size +
+                    g_dwc2_hcd[bus->hcd.hcd_id].user_params.host_perio_tx_fifo_size) <=
+                       g_dwc2_hcd[bus->hcd.hcd_id].user_params.total_fifo_size,
+                   "Your fifo config is overflow, please check");
+
+    return dwc2_host_setup(bus);
+}
+
 int usb_hc_deinit(struct usbh_bus *bus)
 {
     USB_OTG_GLB->GAHBCFG &= ~USB_OTG_GAHBCFG_GINT;
@@ -954,6 +962,23 @@ int usb_hc_deinit(struct usbh_bus *bus)
 uint16_t usbh_get_frame_number(struct usbh_bus *bus)
 {
     return (USB_OTG_HOST->HFNUM & USB_OTG_HFNUM_FRNUM);
+}
+
+/*
+ * After a device was unplugged the host port is brought back to a state in which it sees the next attach: the channels are
+ * halted and the core is set up again, VBUS included, like the STM32 USB host library does when it stops and starts its controller.
+ * Without it a high-speed device that is plugged in again is not seen on a ULPI PHY (the port reports no connection and the
+ * line state toggles), a full-speed device is.
+ */
+static void dwc2_port_recover(struct usbh_bus *bus)
+{
+    USB_OTG_GLB->GAHBCFG &= ~USB_OTG_GAHBCFG_GINT;
+    for (uint8_t chidx = 0; chidx < g_dwc2_hcd[bus->hcd.hcd_id].hw_params.host_channels; chidx++) {
+        dwc2_halt(bus, chidx);
+    }
+    dwc2_drivebus(bus, 0);
+    usb_osal_msleep(20);
+    dwc2_host_setup(bus);
 }
 
 int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, uint8_t *buf)
@@ -1048,6 +1073,10 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
             case HUB_REQUEST_GET_STATUS:
                 if (!port || port > nports) {
                     return -USB_ERR_INVAL;
+                }
+                if (g_dwc2_hcd[bus->hcd.hcd_id].port_recover) {
+                    g_dwc2_hcd[bus->hcd.hcd_id].port_recover = false;
+                    dwc2_port_recover(bus);
                 }
                 hprt0 = USB_OTG_HPRT;
 
@@ -1535,6 +1564,7 @@ static void dwc2_port_irq_handler(struct usbh_bus *bus)
         g_dwc2_hcd[bus->hcd.hcd_id].port_pec = 1;
 
         if ((hprt0 & USB_OTG_HPRT_PENA) == USB_OTG_HPRT_PENA) {
+            g_dwc2_hcd[bus->hcd.hcd_id].port_enabled = true;
             regval = USB_OTG_HOST->HFIR;
             regval &= ~USB_OTG_HFIR_FRIVL;
             regval |= dwc2_calc_frame_interval(bus) & USB_OTG_HFIR_FRIVL;
@@ -1557,7 +1587,18 @@ static void dwc2_port_irq_handler(struct usbh_bus *bus)
                     }
                 }
             }
-        } else {
+        } else if (g_dwc2_hcd[bus->hcd.hcd_id].port_enabled) {
+            /*
+             * The port was disabled without a disconnect interrupt, for instance by an unplugged high-speed device: the PHY
+             * cannot sense the cable any more once there are no frames, so the port still reports a connection and the
+             * stack gets no event. It is told as a change of connection and the core is set up again, so that the connection
+             * state is what the line says.
+             */
+            g_dwc2_hcd[bus->hcd.hcd_id].port_enabled = false;
+            g_dwc2_hcd[bus->hcd.hcd_id].port_recover = true;
+            g_dwc2_hcd[bus->hcd.hcd_id].port_csc = 1;
+            bus->hcd.roothub.int_buffer[0] = (1 << 1);
+            usbh_hub_thread_wakeup(&bus->hcd.roothub);
         }
     }
 
@@ -1587,6 +1628,11 @@ void USBH_IRQHandler(uint8_t busid)
             dwc2_port_irq_handler(bus);
         }
         if (gint_status & USB_OTG_GINTSTS_DISCINT) {
+            /* only an enabled port that went away needs the recovery, which itself raises this interrupt */
+            if (g_dwc2_hcd[bus->hcd.hcd_id].port_enabled) {
+                g_dwc2_hcd[bus->hcd.hcd_id].port_enabled = false;
+                g_dwc2_hcd[bus->hcd.hcd_id].port_recover = true;
+            }
             g_dwc2_hcd[bus->hcd.hcd_id].port_csc = 1;
             bus->hcd.roothub.int_buffer[0] = (1 << 1);
             usbh_hub_thread_wakeup(&bus->hcd.roothub);
