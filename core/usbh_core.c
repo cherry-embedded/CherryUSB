@@ -870,10 +870,25 @@ static void usbh_reset_data_toggle(struct usbh_hubport *hport, const struct usb_
     }
 }
 
+/* A device that is not ready yet (after the port reset, or after set address) can answer every request with a NAK, which some host
+ * controllers (dwc2, for one) report at once. Retrying immediately then uses up all attempts within a millisecond, so the attempts are
+ * spaced out: with the default of 3 attempts, 50 ms apart, a device that needs up to about 100 ms to become ready is still enumerated.
+ * Keep the delay short: while a transfer waits, the port is not locked, and a long delay widens the window in which the device on it
+ * can be replaced by another one. */
+#ifndef CONFIG_USBHOST_CONTROL_RETRY_COUNT
+#define CONFIG_USBHOST_CONTROL_RETRY_COUNT 3
+#endif
+#ifndef CONFIG_USBHOST_CONTROL_RETRY_DELAY_MS
+#define CONFIG_USBHOST_CONTROL_RETRY_DELAY_MS 50
+#endif
+#if (CONFIG_USBHOST_CONTROL_RETRY_COUNT < 1) || (CONFIG_USBHOST_CONTROL_RETRY_COUNT > 255)
+#error "CONFIG_USBHOST_CONTROL_RETRY_COUNT must be between 1 and 255"
+#endif
+
 int usbh_control_transfer(struct usbh_hubport *hport, struct usb_setup_packet *setup, uint8_t *buffer)
 {
     struct usbh_urb *urb;
-    volatile uint8_t retry = 3;
+    volatile uint8_t retry = CONFIG_USBHOST_CONTROL_RETRY_COUNT;
     int ret;
 
     if (!hport || !hport->setup || !setup) {
@@ -904,10 +919,19 @@ resubmit:
         }
     }
 
-    if (ret < 0 && (ret != -USB_ERR_TIMEOUT) && hport->connected) {
+    /* A transfer that timed out, or that the controller reports as not connected, is not retried. */
+    if (ret < 0 && (ret != -USB_ERR_TIMEOUT) && (ret != -USB_ERR_NOTCONN) && hport->connected) {
         retry--;
         if (retry > 0) {
             USB_LOG_WRN("Control transfer failed, errorcode %d, retrying...\r\n", ret);
+            /* The mutex is not held while waiting, so that a disconnect can release the port meanwhile. Nothing needs to survive the
+             * wait: the setup packet and the urb are filled again at resubmit. As at the entry, the port is checked before the mutex. */
+            usb_osal_mutex_give(hport->mutex);
+            usb_osal_msleep(CONFIG_USBHOST_CONTROL_RETRY_DELAY_MS);
+            if (!hport->connected) {
+                return -USB_ERR_NODEV;
+            }
+            usb_osal_mutex_take(hport->mutex);
             goto resubmit;
         }
     }
