@@ -15,6 +15,7 @@
 #define HUB_DEBOUNCE_TIMEOUT   1500
 #define HUB_DEBOUNCE_STEP      25
 #define HUB_DEBOUNCE_STABLE    100
+#define HUB_ENUMERATE_TRIES    4
 #define DELAY_TIME_AFTER_RESET 200
 
 #define EXTHUB_FIRST_INDEX 2
@@ -547,6 +548,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
         if (portchange & HUB_PORT_STATUS_C_CONNECTION) {
             uint16_t connection = 0;
             uint16_t debouncestable = 0;
+            uint8_t tries = 0;
             for (uint32_t debouncetime = 0; debouncetime < HUB_DEBOUNCE_TIMEOUT; debouncetime += HUB_DEBOUNCE_STEP) {
                 /* Read hub port status */
                 ret = usbh_hub_get_portstatus(hub, port + 1, &port_status);
@@ -588,6 +590,7 @@ static void usbh_hub_events(struct usbh_hub *hub)
             if (portstatus & HUB_PORT_STATUS_CONNECTION) {
                 hub->bus->event_handler(hub->bus->busid, hub->index, port + 1, USB_INTERFACE_ANY, USBH_EVENT_DEVICE_CONNECTED);
 
+reset_port:
                 ret = usbh_hub_set_feature(hub, port + 1, HUB_PORT_FEATURE_RESET);
                 if (ret < 0) {
                     USB_LOG_ERR("Failed to reset port %d, errorcode: %d\r\n", port + 1, ret);
@@ -652,6 +655,16 @@ static void usbh_hub_events(struct usbh_hub *hub)
                     USB_LOG_INFO("New %s device on Bus %u, Hub %u, Port %d connected\r\n", speed_table[speed], hub->bus->busid, hub->index, port + 1);
 
                     if (usbh_enumerate(child) < 0) {
+                        /* Like Linux (PORT_INIT_TRIES), start again with a port reset: a device that was not ready yet
+                         * gets a fresh start. Release it first, its class drivers may be bound already. */
+                        if (++tries < HUB_ENUMERATE_TRIES) {
+                            ret = usbh_hub_get_portstatus(hub, port + 1, &port_status);
+                            if ((ret >= 0) && (port_status.wPortStatus & HUB_PORT_STATUS_CONNECTION)) {
+                                USB_LOG_WRN("Port %d enumerate retry %u\r\n", port + 1, tries);
+                                usbh_hubport_release(child);
+                                goto reset_port;
+                            }
+                        }
                         USB_LOG_ERR("Port %d enumerate fail\r\n", child->port);
                     }
                 } else {
