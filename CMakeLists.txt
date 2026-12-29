@@ -71,8 +71,6 @@ elseif(ESP_PLATFORM)
         target_compile_definitions(${lwip} PRIVATE "-DPBUF_POOL_BUFSIZE=1600")
     endif()
 
-    idf_component_get_property(freertos_include freertos ORIG_INCLUDE_PATH)
-
     if(CONFIG_CHERRYUSB_HOST_MSC)
         list(APPEND cherryusb_srcs ${CMAKE_CURRENT_LIST_DIR}/platform/idf/usbh_fatfs.c)
     endif()
@@ -86,12 +84,16 @@ elseif(ESP_PLATFORM)
         ${cherryusb_srcs}
         INCLUDE_DIRS
         ${cherryusb_incs}
-        ${freertos_include}
         PRIV_REQUIRES
         ${priv_req}
         LDFRAGMENTS
         ${ldfragments}
     )
+
+    # Some sources include FreeRTOS headers without the "freertos/" prefix. ESP-IDF warns if a directory
+    # owned by another component is passed to idf_component_register(), so add it to the target instead.
+    idf_component_get_property(freertos_include freertos ORIG_INCLUDE_PATH)
+    target_include_directories(${COMPONENT_LIB} PRIVATE ${freertos_include})
 
     if(cherryusb_defs)
         target_compile_definitions(${COMPONENT_LIB} PRIVATE ${cherryusb_defs})
