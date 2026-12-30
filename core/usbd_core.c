@@ -443,7 +443,9 @@ static bool usbd_set_configuration(uint8_t busid, uint8_t config_index, uint8_t 
                     break;
                 }
 
-                found = usbd_set_endpoint(busid, (struct usb_endpoint_descriptor *)p);
+                if (!usbd_set_endpoint(busid, (struct usb_endpoint_descriptor *)p)) {
+                    return false;
+                }
 
                 if (g_usbd_core[busid].speed >= USB_SPEED_SUPER) {
                     const uint8_t *ep_comp_desc;
