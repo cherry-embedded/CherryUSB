@@ -1637,6 +1637,8 @@ process_setup:
                         if (g_dwc2_udc[busid].user_params.device_dma_enable) {
                             usb_dcache_invalidate((uintptr_t)&g_dwc2_udc[busid].setup, USB_ALIGN_UP(8, CONFIG_USB_ALIGN_SIZE));
                         }
+                        /* A pending EP0 IN completion belongs to the previous request. */
+                        USB_OTG_INEP(0)->DIEPINT = USB_OTG_DIEPINT_XFRC;
                         usbd_event_ep0_setup_complete_handler(busid, (uint8_t *)&g_dwc2_udc[busid].setup);
                     }
                 }
