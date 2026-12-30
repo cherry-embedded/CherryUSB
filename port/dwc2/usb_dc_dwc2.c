@@ -370,6 +370,21 @@ static void dwc2_ep_read(uint8_t busid, uint8_t *dest, uint16_t len)
     }
 }
 
+static void dwc2_pop_rx_status(uint8_t busid)
+{
+    uint32_t status = USB_OTG_GLB->GRXSTSP;
+    uint32_t packet = (status & USB_OTG_GRXSTSP_PKTSTS) >> USB_OTG_GRXSTSP_PKTSTS_Pos;
+    uint32_t len = (status & USB_OTG_GRXSTSP_BCNT) >> USB_OTG_GRXSTSP_BCNT_Pos;
+
+    if (packet == STS_DATA_UPDT && len != 0U) {
+        struct dwc2_ep_state *ep = &g_dwc2_udc[busid].out_ep[status & USB_OTG_GRXSTSP_EPNUM];
+        dwc2_ep_read(busid, ep->xfer_buf, len);
+        ep->xfer_buf += len;
+    } else if (packet == STS_SETUP_UPDT) {
+        dwc2_ep_read(busid, (uint8_t *)&g_dwc2_udc[busid].setup, len);
+    }
+}
+
 static void dwc2_tx_fifo_empty_procecss(uint8_t busid, uint8_t ep_idx)
 {
     uint32_t len;
@@ -1227,27 +1242,32 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
         if (USB_OTG_OUTEP(ep_idx)->DOEPCTL & USB_OTG_DOEPCTL_EPENA) {
             /* An OUT endpoint is only disabled while Global OUT NAK is in effect */
             USB_OTG_DEV->DCTL |= USB_OTG_DCTL_SGONAK;
-            count = 0;
-            do {
+            while ((USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF) == 0U) {
                 if (++count > 50000) {
-                    break;
+                    USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
+                    return -1;
                 }
-            } while ((USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF) != USB_OTG_GINTSTS_BOUTNAKEFF);
-
-            USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_SNAK;
-            USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_EPDIS;
-
-            /* Wait for endpoint disabled interrupt */
-            count = 0;
-            do {
-                if (++count > 50000) {
-                    break;
+                /* In slave mode the global OUT NAK takes effect when its status
+                 * is popped. Process any OUT or SETUP packets queued ahead of it. */
+                if (!g_dwc2_udc[busid].user_params.device_dma_enable && (USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_RXFLVL)) {
+                    dwc2_pop_rx_status(busid);
                 }
-            } while ((USB_OTG_OUTEP(ep_idx)->DOEPINT & USB_OTG_DOEPINT_EPDISD) != USB_OTG_DOEPINT_EPDISD);
+            }
 
-            /* Clear and unmask endpoint disabled interrupt */
-            USB_OTG_OUTEP(ep_idx)->DOEPINT = USB_OTG_DOEPINT_EPDISD;
+            /* The transfer may have completed while draining the receive FIFO. */
+            if (USB_OTG_OUTEP(ep_idx)->DOEPCTL & USB_OTG_DOEPCTL_EPENA) {
+                USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_SNAK;
+                USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_EPDIS;
 
+                count = 0;
+                while ((USB_OTG_OUTEP(ep_idx)->DOEPINT & USB_OTG_DOEPINT_EPDISD) == 0U) {
+                    if (++count > 50000) {
+                        USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
+                        return -1;
+                    }
+                }
+                USB_OTG_OUTEP(ep_idx)->DOEPINT = USB_OTG_DOEPINT_EPDISD;
+            }
             USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
         }
 
@@ -1538,10 +1558,8 @@ static void dwc2_iso_in_incomplete(uint8_t busid)
 
 void USBD_IRQHandler(uint8_t busid)
 {
-    uint32_t gint_status, temp, ep_idx, ep_intr, epint, read_count;
+    uint32_t gint_status, temp, ep_idx, ep_intr, epint;
     gint_status = dwc2_get_glb_intstatus(busid);
-
-    (void)read_count;
 
     if ((USB_OTG_GLB->GINTSTS & 0x1U) == USB_OTG_MODE_DEVICE) {
         /* Avoid spurious interrupt */
@@ -1561,21 +1579,7 @@ void USBD_IRQHandler(uint8_t busid)
             if (gint_status & USB_OTG_GINTSTS_RXFLVL) {
                 USB_MASK_INTERRUPT(USB_OTG_GLB, USB_OTG_GINTSTS_RXFLVL);
 
-                temp = USB_OTG_GLB->GRXSTSP;
-                ep_idx = temp & USB_OTG_GRXSTSP_EPNUM;
-
-                if (((temp & USB_OTG_GRXSTSP_PKTSTS) >> USB_OTG_GRXSTSP_PKTSTS_Pos) == STS_DATA_UPDT) {
-                    read_count = (temp & USB_OTG_GRXSTSP_BCNT) >> 4;
-                    if (read_count != 0) {
-                        dwc2_ep_read(busid, g_dwc2_udc[busid].out_ep[ep_idx].xfer_buf, read_count);
-                        g_dwc2_udc[busid].out_ep[ep_idx].xfer_buf += read_count;
-                    }
-                } else if (((temp & USB_OTG_GRXSTSP_PKTSTS) >> USB_OTG_GRXSTSP_PKTSTS_Pos) == STS_SETUP_UPDT) {
-                    read_count = (temp & USB_OTG_GRXSTSP_BCNT) >> 4;
-                    dwc2_ep_read(busid, (uint8_t *)&g_dwc2_udc[busid].setup, read_count);
-                } else {
-                    /* ... */
-                }
+                dwc2_pop_rx_status(busid);
                 USB_UNMASK_INTERRUPT(USB_OTG_GLB, USB_OTG_GINTSTS_RXFLVL);
             }
         }
