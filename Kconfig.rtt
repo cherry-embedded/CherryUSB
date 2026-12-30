@@ -326,6 +326,10 @@ if RT_USING_CHERRYUSB
                 bool "ehci_aic"
             config RT_CHERRYUSB_HOST_EHCI_MCX
                 bool "ehci_mcx"
+            config RT_CHERRYUSB_HOST_EHCI_SUNXI
+                bool "ehci_sunxi"
+            config RT_CHERRYUSB_HOST_EHCI_SUNXI_WITH_OHCI
+                bool "ehci_sunxi_with_ohci"
             config RT_CHERRYUSB_HOST_EHCI_CUSTOM
                 bool "ehci_custom"
             config RT_CHERRYUSB_HOST_OHCI_LPC
@@ -356,8 +360,6 @@ if RT_USING_CHERRYUSB
                 bool "dwc2_custom"
             config RT_CHERRYUSB_HOST_MUSB_ES
                 bool "musb_es"
-            config RT_CHERRYUSB_HOST_MUSB_SUNXI
-                bool "musb_sunxi"
             config RT_CHERRYUSB_HOST_MUSB_BK
                 bool "musb_bk"
             config RT_CHERRYUSB_HOST_MUSB_SIFLI

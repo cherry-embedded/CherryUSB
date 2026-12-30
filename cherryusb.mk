@@ -152,7 +152,9 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE)),)
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_MUSB_SUNXI)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/musb/usb_dc_musb.c \
-            $(cherryusb_dir)/port/musb/usb_glue_sunxi.c
+            $(cherryusb_dir)/port/sunxi/usb_glue_sunxi.c \
+            $(cherryusb_dir)/port/sunxi/usb_phy.c
+        cherryusb_incs += $(cherryusb_dir)/port/musb $(cherryusb_dir)/port/ehci $(cherryusb_dir)/port/ohci
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_DEVICE_MUSB_BK)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/musb/usb_dc_musb.c \
@@ -342,6 +344,17 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
         cherryusb_incs += \
             $(cherryusb_dir)/port/ehci \
             $(cherryusb_dir)/port/chipidea
+    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_EHCI_SUNXI) $(CONFIG_CHERRYUSB_HOST_EHCI_SUNXI_WITH_OHCI)),)
+        cherryusb_srcs += $(cherryusb_dir)/port/ehci/usb_hc_ehci.c
+        cherryusb_incs += $(cherryusb_dir)/port/musb $(cherryusb_dir)/port/ehci
+        ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_EHCI_SUNXI_WITH_OHCI)),)
+            cherryusb_srcs += $(cherryusb_dir)/port/ohci/usb_hc_ohci.c
+            cherryusb_incs += $(cherryusb_dir)/port/ohci
+            cherryusb_defs += CONFIG_USB_EHCI_WITH_OHCI
+        endif
+        ifeq ($(filter $(cherryusb_dir)/port/sunxi/usb_glue_sunxi.c,$(cherryusb_srcs)),)
+            cherryusb_srcs += $(cherryusb_dir)/port/sunxi/usb_glue_sunxi.c $(cherryusb_dir)/port/sunxi/usb_phy.c
+        endif
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_EHCI_CUSTOM)),)
         cherryusb_srcs += $(cherryusb_dir)/port/ehci/usb_hc_ehci.c
         cherryusb_incs += $(cherryusb_dir)/port/ehci
@@ -367,10 +380,6 @@ ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/musb/usb_hc_musb.c \
             $(cherryusb_dir)/port/musb/usb_glue_es.c
-    else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_MUSB_SUNXI)),)
-        cherryusb_srcs += \
-            $(cherryusb_dir)/port/musb/usb_hc_musb.c \
-            $(cherryusb_dir)/port/musb/usb_glue_sunxi.c
     else ifneq ($(call cherryusb_enabled,$(CONFIG_CHERRYUSB_HOST_MUSB_BK)),)
         cherryusb_srcs += \
             $(cherryusb_dir)/port/musb/usb_hc_musb.c \

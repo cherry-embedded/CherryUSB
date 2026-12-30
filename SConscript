@@ -76,8 +76,10 @@ if GetDepend(['PKG_CHERRYUSB_DEVICE']):
         src += Glob('port/musb/usb_dc_musb.c')
         src += Glob('port/musb/usb_glue_es.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_MUSB_SUNXI']):
+        path += [cwd + '/port/musb', cwd + '/port/ehci', cwd + '/port/ohci']
         src += Glob('port/musb/usb_dc_musb.c')
-        src += Glob('port/musb/usb_glue_sunxi.c')
+        src += Glob('port/sunxi/usb_glue_sunxi.c')
+        src += Glob('port/sunxi/usb_phy.c')
     if GetDepend(['PKG_CHERRYUSB_DEVICE_MUSB_BK']):
         src += Glob('port/musb/usb_dc_musb.c')
         src += Glob('port/musb/usb_glue_bk.c')
@@ -250,6 +252,15 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
         path += [cwd + '/port/chipidea']
         src += Glob('port/ehci/usb_hc_ehci.c')
         src += Glob('port/nxp/chipidea_ehci/usb_glue_mcx.c')
+    if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_SUNXI']) or GetDepend(['PKG_CHERRYUSB_HOST_EHCI_SUNXI_WITH_OHCI']):
+        path += [cwd + '/port/musb', cwd + '/port/ehci']
+        src += Glob('port/ehci/usb_hc_ehci.c')
+        if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_SUNXI_WITH_OHCI']):
+            path += [cwd + '/port/ohci']
+            src += Glob('port/ohci/usb_hc_ohci.c')
+            CPPDEFINES += ['CONFIG_USB_EHCI_WITH_OHCI']
+        src += Glob('port/sunxi/usb_glue_sunxi.c')
+        src += Glob('port/sunxi/usb_phy.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_EHCI_CUSTOM']):
         src += Glob('port/ehci/usb_hc_ehci.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_DWC2_ST']):
@@ -280,9 +291,6 @@ if GetDepend(['PKG_CHERRYUSB_HOST']):
     if GetDepend(['PKG_CHERRYUSB_HOST_MUSB_ES']):
         src += Glob('port/musb/usb_hc_musb.c')
         src += Glob('port/musb/usb_glue_es.c')
-    if GetDepend(['PKG_CHERRYUSB_HOST_MUSB_SUNXI']):
-        src += Glob('port/musb/usb_hc_musb.c')
-        src += Glob('port/musb/usb_glue_sunxi.c')
     if GetDepend(['PKG_CHERRYUSB_HOST_MUSB_BK']):
         src += Glob('port/musb/usb_hc_musb.c')
         src += Glob('port/musb/usb_glue_bk.c')

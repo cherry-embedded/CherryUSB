@@ -15,42 +15,69 @@
 #define DEFAULT_FMINTERVAL    ((OHCI_FMINTERVAL_FSMPS << OHCI_FMINT_FSMPS_SHIFT) | OHCI_FMINTERVAL_FI)
 #define DEFAULT_PERSTART      ((OHCI_FMINTERVAL_FI * 9) / 10)
 
+#define OHCI_ITD_CC_SHIFT      28
+#define OHCI_TD_DI_DEFERRED    (6U << GTD_STATUS_DI_SHIFT)
+#define OHCI_ITD_DI_SHIFT      21
+#define OHCI_ITD_PSW_CC_SHIFT  12
+#define OHCI_ITD_PSW_SIZE_MASK 0x0fffU
+#define OHCI_ITD_OFFSET_INIT   0xe000U
+#define OHCI_ITD_PAGE_MASK     0x0fffU
+
+USB_NOCACHE_RAM_SECTION static struct ohci_dma g_ohci_dma[CONFIG_USBHOST_MAX_BUS];
+
 struct ohci_hcd g_ohci_hcd[CONFIG_USBHOST_MAX_BUS];
 
-USB_NOCACHE_RAM_SECTION struct ohci_ed_hw g_ohci_ed_pool[CONFIG_USBHOST_MAX_BUS][CONFIG_USB_OHCI_ED_NUM];
-USB_NOCACHE_RAM_SECTION struct ohci_hcca ohci_hcca[CONFIG_USBHOST_MAX_BUS];
+static void ohci_periodic_list_init(struct ohci_dma *dma)
+{
+    struct ohci_ed_hw *head = dma->period_head;
+    struct ohci_ed_hw *iso_head = &dma->iso_head;
+
+    /* ISO EDs follow the interrupt EDs in every frame. */
+    iso_head->hw.ctrl = ED_CONTROL_SKIP;
+    usb_dcache_clean((uintptr_t)&iso_head->hw, CONFIG_USB_OHCI_ALIGN_SIZE);
+
+    for (uint32_t i = 0; i < 6; i++) {
+        head[i].hw.ctrl = ED_CONTROL_SKIP;
+        head[i].hw.nexted = OHCI_PTR2ADDR(i ? &head[i - 1] : iso_head);
+
+        for (uint32_t j = (1U << i) - 1; j < 32; j += 1U << i) {
+            dma->hcca.inttbl[j] = OHCI_PTR2ADDR(&head[i]);
+        }
+        usb_dcache_clean((uintptr_t)&head[i].hw, CONFIG_USB_OHCI_ALIGN_SIZE);
+    }
+    usb_dcache_clean((uintptr_t)&dma->hcca, sizeof(struct ohci_hcca));
+}
 
 int ohci_init(struct usbh_bus *bus)
 {
+    struct ohci_hcd *hcd = &g_ohci_hcd[bus->hcd.hcd_id];
     volatile uint32_t timeout = 0;
     uint32_t regval;
     struct ohci_ed_hw *ed;
 
-    memset(&g_ohci_hcd[bus->hcd.hcd_id], 0, sizeof(struct ohci_hcd));
-    memset(g_ohci_ed_pool[bus->hcd.hcd_id], 0, sizeof(struct ohci_ed_hw) * CONFIG_USB_OHCI_ED_NUM);
+    memset(hcd, 0, sizeof(*hcd));
+    hcd->dma = &g_ohci_dma[bus->hcd.hcd_id];
+    memset(hcd->dma, 0, sizeof(*hcd->dma));
 
-    for (uint32_t i = 0; i < 32; i++) {
-        ohci_hcca[bus->hcd.hcd_id].inttbl[i] = 0;
-    }
+    ohci_periodic_list_init(hcd->dma);
 
-    for (uint8_t index = 0; index < CONFIG_USB_OHCI_ED_NUM; index++) {
-        ed = &g_ohci_ed_pool[bus->hcd.hcd_id][index];
+    for (uint8_t index = 0; index < CONFIG_USB_OHCI_MAX_EDS; index++) {
+        ed = &hcd->dma->ed_pool[index];
         if ((uint32_t)&ed->hw % 32) {
             USB_LOG_ERR("struct ohci_ed_hw is not align 32\r\n");
             return -USB_ERR_INVAL;
         }
-        for (uint8_t i = 0; i < CONFIG_USB_OHCI_TD_NUM; i++) {
-            if ((uint32_t)&ed->td_pool[i] % 32) {
-                USB_LOG_ERR("struct ohci_td_hw is not align 32\r\n");
-                return -USB_ERR_INVAL;
-            }
+    }
+    for (uint32_t i = 0; i < CONFIG_USB_OHCI_MAX_TDS; i++) {
+        if ((uintptr_t)&hcd->dma->td_pool[i] % 32) {
+            USB_LOG_ERR("struct ohci_td_hw is not align 32\r\n");
+            return -USB_ERR_INVAL;
         }
     }
 
-    for (uint8_t index = 0; index < CONFIG_USB_OHCI_ED_NUM; index++) {
-        ed = &g_ohci_ed_pool[bus->hcd.hcd_id][index];
+    for (uint8_t index = 0; index < CONFIG_USB_OHCI_MAX_EDS; index++) {
+        ed = &hcd->dma->ed_pool[index];
         ed->waitsem = usb_osal_sem_create(0);
-        USB_ASSERT(ed->waitsem != NULL);
     }
 
     USB_LOG_INFO("OHCI hcrevision:0x%02x\r\n", (unsigned int)OHCI_HCOR->hcrevision);
@@ -72,8 +99,11 @@ int ohci_init(struct usbh_bus *bus)
     OHCI_HCOR->hclsthreshold = 0x628;
 
     OHCI_HCOR->hccontrolheaded = 0;
+    OHCI_HCOR->hccontrolcurrented = 0;
     OHCI_HCOR->hcbulkheaded = 0;
-    OHCI_HCOR->hchcca = (uintptr_t)&ohci_hcca[bus->hcd.hcd_id];
+    OHCI_HCOR->hcbulkcurrented = 0;
+    OHCI_HCOR->hcperiodcurrented = 0;
+    OHCI_HCOR->hchcca = (uintptr_t)&hcd->dma->hcca;
 
     /* Clear pending interrupts */
     regval = OHCI_HCOR->hcintsts;
@@ -86,10 +116,12 @@ int ohci_init(struct usbh_bus *bus)
     regval |= OHCI_CTRL_HCFS_OPER;
     regval |= OHCI_CTRL_CBSR;
     regval |= OHCI_CTRL_CLE;
+    regval |= OHCI_CTRL_BLE;
+    regval |= OHCI_CTRL_PLE | OHCI_CTRL_IE;
     OHCI_HCOR->hccontrol = regval;
 
-    g_ohci_hcd[bus->hcd.hcd_id].n_ports = OHCI_HCOR->hcrhdescriptora & OHCI_RHDESCA_NDP_MASK;
-    USB_LOG_INFO("OHCI n_ports:%d\r\n", g_ohci_hcd[bus->hcd.hcd_id].n_ports);
+    hcd->n_ports = OHCI_HCOR->hcrhdescriptora & OHCI_RHDESCA_NDP_MASK;
+    USB_LOG_INFO("OHCI n_ports:%d\r\n", hcd->n_ports);
 
     OHCI_HCOR->hcrhdescriptora &= ~OHCI_RHDESCA_PSM;
     OHCI_HCOR->hcrhdescriptora &= ~OHCI_RHDESCA_NPS;
@@ -106,6 +138,7 @@ int ohci_init(struct usbh_bus *bus)
 
 int ohci_deinit(struct usbh_bus *bus)
 {
+    struct ohci_dma *dma = g_ohci_hcd[bus->hcd.hcd_id].dma;
     uint32_t regval;
     struct ohci_ed_hw *ed;
 
@@ -123,8 +156,8 @@ int ohci_deinit(struct usbh_bus *bus)
     regval |= OHCI_CTRL_HCFS_SUSPEND;
     OHCI_HCOR->hccontrol = regval;
 
-    for (uint8_t index = 0; index < CONFIG_USB_OHCI_ED_NUM; index++) {
-        ed = &g_ohci_ed_pool[bus->hcd.hcd_id][index];
+    for (uint8_t index = 0; index < CONFIG_USB_OHCI_MAX_EDS; index++) {
+        ed = &dma->ed_pool[index];
         usb_osal_sem_delete(ed->waitsem);
     }
 

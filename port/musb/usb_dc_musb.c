@@ -267,6 +267,8 @@ int usb_dc_init(uint8_t busid)
     USB_LOG_INFO("MUSB EPINFO=0x%02x TX endpoints=%u RX endpoints=%u\r\n", epinfo, tx_ep, rx_ep);
 #endif
 
+    MUSB_REGS->power &= ~MUSB_POWER_SOFTCONN;
+
 #ifdef CONFIG_USB_HS
     MUSB_REGS->power |= MUSB_POWER_HSENAB;
 #else

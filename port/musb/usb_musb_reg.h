@@ -297,7 +297,7 @@
 #define MUSB_DMA_CHANNELS 8U
 
 #ifdef CONFIG_USB_MUSB_SUNXI
-#define MUSB_SUNXI_EP_NUM       4U
+#define MUSB_SUNXI_EP_NUM       5U
 #define MUSB_SUNXI_DMA_CHANNELS 0U
 #define MUSB_SUNXI_RAM_SIZE     8192U
 #endif
