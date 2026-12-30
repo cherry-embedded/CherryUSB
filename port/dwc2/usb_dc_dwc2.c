@@ -1240,18 +1240,35 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
 
     if (USB_EP_DIR_IS_OUT(ep)) {
         if (USB_OTG_OUTEP(ep_idx)->DOEPCTL & USB_OTG_DOEPCTL_EPENA) {
+            const bool pio = !g_dwc2_udc[busid].user_params.device_dma_enable;
+            const uint32_t rx_mask = pio ? (USB_OTG_GLB->GINTMSK & USB_OTG_GINTMSK_RXFLVLM) : 0U;
+            bool nak_effective;
+
+            /* Keep the ISR from popping the next status while the EP0 thread reads a packet. */
+            if (rx_mask) {
+                USB_MASK_INTERRUPT(USB_OTG_GLB, rx_mask);
+            }
+
             /* An OUT endpoint is only disabled while Global OUT NAK is in effect */
             USB_OTG_DEV->DCTL |= USB_OTG_DCTL_SGONAK;
-            while ((USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF) == 0U) {
-                if (++count > 50000) {
-                    USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
-                    return -1;
+            while (1) {
+                uint32_t status = USB_OTG_GLB->GINTSTS;
+                nak_effective = (status & USB_OTG_GINTSTS_BOUTNAKEFF) != 0U;
+                if (nak_effective || ++count > 50000) {
+                    break;
                 }
                 /* In slave mode the global OUT NAK takes effect when its status
                  * is popped. Process any OUT or SETUP packets queued ahead of it. */
-                if (!g_dwc2_udc[busid].user_params.device_dma_enable && (USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_RXFLVL)) {
+                if (pio && (status & USB_OTG_GINTSTS_RXFLVL)) {
                     dwc2_pop_rx_status(busid);
                 }
+            }
+            if (rx_mask) {
+                USB_UNMASK_INTERRUPT(USB_OTG_GLB, rx_mask);
+            }
+            if (!nak_effective) {
+                USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
+                return -1;
             }
 
             /* The transfer may have completed while draining the receive FIFO. */
