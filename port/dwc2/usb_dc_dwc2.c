@@ -1241,18 +1241,24 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
     if (USB_EP_DIR_IS_OUT(ep)) {
         if (USB_OTG_OUTEP(ep_idx)->DOEPCTL & USB_OTG_DOEPCTL_EPENA) {
             const bool pio = !g_dwc2_udc[busid].user_params.device_dma_enable;
-            const uint32_t rx_mask = pio ? (USB_OTG_GLB->GINTMSK & USB_OTG_GINTMSK_RXFLVLM) : 0U;
-            bool nak_effective;
+            const uint32_t drain_mask = pio ? (USB_OTG_GLB->GINTMSK & (USB_OTG_GINTMSK_RXFLVLM |
+                                                                       USB_OTG_GINTMSK_USBRST |
+                                                                       USB_OTG_GINTMSK_ENUMDNEM)) : 0U;
+            bool nak_effective = false;
 
-            /* Keep the ISR from popping the next status while the EP0 thread reads a packet. */
-            if (rx_mask) {
-                USB_MASK_INTERRUPT(USB_OTG_GLB, rx_mask);
+            /* Reset clears the receive buffers. Defer it and the following enumeration
+             * while the EP0 thread owns the receive FIFO. */
+            if (drain_mask) {
+                USB_MASK_INTERRUPT(USB_OTG_GLB, drain_mask);
             }
 
             /* An OUT endpoint is only disabled while Global OUT NAK is in effect */
             USB_OTG_DEV->DCTL |= USB_OTG_DCTL_SGONAK;
             while (1) {
                 uint32_t status = USB_OTG_GLB->GINTSTS;
+                if (pio && (status & USB_OTG_GINTSTS_USBRST)) {
+                    break;
+                }
                 nak_effective = (status & USB_OTG_GINTSTS_BOUTNAKEFF) != 0U;
                 if (nak_effective || ++count > 50000) {
                     break;
@@ -1263,8 +1269,8 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
                     dwc2_pop_rx_status(busid);
                 }
             }
-            if (rx_mask) {
-                USB_UNMASK_INTERRUPT(USB_OTG_GLB, rx_mask);
+            if (drain_mask) {
+                USB_UNMASK_INTERRUPT(USB_OTG_GLB, drain_mask);
             }
             if (!nak_effective) {
                 USB_OTG_DEV->DCTL |= USB_OTG_DCTL_CGONAK;
