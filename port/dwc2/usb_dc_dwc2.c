@@ -1226,16 +1226,33 @@ int usbd_ep_close(uint8_t busid, const uint8_t ep)
     if (USB_EP_DIR_IS_OUT(ep)) {
         if (USB_OTG_OUTEP(ep_idx)->DOEPCTL & USB_OTG_DOEPCTL_EPENA) {
             /* An OUT endpoint is only disabled while Global OUT NAK is in effect */
-            USB_OTG_DEV->DCTL |= USB_OTG_DCTL_SGONAK;
-            count = 0;
-            do {
-                if (++count > 50000) {
-                    break;
-                }
-            } while ((USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF) != USB_OTG_GINTSTS_BOUTNAKEFF);
+            if (!(USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF)) {
+                USB_OTG_DEV->DCTL |= USB_OTG_DCTL_SGONAK;
 
-            USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_SNAK;
-            USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_EPDIS;
+                if (!g_dwc2_udc[busid].user_params.device_dma_enable) {
+                    /* In slave mode, pop the Global OUT NAK status to assert BOUTNAKEFF. */
+                    while (1) {
+                        if (USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_RXFLVL) {
+                            (void)USB_OTG_GLB->GRXSTSP;
+                            break;
+                        }
+                        if (++count > 50000) {
+                            USB_LOG_WRN("DWC2 RXFLVL timeout\r\n");
+                            break;
+                        }
+                    }
+                }
+
+                count = 0;
+                while (!(USB_OTG_GLB->GINTSTS & USB_OTG_GINTSTS_BOUTNAKEFF)) {
+                    if (++count > 50000) {
+                        USB_LOG_WRN("DWC2 BOUTNAKEFF timeout\r\n");
+                        break;
+                    }
+                }
+            }
+
+            USB_OTG_OUTEP(ep_idx)->DOEPCTL |= USB_OTG_DOEPCTL_SNAK | USB_OTG_DOEPCTL_EPDIS;
 
             /* Wait for endpoint disabled interrupt */
             count = 0;
