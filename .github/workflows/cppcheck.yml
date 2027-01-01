@@ -21,7 +21,7 @@ jobs:
       - name: Download hpm_sdk
         run: |
           cd ~
-          git clone --depth 1 https://github.com/hpmicro/hpm_sdk.git
+          git clone --depth 1 https://github.com/hpmicro/hpm_sdk.git -b v1.13.0
 
       - name: Download RISC-V toolchain
         run: |
